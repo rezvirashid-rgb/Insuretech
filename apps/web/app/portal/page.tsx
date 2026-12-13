@@ -61,7 +61,10 @@ export default function Portal() {
       <section className="card">
         <nav className="side" aria-label="Portal navigation">
           {(NAV[active.portal] ?? []).map((n) => (
-            n === 'Products' ? <Link key={n} href="/portal/products" className="navlink">{n}</Link>
+            n === 'Claims' && active.portal === 'insurer' ? <Link key={n} href="/portal/claims" className="navlink">{n}</Link>
+              : n === 'Finance' ? <Link key={n} href="/portal/claims" className="navlink">{n}</Link>
+              : n === 'Pre-authorisation' ? <Link key={n} href="/portal/hospital" className="navlink">{n}</Link>
+              : n === 'Products' ? <Link key={n} href="/portal/products" className="navlink">{n}</Link>
               : n === 'Employees' ? <Link key={n} href="/portal/group" className="navlink">{n}</Link>
               : n === 'My policies' ? <Link key={n} href="/policies" className="navlink">{n}</Link>
               : n === 'Buy insurance' ? <Link key={n} href="/shop" className="navlink">{n}</Link>

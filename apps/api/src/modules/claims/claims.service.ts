@@ -1,0 +1,343 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
+import { Prisma } from '@prisma/client';
+import { resolveCoverages, validateDefinition } from '@rokkhok/product-schemas';
+import { AuditService } from '../../platform/audit/audit.service';
+import { ClockService } from '../../platform/clock/clock.service';
+import type { AuthContext } from '../../platform/http/auth-context';
+import { OutboxService } from '../../platform/outbox/outbox.service';
+import { PrismaService, type Tx } from '../../platform/prisma/prisma.service';
+import { SmsPort } from '../../adapters/sms/sms.port';
+import { approvalRoles, assessClaim, extractBill, roleSatisfies, summarise, type LineIn } from './rules';
+
+const SLA_HOURS = 72;
+const PREAUTH_VALID_DAYS = 7;
+const json = (v: unknown) => v as Prisma.InputJsonValue;
+const num = (b: bigint | number) => Number(b);
+const OPEN_PREAUTH = ['APPROVED', 'PARTIALLY_APPROVED'];
+
+@Injectable()
+export class ClaimsService {
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly outbox: OutboxService, private readonly clock: ClockService, private readonly sms: SmsPort) {}
+
+  // ------------ shared helpers ------------
+  private async policyContext(tx: Tx, policyId: string) {
+    const policy = await tx.policy.findUniqueOrThrow({ where: { id: policyId } });
+    const pv = await tx.productVersion.findUniqueOrThrow({ where: { id: policy.productVersionId } });
+    const def = validateDefinition(pv.definition);
+    if (!def.ok) throw new UnprocessableEntityException('Product definition invalid');
+    const coverages = resolveCoverages(def.definition.coverages, policy.input as Record<string, unknown>);
+    const claims = await tx.claim.findMany({ where: { policyId, status: { in: ['APPROVED', 'PAYMENT_INSTRUCTED', 'PAID'] } }, select: { approvedPaisa: true } });
+    const holds = await tx.preAuth.findMany({ where: { policyId, status: { in: OPEN_PREAUTH } }, select: { approvedPaisa: true } });
+    const utilised = claims.reduce((a, c) => a + num(c.approvedPaisa), 0);
+    const reserved = holds.reduce((a, c) => a + num(c.approvedPaisa), 0);
+    return { policy, coverages, utilised, reserved, productName: def.definition.name };
+  }
+
+  private async event(tx: Tx, tenantId: string, claimId: string, status: string, at: Date, actor?: string, note?: string) {
+    await tx.claimEvent.create({ data: { tenantId, claimId, status, at, actorUserId: actor, note } });
+  }
+
+  private view(c: any) {
+    return { ...c, claimedPaisa: num(c.claimedPaisa), eligiblePaisa: num(c.eligiblePaisa), approvedPaisa: num(c.approvedPaisa),
+      lines: c.lines?.map((l: any) => ({ ...l, claimedPaisa: num(l.claimedPaisa), eligiblePaisa: num(l.eligiblePaisa), approvedPaisa: num(l.approvedPaisa) })),
+      disbursements: c.disbursements?.map((d: any) => ({ ...d, amountPaisa: num(d.amountPaisa) })) };
+  }
+  private pview(p: any) { return { ...p, estimatePaisa: num(p.estimatePaisa), approvedPaisa: num(p.approvedPaisa) }; }
+
+  /** Creates a claim from billed lines: runs rules, "Document AI", authority matrix and SLA clock. */
+  private async createClaim(tx: Tx, o: {
+    a: AuthContext; cid: string; policyId: string; kind: 'CASHLESS' | 'REIMBURSEMENT'; lines: LineIn[]; lossDate: Date; diagnosis?: string; statedTotalPaisa?: number;
+    hospitalOrgId?: string; preAuthId?: string; capPaisa?: number; provider?: string; now: Date;
+  }) {
+    const ctx = await this.policyContext(tx, o.policyId);
+    const claimed = o.lines.reduce((a, l) => a + l.amountPaisa, 0);
+    const dup = await tx.claim.count({ where: { policyId: o.policyId, claimedPaisa: BigInt(claimed), lossDate: o.lossDate, status: { not: 'REJECTED' } } });
+    const asm = assessClaim({ coverages: ctx.coverages, policyStatus: ctx.policy.status, policyStartsAt: ctx.policy.startsAt, policyEndsAt: ctx.policy.endsAt, lossDate: o.lossDate, lines: o.lines, utilisedPaisa: ctx.utilised, capPaisa: o.capPaisa, possibleDuplicate: dup > 0 });
+    const extraction = extractBill({ statedTotalPaisa: o.statedTotalPaisa, lines: o.lines, diagnosis: o.diagnosis, provider: o.provider });
+    const summary = summarise(asm, claimed, extraction);
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${ctx.policy.tenantId + 'claim-no'}))`;
+    const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: ctx.policy.tenantId } });
+    const seq = (await tx.claim.count({ where: { tenantId: ctx.policy.tenantId } })) + 1;
+    const roles = approvalRoles(asm.eligiblePaisa);
+    const claim = await tx.claim.create({
+      data: {
+        tenantId: ctx.policy.tenantId, policyId: o.policyId, kind: o.kind, status: 'APPROVAL_PENDING', claimNo: `CLM-${tenant.code}-${String(seq).padStart(6, '0')}`,
+        claimedPaisa: BigInt(claimed), eligiblePaisa: BigInt(asm.eligiblePaisa), hospitalOrgId: o.hospitalOrgId, preAuthId: o.preAuthId, lossDate: o.lossDate, diagnosis: o.diagnosis,
+        details: json({ extraction, summary, statedTotalPaisa: o.statedTotalPaisa ?? null }), findings: json(asm.findings), createdByUserId: o.a.userId, createdAt: o.now,
+        slaDueAt: new Date(o.now.getTime() + SLA_HOURS * 3600000),
+        lines: { create: asm.lines.map((l) => ({ tenantId: ctx.policy.tenantId, benefit: l.benefit, description: l.description, claimedPaisa: BigInt(l.amountPaisa), eligiblePaisa: BigInt(l.eligiblePaisa), reasonCode: l.reasonCode })) },
+        tasks: { create: roles.map((r, i) => ({ tenantId: ctx.policy.tenantId, level: i + 1, requiredRole: r })) },
+      },
+    });
+    await this.event(tx, claim.tenantId, claim.id, 'INTIMATED', o.now, o.a.userId);
+    await this.event(tx, claim.tenantId, claim.id, 'APPROVAL_PENDING', o.now, undefined, `Rules run; approval levels: ${roles.join(' > ')}`);
+    await this.audit.record(tx, { tenantId: claim.tenantId, actorUserId: o.a.userId, actorOrgId: o.a.orgId, action: 'claim.intimated', entityType: 'claim', entityId: claim.id, after: { claimNo: claim.claimNo, claimed, eligible: asm.eligiblePaisa, roles }, correlationId: o.cid });
+    await this.outbox.emit(tx, { tenantId: claim.tenantId, type: 'ClaimIntimated', payload: { claimId: claim.id }, correlationId: o.cid });
+    return claim;
+  }
+
+  // ------------ hospital portal (scoped by the hospital's own org id; never trusts the body) ------------
+  private async findByCard(tx: Tx, token: string) {
+    const direct = await tx.policy.findUnique({ where: { ecardToken: token } });
+    if (direct) return { policy: direct, memberName: ((direct.insured as any)?.members?.[0]?.name as string | undefined) ?? 'Policyholder' };
+    const gm = await tx.groupMember.findUnique({ where: { ecardToken: token } });
+    if (!gm) throw new NotFoundException('Unknown e-card');
+    return { policy: await tx.policy.findUniqueOrThrow({ where: { id: gm.policyId } }), memberName: gm.name };
+  }
+
+  async eligibility(a: AuthContext, cid: string, token: string) {
+    const now = await this.clock.now();
+    return this.prisma.withSystem('hospital eligibility', async (tx) => {
+      const { policy, memberName } = await this.findByCard(tx, token);
+      if (policy.line !== 'HEALTH') throw new UnprocessableEntityException('Not a health policy');
+      const ctx = await this.policyContext(tx, policy.id);
+      const hosp = ctx.coverages.find((c) => c.code === 'HOSPITALISATION');
+      const annual = hosp?.limit ?? 0;
+      const inForce = policy.status === 'IN_FORCE' && !!policy.endsAt && policy.endsAt > now;
+      const waitingOver = !!policy.startsAt && now.getTime() - policy.startsAt.getTime() >= (hosp?.waitingDays ?? 0) * 86400000;
+      const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: policy.tenantId } });
+      await this.audit.record(tx, { tenantId: policy.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'hospital.eligibility_checked', entityType: 'policy', entityId: policy.id, after: { hospitalOrgId: a.orgId }, correlationId: cid });
+      // FHIR CoverageEligibilityResponse shape (subset). Minimum necessary: no premium, no other policies.
+      return {
+        resourceType: 'CoverageEligibilityResponse', outcome: 'complete', insurer: tenant.name, policyNumber: policy.number, memberName,
+        insurance: [{ inforce: inForce && waitingOver, benefitBalance: [{ category: 'hospitalisation', financial: [{ type: 'annual-limit', allowedMoney: annual, usedMoney: ctx.utilised + ctx.reserved, remaining: Math.max(0, annual - ctx.utilised - ctx.reserved) }] }] }],
+        checks: { inForce, waitingPeriodOver: waitingOver, waitingDays: hosp?.waitingDays ?? 0 }, eligible: inForce && waitingOver,
+      };
+    });
+  }
+
+  async requestPreAuth(a: AuthContext, cid: string, b: { ecardToken: string; diagnosis: string; estimatePaisa: number; admissionDate: string; services: LineIn[] }) {
+    const now = await this.clock.now();
+    return this.prisma.withSystem('preauth request', async (tx) => {
+      const { policy, memberName } = await this.findByCard(tx, b.ecardToken);
+      if (policy.status !== 'IN_FORCE') throw new ConflictException('Policy is not in force');
+      const ctx = await this.policyContext(tx, policy.id);
+      const remaining = Math.max(0, (ctx.coverages.find((c) => c.code === 'HOSPITALISATION')?.limit ?? 0) - ctx.utilised - ctx.reserved);
+      const recommended = Math.min(b.estimatePaisa, remaining);
+      const fhir = {
+        resourceType: 'Claim', use: 'preauthorization', status: 'active', created: now.toISOString(), provider: { reference: `Organization/${a.orgId}` },
+        patient: { display: memberName }, diagnosis: [{ diagnosisCodeableConcept: { text: b.diagnosis } }], total: { value: b.estimatePaisa / 100, currency: 'BDT' },
+        item: b.services.map((s, i) => ({ sequence: i + 1, productOrService: { text: s.description }, category: { text: s.benefit }, net: { value: s.amountPaisa / 100, currency: 'BDT' } })),
+      };
+      const pa = await tx.preAuth.create({ data: { tenantId: policy.tenantId, policyId: policy.id, memberName, hospitalOrgId: a.orgId, diagnosis: b.diagnosis, estimatePaisa: BigInt(b.estimatePaisa), request: json({ ...fhir, admissionDate: b.admissionDate, recommendedPaisa: recommended }) } });
+      await this.audit.record(tx, { tenantId: policy.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'preauth.requested', entityType: 'pre_auth', entityId: pa.id, after: { estimate: b.estimatePaisa }, correlationId: cid });
+      await this.outbox.emit(tx, { tenantId: policy.tenantId, type: 'PreAuthRequested', payload: { preAuthId: pa.id }, correlationId: cid });
+      return { ...this.pview(pa), recommendedPaisa: recommended };
+    });
+  }
+
+  async hospitalPreAuths(a: AuthContext) {
+    return this.prisma.withSystem('hospital preauths', async (tx) => (await tx.preAuth.findMany({ where: { hospitalOrgId: a.orgId }, orderBy: { createdAt: 'desc' }, take: 100 })).map((p) => this.pview(p)));
+  }
+  async hospitalClaims(a: AuthContext) {
+    return this.prisma.withSystem('hospital claims', async (tx) => (await tx.claim.findMany({ where: { hospitalOrgId: a.orgId }, include: { disbursements: true }, orderBy: { createdAt: 'desc' }, take: 100 })).map((c) => ({
+      id: c.id, claimNo: c.claimNo, status: c.status, claimedPaisa: num(c.claimedPaisa), approvedPaisa: num(c.approvedPaisa), paymentStatus: c.disbursements[0]?.status ?? null,
+    })));
+  }
+
+  async finalBill(a: AuthContext, cid: string, preAuthId: string, b: { lines: LineIn[]; statedTotalPaisa?: number }) {
+    const now = await this.clock.now();
+    return this.prisma.withSystem('final bill', async (tx) => {
+      const pa = await tx.preAuth.findFirst({ where: { id: preAuthId, hospitalOrgId: a.orgId } });
+      if (!pa) throw new NotFoundException('Pre-authorisation not found');
+      if (!OPEN_PREAUTH.includes(pa.status)) throw new ConflictException(`Pre-authorisation is ${pa.status}`);
+      const claim = await this.createClaim(tx, {
+        a, cid, policyId: pa.policyId, kind: 'CASHLESS', lines: b.lines, statedTotalPaisa: b.statedTotalPaisa, diagnosis: pa.diagnosis, hospitalOrgId: a.orgId, preAuthId: pa.id,
+        lossDate: new Date((pa.request as any).admissionDate), capPaisa: num(pa.approvedPaisa), provider: 'Demo City Hospital', now,
+      });
+      await tx.preAuth.update({ where: { id: pa.id }, data: { status: 'FINAL_BILL_SUBMITTED' } });
+      return this.claimDetailTx(tx, claim.id);
+    });
+  }
+
+  // ------------ customer reimbursement ------------
+  async reimbursement(a: AuthContext, cid: string, b: { policyId: string; hospitalName: string; diagnosis: string; admissionDate: string; lines: LineIn[]; statedTotalPaisa?: number }) {
+    const now = await this.clock.now();
+    return this.prisma.withSystem('reimbursement', async (tx) => {
+      const party = await tx.party.findUnique({ where: { userId: a.userId } });
+      const pol = party && (await tx.policy.findFirst({ where: { id: b.policyId, partyId: party.id } }));
+      if (!pol) throw new NotFoundException('Policy not found');
+      if (pol.line !== 'HEALTH') throw new UnprocessableEntityException('Only health reimbursement is supported here');
+      const claim = await this.createClaim(tx, { a, cid, policyId: pol.id, kind: 'REIMBURSEMENT', lines: b.lines, statedTotalPaisa: b.statedTotalPaisa, diagnosis: b.diagnosis, lossDate: new Date(b.admissionDate), provider: b.hospitalName, now });
+      return this.claimDetailTx(tx, claim.id);
+    });
+  }
+  async myClaims(a: AuthContext) {
+    return this.prisma.withSystem('my claims', async (tx) => {
+      const party = await tx.party.findUnique({ where: { userId: a.userId } });
+      if (!party) return [];
+      const pols = await tx.policy.findMany({ where: { partyId: party.id }, select: { id: true } });
+      return (await tx.claim.findMany({ where: { policyId: { in: pols.map((p) => p.id) } }, include: { lines: true, events: { orderBy: { at: 'asc' } } }, orderBy: { createdAt: 'desc' } })).map((c) => this.view(c));
+    });
+  }
+
+  // ------------ insurer: pre-auth decisions ------------
+  async tenantPreAuths(tenantId: string) { return this.prisma.withTenant(tenantId, async (tx) => (await tx.preAuth.findMany({ orderBy: { createdAt: 'desc' }, take: 100 })).map((p) => this.pview(p))); }
+
+  async decidePreAuth(a: AuthContext, cid: string, id: string, d: { decision: 'APPROVE' | 'PARTIAL' | 'DENY' | 'QUERY'; approvedPaisa?: number; note: string }) {
+    const now = await this.clock.now();
+    return this.prisma.withTenant(a.tenantId!, async (tx) => {
+      const pa = await tx.preAuth.findUnique({ where: { id } });
+      if (!pa) throw new NotFoundException('Pre-authorisation not found');
+      if (!['REQUESTED', 'QUERY_RAISED'].includes(pa.status)) throw new ConflictException(`Pre-authorisation is ${pa.status}`);
+      const rec = (pa.request as any).recommendedPaisa as number;
+      let amount = 0; let status = 'DENIED';
+      if (d.decision === 'APPROVE') { amount = rec; status = 'APPROVED'; }
+      if (d.decision === 'PARTIAL') { amount = d.approvedPaisa ?? 0; status = 'PARTIALLY_APPROVED'; if (amount <= 0 || amount >= rec) throw new BadRequestException('Partial approval must be above 0 and below the recommended amount'); }
+      if (d.decision === 'QUERY') status = 'QUERY_RAISED';
+      if (amount > 50_000_00 && !roleSatisfies(a.roles, 'CLAIMS_MANAGER')) throw new ForbiddenException('Authority limit: approvals above Tk 50,000 need a Claims Manager');
+      const u = await tx.preAuth.update({ where: { id }, data: { status, approvedPaisa: BigInt(amount), decisionNote: d.note, decidedBy: a.userId, validUntil: amount ? new Date(now.getTime() + PREAUTH_VALID_DAYS * 86400000) : null } });
+      await this.audit.record(tx, { tenantId: a.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: `preauth.${d.decision.toLowerCase()}`, entityType: 'pre_auth', entityId: id, reason: d.note, after: { amount }, correlationId: cid });
+      await this.outbox.emit(tx, { tenantId: a.tenantId, type: 'PreAuthDecided', payload: { preAuthId: id, status }, correlationId: cid });
+      return this.pview(u);
+    });
+  }
+
+  // ------------ insurer: claims workflow ------------
+  async tenantClaims(tenantId: string, status?: string) {
+    return this.prisma.withTenant(tenantId, async (tx) => (await tx.claim.findMany({ where: status ? { status: status as never } : {}, orderBy: { createdAt: 'desc' }, take: 200, include: { tasks: { orderBy: { level: 'asc' } } } })).map((c) => this.view(c)));
+  }
+  async claimDetail(tenantId: string, id: string) {
+    return this.prisma.withTenant(tenantId, async (tx) => {
+      const c = await tx.claim.findUnique({ where: { id }, include: { lines: true, events: { orderBy: { at: 'asc' } }, tasks: { orderBy: { level: 'asc' } }, disbursements: true } });
+      if (!c) throw new NotFoundException('Claim not found');
+      return this.view(c);
+    });
+  }
+
+  async approve(a: AuthContext, cid: string, id: string, b: { note?: string; lines?: { lineId: string; approvedPaisa: number }[] }) {
+    const now = await this.clock.now();
+    return this.prisma.withTenant(a.tenantId!, async (tx) => {
+      const c = await tx.claim.findUnique({ where: { id }, include: { lines: true, tasks: { orderBy: { level: 'asc' } } } });
+      if (!c) throw new NotFoundException('Claim not found');
+      if (c.status !== 'APPROVAL_PENDING') throw new ConflictException(`Claim is ${c.status}`);
+      const task = c.tasks.find((t) => t.status === 'PENDING')!;
+      if (!roleSatisfies(a.roles, task.requiredRole)) throw new ForbiddenException(`Authority limit: level ${task.level} needs ${task.requiredRole}`);
+      if (c.tasks.some((t) => t.decidedBy === a.userId)) throw new ForbiddenException('Each approval level must be decided by a different person');
+      if (b.lines && task.level !== 1) throw new ForbiddenException('Only the first level may adjust line amounts');
+      for (const adj of b.lines ?? []) {
+        const l = c.lines.find((x) => x.id === adj.lineId);
+        if (!l) throw new BadRequestException('Unknown line');
+        if (adj.approvedPaisa > num(l.eligiblePaisa)) throw new UnprocessableEntityException('Approved amount cannot exceed the rule-eligible amount');
+      }
+      await tx.approvalTask.update({ where: { id: task.id }, data: { status: 'APPROVED', decidedBy: a.userId, decidedAt: now, note: b.note } });
+      const last = c.tasks.every((t) => t.id === task.id || t.status === 'APPROVED');
+      if (task.level === 1) {
+        const adj = new Map((b.lines ?? []).map((x) => [x.lineId, x.approvedPaisa]));
+        for (const l of c.lines) await tx.claimLine.update({ where: { id: l.id }, data: { approvedPaisa: BigInt(adj.get(l.id) ?? num(l.eligiblePaisa)) } });
+      }
+      let out;
+      if (last) {
+        const lines = await tx.claimLine.findMany({ where: { claimId: id } });
+        const total = lines.reduce((s, l) => s + num(l.approvedPaisa), 0);
+        out = await tx.claim.update({ where: { id }, data: { status: 'APPROVED', approvedPaisa: BigInt(total) } });
+        await this.event(tx, c.tenantId, id, 'APPROVED', now, a.userId, b.note);
+        // The payee is the hospital (cashless) or the policyholder (reimbursement); an instruction is created, never paid, here.
+        const pol = await tx.policy.findUniqueOrThrow({ where: { id: c.policyId } });
+        await tx.disbursement.create({ data: { tenantId: c.tenantId, claimId: id, payeeType: c.hospitalOrgId ? 'HOSPITAL' : 'CUSTOMER', payeeRef: c.hospitalOrgId ?? pol.partyId ?? 'unknown', amountPaisa: BigInt(total) } });
+        await this.outbox.emit(tx, { tenantId: c.tenantId, type: 'ClaimApproved', payload: { claimId: id, total }, correlationId: cid });
+      } else { out = c; await this.event(tx, c.tenantId, id, 'APPROVAL_PENDING', now, a.userId, `Level ${task.level} approved`); }
+      await this.audit.record(tx, { tenantId: a.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'claim.approval_level', entityType: 'claim', entityId: id, reason: b.note, after: { level: task.level, role: task.requiredRole, final: last }, correlationId: cid });
+      return this.claimDetailTx(tx, id);
+    });
+  }
+
+  async reject(a: AuthContext, cid: string, id: string, reason: string) {
+    const now = await this.clock.now();
+    return this.prisma.withTenant(a.tenantId!, async (tx) => {
+      const c = await tx.claim.findUnique({ where: { id }, include: { tasks: { orderBy: { level: 'asc' } } } });
+      if (!c) throw new NotFoundException('Claim not found');
+      if (c.status !== 'APPROVAL_PENDING') throw new ConflictException(`Claim is ${c.status}`);
+      const task = c.tasks.find((t) => t.status === 'PENDING')!;
+      if (!roleSatisfies(a.roles, task.requiredRole)) throw new ForbiddenException(`Authority limit: level ${task.level} needs ${task.requiredRole}`);
+      await tx.approvalTask.update({ where: { id: task.id }, data: { status: 'REJECTED', decidedBy: a.userId, decidedAt: now, note: reason } });
+      await tx.claim.update({ where: { id }, data: { status: 'REJECTED', closedAt: now } });
+      await this.event(tx, c.tenantId, id, 'REJECTED', now, a.userId, reason);
+      await this.audit.record(tx, { tenantId: a.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'claim.rejected', entityType: 'claim', entityId: id, reason, correlationId: cid });
+      await this.outbox.emit(tx, { tenantId: a.tenantId, type: 'ClaimRejected', payload: { claimId: id }, correlationId: cid });
+      return this.claimDetailTx(tx, id);
+    });
+  }
+  private async claimDetailTx(tx: Tx, id: string) {
+    return this.view(await tx.claim.findUniqueOrThrow({ where: { id }, include: { lines: true, events: { orderBy: { at: 'asc' } }, tasks: { orderBy: { level: 'asc' } }, disbursements: true } }));
+  }
+
+  // ------------ finance: maker instructs, a different checker releases ------------
+  async disbursements(tenantId: string) { return this.prisma.withTenant(tenantId, async (tx) => (await tx.disbursement.findMany({ orderBy: { createdAt: 'desc' }, take: 200 })).map((d) => ({ ...d, amountPaisa: num(d.amountPaisa) }))); }
+
+  async instruct(a: AuthContext, cid: string, id: string) {
+    const now = await this.clock.now();
+    return this.prisma.withTenant(a.tenantId!, async (tx) => {
+      const d = await tx.disbursement.findUnique({ where: { id }, include: { claim: { include: { tasks: true } } } });
+      if (!d) throw new NotFoundException('Disbursement not found');
+      if (d.status !== 'PENDING_INSTRUCTION') throw new ConflictException(`Disbursement is ${d.status}`);
+      this.assertApproved(d.claim);
+      await tx.disbursement.update({ where: { id }, data: { status: 'PENDING_RELEASE', makerUserId: a.userId } });
+      await tx.claim.update({ where: { id: d.claimId }, data: { status: 'PAYMENT_INSTRUCTED' } });
+      await this.event(tx, d.tenantId, d.claimId, 'PAYMENT_INSTRUCTED', now, a.userId);
+      await this.audit.record(tx, { tenantId: a.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'disbursement.instructed', entityType: 'disbursement', entityId: id, after: { amount: num(d.amountPaisa) }, correlationId: cid });
+      return { id, status: 'PENDING_RELEASE' };
+    });
+  }
+
+  /** Hard rule: no payout without every approval level recorded against the authority matrix. */
+  private assertApproved(c: { status: string; tasks: { status: string }[] }) {
+    if (!['APPROVED', 'PAYMENT_INSTRUCTED'].includes(c.status) || c.tasks.length === 0 || c.tasks.some((t) => t.status !== 'APPROVED')) throw new ForbiddenException('No payout without a recorded approval at every authority level');
+  }
+
+  async release(a: AuthContext, cid: string, id: string) {
+    const now = await this.clock.now();
+    let sms: { to: string; body: string } | null = null;
+    const out = await this.prisma.withTenant(a.tenantId!, async (tx) => {
+      const d = await tx.disbursement.findUnique({ where: { id }, include: { claim: { include: { tasks: true } } } });
+      if (!d) throw new NotFoundException('Disbursement not found');
+      if (d.status !== 'PENDING_RELEASE') throw new ConflictException(`Disbursement is ${d.status}`);
+      this.assertApproved(d.claim);
+      if (d.makerUserId === a.userId) throw new ForbiddenException('Maker-checker: the releaser must differ from the person who instructed the payment');
+      const ref = `PAYOUT-${randomBytes(6).toString('hex')}`;
+      await tx.disbursement.update({ where: { id }, data: { status: 'RELEASED', checkerUserId: a.userId, providerRef: ref, releasedAt: now } });
+      await tx.claim.update({ where: { id: d.claimId }, data: { status: 'PAID', closedAt: now } });
+      await this.event(tx, d.tenantId, d.claimId, 'PAID', now, a.userId, ref);
+      await this.audit.record(tx, { tenantId: a.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'disbursement.released', entityType: 'disbursement', entityId: id, after: { providerRef: ref, amount: num(d.amountPaisa) }, correlationId: cid });
+      await this.outbox.emit(tx, { tenantId: a.tenantId, type: 'DisbursementSettled', payload: { claimId: d.claimId, providerRef: ref }, correlationId: cid });
+      if (d.payeeType === 'CUSTOMER') { const party = await tx.party.findUnique({ where: { id: d.payeeRef } }); if (party?.mobile) sms = { to: party.mobile, body: `Rokkhok: claim ${d.claim.claimNo} paid Tk ${(num(d.amountPaisa) / 100).toLocaleString('en-US')}. (synthetic demo)` }; }
+      return { id, status: 'RELEASED', providerRef: ref };
+    });
+    if (sms) await this.sms.send({ ...(sms as { to: string; body: string }), kind: 'CLAIM_PAID' });
+    return out;
+  }
+
+  /** Reconciliation: internal released payouts vs a provider settlement file. */
+  async recon(a: AuthContext, settlement?: { providerRef: string; amountPaisa: number }[]) {
+    return this.prisma.withTenant(a.tenantId!, async (tx) => {
+      const ours = await tx.disbursement.findMany({ where: { status: 'RELEASED' } });
+      const file = settlement ?? ours.map((d) => ({ providerRef: d.providerRef!, amountPaisa: num(d.amountPaisa) }));
+      const byRef = new Map(file.map((f) => [f.providerRef, f.amountPaisa]));
+      const matched: string[] = [], amountMismatch: { providerRef: string; ours: number; theirs: number }[] = [], missingInFile: string[] = [];
+      for (const d of ours) {
+        const t = byRef.get(d.providerRef!);
+        if (t === undefined) missingInFile.push(d.providerRef!); else if (t !== num(d.amountPaisa)) amountMismatch.push({ providerRef: d.providerRef!, ours: num(d.amountPaisa), theirs: t }); else matched.push(d.providerRef!);
+      }
+      const known = new Set(ours.map((d) => d.providerRef));
+      const unexpected = file.filter((f) => !known.has(f.providerRef)).map((f) => f.providerRef);
+      return { checked: ours.length, matched: matched.length, amountMismatch, missingInFile, unexpected, clean: !amountMismatch.length && !missingInFile.length && !unexpected.length };
+    });
+  }
+
+  /** TAT, settlement ratio and SLA breaches (uses the business clock, so time travel shows breaches). */
+  async metrics(tenantId: string) {
+    const now = await this.clock.now(tenantId);
+    return this.prisma.withTenant(tenantId, async (tx) => {
+      const claims = await tx.claim.findMany({ select: { status: true, createdAt: true, closedAt: true, slaDueAt: true, approvedPaisa: true } });
+      const by: Record<string, number> = {};
+      for (const c of claims) by[c.status] = (by[c.status] ?? 0) + 1;
+      const settled = (by.APPROVED ?? 0) + (by.PAYMENT_INSTRUCTED ?? 0) + (by.PAID ?? 0), decided = settled + (by.REJECTED ?? 0);
+      const paid = claims.filter((c) => c.status === 'PAID' && c.closedAt);
+      const avgHours = paid.length ? paid.reduce((s, c) => s + (c.closedAt!.getTime() - c.createdAt.getTime()), 0) / paid.length / 3600000 : null;
+      const open = claims.filter((c) => !['PAID', 'REJECTED'].includes(c.status));
+      return { total: claims.length, byStatus: by, settlementRatio: decided ? settled / decided : null, avgTatHours: avgHours, slaHours: SLA_HOURS, slaBreaches: open.filter((c) => c.slaDueAt < now).length, openClaims: open.length, paidPaisa: claims.filter((c) => c.status === 'PAID').reduce((s, c) => s + num(c.approvedPaisa), 0) };
+    });
+  }
+}
+void ForbiddenException;

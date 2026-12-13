@@ -484,3 +484,143 @@ model AiDecisionLog {
 
   @@map("ai_decision_log")
 }
+
+enum ClaimKind {
+  CASHLESS
+  REIMBURSEMENT
+  MOTOR
+  DEATH
+}
+
+enum ClaimStatus {
+  INTIMATED
+  UNDER_REVIEW
+  APPROVAL_PENDING
+  APPROVED
+  REJECTED
+  PAYMENT_INSTRUCTED
+  PAID
+}
+
+/// Pre-authorisation (cashless). `request` keeps the FHIR-shaped Claim(use=preauthorization) the hospital sent.
+model PreAuth {
+  id            String    @id @default(uuid()) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  policyId      String    @map("policy_id") @db.Uuid
+  memberName    String    @map("member_name")
+  hospitalOrgId String    @map("hospital_org_id") @db.Uuid
+  diagnosis     String
+  estimatePaisa BigInt    @map("estimate_paisa")
+  approvedPaisa BigInt    @default(0) @map("approved_paisa")
+  status        String    @default("REQUESTED")
+  request       Json
+  decisionNote  String?   @map("decision_note")
+  decidedBy     String?   @map("decided_by") @db.Uuid
+  validUntil    DateTime? @map("valid_until")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  @@index([tenantId, status])
+  @@index([hospitalOrgId])
+  @@map("pre_auth")
+}
+
+model Claim {
+  id              String      @id @default(uuid()) @db.Uuid
+  tenantId        String      @map("tenant_id") @db.Uuid
+  policyId        String      @map("policy_id") @db.Uuid
+  kind            ClaimKind
+  status          ClaimStatus @default(INTIMATED)
+  claimNo         String      @unique @map("claim_no")
+  claimedPaisa    BigInt      @map("claimed_paisa")
+  eligiblePaisa   BigInt      @default(0) @map("eligible_paisa")
+  approvedPaisa   BigInt      @default(0) @map("approved_paisa")
+  hospitalOrgId   String?     @map("hospital_org_id") @db.Uuid
+  preAuthId       String?     @map("pre_auth_id") @db.Uuid
+  lossDate        DateTime    @map("loss_date")
+  diagnosis       String?
+  details         Json        @default("{}")
+  findings        Json        @default("[]")
+  slaDueAt        DateTime    @map("sla_due_at")
+  createdByUserId String      @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime    @default(now()) @map("created_at")
+  closedAt        DateTime?   @map("closed_at")
+
+  lines         ClaimLine[]
+  events        ClaimEvent[]
+  tasks         ApprovalTask[]
+  disbursements Disbursement[]
+
+  @@index([tenantId, status])
+  @@index([policyId])
+  @@map("claim")
+}
+
+model ClaimLine {
+  id            String  @id @default(uuid()) @db.Uuid
+  tenantId      String  @map("tenant_id") @db.Uuid
+  claimId       String  @map("claim_id") @db.Uuid
+  benefit       String
+  description   String
+  claimedPaisa  BigInt  @map("claimed_paisa")
+  eligiblePaisa BigInt  @default(0) @map("eligible_paisa")
+  approvedPaisa BigInt  @default(0) @map("approved_paisa")
+  reasonCode    String? @map("reason_code")
+
+  claim Claim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+
+  @@map("claim_line")
+}
+
+/// Status history: the source of turnaround-time (TAT) metrics.
+model ClaimEvent {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  claimId     String   @map("claim_id") @db.Uuid
+  status      String
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  note        String?
+  at          DateTime @default(now())
+
+  claim Claim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+
+  @@map("claim_event")
+}
+
+/// One row per approval level required by the insurer's authority matrix.
+model ApprovalTask {
+  id           String    @id @default(uuid()) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  claimId      String    @map("claim_id") @db.Uuid
+  level        Int
+  requiredRole String    @map("required_role")
+  status       String    @default("PENDING")
+  decidedBy    String?   @map("decided_by") @db.Uuid
+  decidedAt    DateTime? @map("decided_at")
+  note         String?
+
+  claim Claim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+
+  @@unique([claimId, level])
+  @@map("approval_task")
+}
+
+/// Payout instruction. Maker instructs, a different checker releases (maker-checker). Funds are the insurer's.
+model Disbursement {
+  id            String    @id @default(uuid()) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  claimId       String    @map("claim_id") @db.Uuid
+  payeeType     String    @map("payee_type")
+  payeeRef      String    @map("payee_ref")
+  amountPaisa   BigInt    @map("amount_paisa")
+  status        String    @default("PENDING_INSTRUCTION")
+  makerUserId   String?   @map("maker_user_id") @db.Uuid
+  checkerUserId String?   @map("checker_user_id") @db.Uuid
+  providerRef   String?   @unique @map("provider_ref")
+  releasedAt    DateTime? @map("released_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  claim Claim @relation(fields: [claimId], references: [id])
+
+  @@map("disbursement")
+}
