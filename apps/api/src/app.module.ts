@@ -1,0 +1,27 @@
+import { Module } from '@nestjs/common';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { AdaptersModule } from './adapters/adapters.module';
+import { AuthModule } from './modules/auth/auth.module';
+import { DemoModule } from './modules/demo/demo.module';
+import { HealthController } from './modules/health/health.controller';
+import { TenantModule } from './modules/tenant/tenant.module';
+import { AuditInterceptor } from './platform/audit/audit.interceptor';
+import { AuditModule } from './platform/audit/audit.module';
+import { ClockModule } from './platform/clock/clock.module';
+import { AuthGuard } from './platform/http/auth.guard';
+import { HttpPlatformModule } from './platform/http/http.module';
+import { IdempotencyInterceptor } from './platform/idempotency/idempotency.interceptor';
+import { OutboxModule } from './platform/outbox/outbox.module';
+import { PrismaModule } from './platform/prisma/prisma.module';
+
+@Module({
+  imports: [PrismaModule, HttpPlatformModule, AuditModule, OutboxModule, ClockModule, AdaptersModule, AuthModule, TenantModule, DemoModule],
+  controllers: [HealthController],
+  providers: [
+    { provide: APP_GUARD, useClass: AuthGuard },
+    // Order: idempotency wraps audit, so a replayed request is not audited twice.
+    { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
+    { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
+  ],
+})
+export class AppModule {}

@@ -1,0 +1,238 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL_OWNER")
+}
+
+enum OrgType {
+  PLATFORM
+  INSURER
+  BROKER
+  BANK_CORPORATE_AGENT
+  HOSPITAL
+  GARAGE
+  SURVEYOR_FIRM
+  CORPORATE
+  PSP
+  REGULATOR
+  CUSTOMER
+}
+
+enum PartyKind {
+  PERSON
+  COMPANY
+}
+
+/// An insurer (tenant). Every tenant-owned row carries tenant_id and is protected by RLS.
+model Tenant {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique
+  name      String
+  nameBn    String?  @map("name_bn")
+  status    String   @default("ACTIVE")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  organizations Organization[]
+  memberships   Membership[]
+  links         PolicyholderLink[]
+
+  @@map("tenant")
+}
+
+/// tenant_id NULL = shared/global organization (platform, hospitals, garages, customers).
+model Organization {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String?  @map("tenant_id") @db.Uuid
+  type      OrgType
+  name      String
+  nameBn    String?  @map("name_bn")
+  licenseNo String?  @map("license_no")
+  status    String   @default("ACTIVE")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  tenant      Tenant?      @relation(fields: [tenantId], references: [id])
+  memberships Membership[]
+
+  @@index([tenantId])
+  @@map("organization")
+}
+
+/// Global user identity (a person logs in once; may hold many memberships).
+model User {
+  id        String   @id @default(uuid()) @db.Uuid
+  mobile    String   @unique
+  name      String
+  nameBn    String?  @map("name_bn")
+  locale    String   @default("en")
+  status    String   @default("ACTIVE")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  memberships   Membership[]
+  refreshTokens RefreshToken[]
+  party         Party?
+
+  @@map("app_user")
+}
+
+/// A user acting for an organization, with roles and a relationship scope (ABAC).
+model Membership {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  tenantId       String?  @map("tenant_id") @db.Uuid
+  roles          String[]
+  /// e.g. {"hospitalOrgId": "..."} - limits which records the membership may touch
+  scope          Json     @default("{}")
+  isDefault      Boolean  @default(false) @map("is_default")
+  status         String   @default("ACTIVE")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  user         User         @relation(fields: [userId], references: [id])
+  organization Organization @relation(fields: [organizationId], references: [id])
+  tenant       Tenant?      @relation(fields: [tenantId], references: [id])
+
+  @@unique([userId, organizationId])
+  @@index([tenantId])
+  @@map("membership")
+}
+
+model OtpChallenge {
+  id         String    @id @default(uuid()) @db.Uuid
+  mobile     String
+  codeHash   String    @map("code_hash")
+  expiresAt  DateTime  @map("expires_at")
+  attempts   Int       @default(0)
+  consumedAt DateTime? @map("consumed_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@index([mobile, createdAt])
+  @@map("otp_challenge")
+}
+
+model RefreshToken {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  membershipId String?   @map("membership_id") @db.Uuid
+  tokenHash    String    @unique @map("token_hash")
+  expiresAt    DateTime  @map("expires_at")
+  revokedAt    DateTime? @map("revoked_at")
+  replacedById String?   @map("replaced_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@map("refresh_token")
+}
+
+/// Universal Customer ID (UCID): one party across all insurers.
+model Party {
+  id        String    @id @default(uuid()) @db.Uuid
+  ucid      String    @unique
+  kind      PartyKind @default(PERSON)
+  fullName  String    @map("full_name")
+  fullNameBn String?  @map("full_name_bn")
+  mobile    String?
+  userId    String?   @unique @map("user_id") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user  User?              @relation(fields: [userId], references: [id])
+  links PolicyholderLink[]
+
+  @@map("party")
+}
+
+/// Insurer-specific policyholder number behind the UCID. Tenant-scoped (RLS).
+model PolicyholderLink {
+  id                String   @id @default(uuid()) @db.Uuid
+  tenantId          String   @map("tenant_id") @db.Uuid
+  partyId           String   @map("party_id") @db.Uuid
+  insurerCustomerNo String   @map("insurer_customer_no")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  party  Party  @relation(fields: [partyId], references: [id])
+
+  @@unique([tenantId, insurerCustomerNo])
+  @@unique([tenantId, partyId])
+  @@map("policyholder_link")
+}
+
+/// Append-only, hash-chained audit log. One chain per tenant (and one for platform events).
+model AuditEvent {
+  id            BigInt   @id @default(autoincrement())
+  tenantId      String?  @map("tenant_id") @db.Uuid
+  chainKey      String   @map("chain_key")
+  seq           Int
+  actorUserId   String?  @map("actor_user_id") @db.Uuid
+  actorOrgId    String?  @map("actor_org_id") @db.Uuid
+  action        String
+  entityType    String?  @map("entity_type")
+  entityId      String?  @map("entity_id")
+  reason        String?
+  before        Json?
+  after         Json?
+  correlationId String?  @map("correlation_id")
+  prevHash      String   @map("prev_hash")
+  hash          String
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@unique([chainKey, seq])
+  @@index([tenantId, createdAt])
+  @@index([entityType, entityId])
+  @@map("audit_event")
+}
+
+/// Transactional outbox: written in the same transaction as the state change.
+model OutboxEvent {
+  id            String    @id @default(uuid()) @db.Uuid
+  tenantId      String?   @map("tenant_id") @db.Uuid
+  type          String
+  payload       Json
+  correlationId String?   @map("correlation_id")
+  attempts      Int       @default(0)
+  publishedAt   DateTime? @map("published_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  @@index([publishedAt, createdAt])
+  @@map("outbox_event")
+}
+
+model IdempotencyKey {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String?  @map("tenant_id") @db.Uuid
+  scope          String
+  key            String
+  requestHash    String   @map("request_hash")
+  responseStatus Int?     @map("response_status")
+  responseBody   Json?    @map("response_body")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@unique([scope, key])
+  @@map("idempotency_key")
+}
+
+/// Business clock offsets (time travel for the demo). tenant_id NULL = global offset.
+model BusinessClock {
+  id            String   @id @default(uuid()) @db.Uuid
+  tenantId      String?  @unique @map("tenant_id") @db.Uuid
+  offsetSeconds Int      @default(0) @map("offset_seconds")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("business_clock")
+}
+
+/// Mock SMS gateway output; the demo "phone panel" reads this. Never used in production.
+model SmsMessage {
+  id        String   @id @default(uuid()) @db.Uuid
+  toMobile  String   @map("to_mobile")
+  body      String
+  kind      String   @default("GENERIC")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([toMobile, createdAt])
+  @@map("sms_message")
+}

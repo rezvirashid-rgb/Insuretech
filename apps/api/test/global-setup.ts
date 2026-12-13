@@ -1,0 +1,13 @@
+import { PrismaClient } from '@prisma/client';
+import { seedDemo } from '../prisma/seed';
+
+/** Resets everything except the append-only audit log, then seeds the synthetic demo world. */
+export default async function setup() {
+  const prisma = new PrismaClient({ datasourceUrl: 'postgresql://rokkhok:rokkhok@localhost:5432/rokkhok_test' });
+  try {
+    await prisma.$executeRawUnsafe(
+      'TRUNCATE tenant, organization, app_user, membership, otp_challenge, refresh_token, party, policyholder_link, outbox_event, idempotency_key, business_clock, sms_message CASCADE',
+    );
+    await seedDemo(prisma);
+  } finally { await prisma.$disconnect(); }
+}

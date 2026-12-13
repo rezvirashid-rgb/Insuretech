@@ -1,0 +1,110 @@
+import { PrismaClient } from '@prisma/client';
+
+/** Stable ids so tests, docs and the web app can refer to seeded entities. */
+export const IDS = {
+  tenantAlpha: '00000000-0000-4000-8000-0000000000a1',
+  tenantBeta: '00000000-0000-4000-8000-0000000000b1',
+  orgPlatform: '00000000-0000-4000-8000-000000000001',
+  orgAlpha: '00000000-0000-4000-8000-0000000000a2',
+  orgBeta: '00000000-0000-4000-8000-0000000000b2',
+  orgHospital: '00000000-0000-4000-8000-000000000101',
+  orgGarage: '00000000-0000-4000-8000-000000000102',
+  orgSurveyor: '00000000-0000-4000-8000-000000000103',
+  orgBank: '00000000-0000-4000-8000-000000000104',
+  orgBroker: '00000000-0000-4000-8000-000000000105',
+  orgCorporate: '00000000-0000-4000-8000-0000000000a3',
+  orgRegulator: '00000000-0000-4000-8000-000000000106',
+} as const;
+
+interface Persona { n: number; name: string; nameBn: string; roles: string[]; org: string; tenant: string | null; scope?: object }
+export const PERSONAS: Persona[] = [
+  { n: 1, name: 'Nadia Platform Admin', nameBn: 'নাদিয়া (প্ল্যাটফর্ম অ্যাডমিন)', roles: ['PLATFORM_ADMIN'], org: IDS.orgPlatform, tenant: null },
+  { n: 2, name: 'Imran (Alpha Insurer Admin)', nameBn: 'ইমরান (আলফা অ্যাডমিন)', roles: ['INSURER_ADMIN'], org: IDS.orgAlpha, tenant: IDS.tenantAlpha },
+  { n: 3, name: 'Farhana (Alpha Product Manager)', nameBn: 'ফারহানা (প্রোডাক্ট ম্যানেজার)', roles: ['PRODUCT_MANAGER'], org: IDS.orgAlpha, tenant: IDS.tenantAlpha },
+  { n: 4, name: 'Hasan (Alpha Head of Underwriting)', nameBn: 'হাসান (আন্ডাররাইটিং প্রধান)', roles: ['HEAD_OF_UNDERWRITING', 'UNDERWRITER'], org: IDS.orgAlpha, tenant: IDS.tenantAlpha },
+  { n: 5, name: 'Shirin (Alpha Claims Officer)', nameBn: 'শিরিন (ক্লেইম অফিসার)', roles: ['CLAIMS_OFFICER'], org: IDS.orgAlpha, tenant: IDS.tenantAlpha },
+  { n: 6, name: 'Tariq (Alpha Claims Manager)', nameBn: 'তারিক (ক্লেইম ম্যানেজার)', roles: ['CLAIMS_MANAGER'], org: IDS.orgAlpha, tenant: IDS.tenantAlpha },
+  { n: 7, name: 'Joya (Alpha Finance Maker)', nameBn: 'জয়া (ফাইন্যান্স মেকার)', roles: ['FINANCE_MAKER'], org: IDS.orgAlpha, tenant: IDS.tenantAlpha },
+  { n: 8, name: 'Kabir (Alpha Finance Checker)', nameBn: 'কবির (ফাইন্যান্স চেকার)', roles: ['FINANCE_CHECKER'], org: IDS.orgAlpha, tenant: IDS.tenantAlpha },
+  { n: 9, name: 'Mahmud (Alpha CEO)', nameBn: 'মাহমুদ (সিইও)', roles: ['EXECUTIVE'], org: IDS.orgAlpha, tenant: IDS.tenantAlpha },
+  { n: 10, name: 'Lutfa (Alpha Compliance)', nameBn: 'লুৎফা (কমপ্লায়েন্স)', roles: ['COMPLIANCE'], org: IDS.orgAlpha, tenant: IDS.tenantAlpha },
+  { n: 11, name: 'Anwar (Beta Insurer Admin)', nameBn: 'আনোয়ার (বিটা অ্যাডমিন)', roles: ['INSURER_ADMIN'], org: IDS.orgBeta, tenant: IDS.tenantBeta },
+  { n: 12, name: 'Rafiq (Demo City Hospital Desk)', nameBn: 'রফিক (হাসপাতাল ডেস্ক)', roles: ['HOSPITAL_DESK'], org: IDS.orgHospital, tenant: null, scope: { hospitalOrgId: IDS.orgHospital } },
+  { n: 13, name: 'Salam (Demo Motors Garage)', nameBn: 'সালাম (গ্যারেজ)', roles: ['GARAGE_USER'], org: IDS.orgGarage, tenant: null, scope: { garageOrgId: IDS.orgGarage } },
+  { n: 14, name: 'Delwar (Surveyor)', nameBn: 'দেলোয়ার (সার্ভেয়ার)', roles: ['SURVEYOR'], org: IDS.orgSurveyor, tenant: null },
+  { n: 15, name: 'Rina (Alpha Life Agent)', nameBn: 'রিনা (লাইফ এজেন্ট)', roles: ['AGENT'], org: IDS.orgAlpha, tenant: IDS.tenantAlpha },
+  { n: 16, name: 'Sumon (Demo Bank RM)', nameBn: 'সুমন (ব্যাংক আরএম)', roles: ['BANK_RM'], org: IDS.orgBank, tenant: null },
+  { n: 17, name: 'Tanvir (Demo Broker)', nameBn: 'তানভীর (ব্রোকার)', roles: ['BROKER_USER'], org: IDS.orgBroker, tenant: null },
+  { n: 18, name: 'Shapla (Demo Textile HR)', nameBn: 'শাপলা (এইচআর)', roles: ['CORPORATE_HR'], org: IDS.orgCorporate, tenant: IDS.tenantAlpha },
+  { n: 19, name: 'Rahima (Customer, Dhaka)', nameBn: 'রহিমা (গ্রাহক, ঢাকা)', roles: ['CUSTOMER'], org: 'CUSTOMER', tenant: null },
+  { n: 20, name: 'Karim (Customer, Chattogram)', nameBn: 'করিম (গ্রাহক, চট্টগ্রাম)', roles: ['CUSTOMER'], org: 'CUSTOMER', tenant: null },
+  { n: 21, name: 'Mizan (Regulator Viewer)', nameBn: 'মিজান (নিয়ন্ত্রক)', roles: ['REGULATOR_VIEWER'], org: IDS.orgRegulator, tenant: null },
+];
+
+export const mobileOf = (n: number) => `+88017000000${String(n).padStart(2, '0')}`;
+
+/** Idempotent. Runs with RLS bypass because it provisions data across tenants. */
+export async function seedDemo(prisma: PrismaClient) {
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.bypass', 'on', true)`;
+
+    await tx.tenant.upsert({ where: { id: IDS.tenantAlpha }, update: {}, create: { id: IDS.tenantAlpha, code: 'ALPHA', name: 'Alpha Demo Insurance Ltd', nameBn: 'আলফা ডেমো ইন্স্যুরেন্স লিমিটেড' } });
+    await tx.tenant.upsert({ where: { id: IDS.tenantBeta }, update: {}, create: { id: IDS.tenantBeta, code: 'BETA', name: 'Beta Demo Life Insurance Ltd', nameBn: 'বিটা ডেমো লাইফ ইন্স্যুরেন্স লিমিটেড' } });
+
+    const orgs = [
+      { id: IDS.orgPlatform, type: 'PLATFORM', name: 'Rokkhok Platform', nameBn: 'রক্ষক প্ল্যাটফর্ম', tenantId: null },
+      { id: IDS.orgAlpha, type: 'INSURER', name: 'Alpha Demo Insurance Ltd', nameBn: 'আলফা ডেমো ইন্স্যুরেন্স', tenantId: IDS.tenantAlpha },
+      { id: IDS.orgBeta, type: 'INSURER', name: 'Beta Demo Life Insurance Ltd', nameBn: 'বিটা ডেমো লাইফ', tenantId: IDS.tenantBeta },
+      { id: IDS.orgHospital, type: 'HOSPITAL', name: 'Demo City Hospital', nameBn: 'ডেমো সিটি হাসপাতাল', tenantId: null },
+      { id: IDS.orgGarage, type: 'GARAGE', name: 'Demo Motors Garage', nameBn: 'ডেমো মোটরস গ্যারেজ', tenantId: null },
+      { id: IDS.orgSurveyor, type: 'SURVEYOR_FIRM', name: 'Demo Surveyors Ltd', nameBn: 'ডেমো সার্ভেয়ার্স', tenantId: null },
+      { id: IDS.orgBank, type: 'BANK_CORPORATE_AGENT', name: 'Demo Bank PLC', nameBn: 'ডেমো ব্যাংক', tenantId: null },
+      { id: IDS.orgBroker, type: 'BROKER', name: 'Demo Insurance Brokers Ltd', nameBn: 'ডেমো ব্রোকার্স', tenantId: null },
+      { id: IDS.orgCorporate, type: 'CORPORATE', name: 'Demo Textile Mills Ltd', nameBn: 'ডেমো টেক্সটাইল মিলস', tenantId: IDS.tenantAlpha },
+      { id: IDS.orgRegulator, type: 'REGULATOR', name: 'Demo Regulator (read-only)', nameBn: 'ডেমো নিয়ন্ত্রক', tenantId: null },
+    ] as const;
+    for (const o of orgs) {
+      await tx.organization.upsert({ where: { id: o.id }, update: {}, create: { ...o, type: o.type as never } });
+    }
+
+    for (const p of PERSONAS) {
+      const mobile = mobileOf(p.n);
+      const user = await tx.user.upsert({ where: { mobile }, update: { name: p.name, nameBn: p.nameBn }, create: { mobile, name: p.name, nameBn: p.nameBn } });
+      let orgId = p.org;
+      if (p.org === 'CUSTOMER') {
+        const existing = await tx.membership.findFirst({ where: { userId: user.id } });
+        orgId = existing?.organizationId ?? (await tx.organization.create({ data: { type: 'CUSTOMER', name: `Customer ${p.name}` } })).id;
+      }
+      await tx.membership.upsert({
+        where: { userId_organizationId: { userId: user.id, organizationId: orgId } },
+        update: { roles: p.roles, scope: p.scope ?? {} },
+        create: { userId: user.id, organizationId: orgId, tenantId: p.tenant, roles: p.roles, scope: p.scope ?? {}, isDefault: true },
+      });
+      if (p.roles.includes('CUSTOMER')) {
+        const ucid = p.n === 19 ? 'RKK-DEMO1-RAHMA' : 'RKK-DEMO2-KARM1';
+        await tx.party.upsert({
+          where: { userId: user.id }, update: { ucid },
+          create: { ucid, fullName: p.name.split(' (')[0], fullNameBn: p.nameBn.split(' (')[0], mobile, userId: user.id },
+        });
+      }
+    }
+
+    // One UCID, two insurers: Rahima is a customer of both Alpha and Beta under different customer numbers.
+    const rahima = await tx.party.findUniqueOrThrow({ where: { ucid: 'RKK-DEMO1-RAHMA' } });
+    const karim = await tx.party.findUniqueOrThrow({ where: { ucid: 'RKK-DEMO2-KARM1' } });
+    const links = [
+      { tenantId: IDS.tenantAlpha, partyId: rahima.id, insurerCustomerNo: 'ALPHA-C-0001' },
+      { tenantId: IDS.tenantBeta, partyId: rahima.id, insurerCustomerNo: 'BETA-9001' },
+      { tenantId: IDS.tenantAlpha, partyId: karim.id, insurerCustomerNo: 'ALPHA-C-0002' },
+    ];
+    for (const l of links) {
+      await tx.policyholderLink.upsert({ where: { tenantId_partyId: { tenantId: l.tenantId, partyId: l.partyId } }, update: {}, create: l });
+    }
+  }, { timeout: 60000 });
+}
+
+async function main() {
+  const prisma = new PrismaClient({ datasourceUrl: process.env.DATABASE_URL_OWNER });
+  try { await seedDemo(prisma); console.log('Seeded demo data (synthetic).'); } finally { await prisma.$disconnect(); }
+}
+if (require.main === module) void main();

@@ -10,3 +10,12 @@ This repository holds the **Proof of Concept**. Start with [`docs/poc-plan.md`](
 - Glossary: [`docs/glossary.md`](docs/glossary.md)
 
 All data in the POC is synthetic. Integrations are sandboxed mocks.
+
+## Status
+
+Phase 1 (foundation) is built: see [`docs/phase-1.md`](docs/phase-1.md) for what exists, how to run it, what was verified and the known gaps.
+
+```bash
+pnpm install && pnpm --filter @rokkhok/shared build
+pnpm test        # needs Postgres roles/DBs from infra/init-db.sql
+```

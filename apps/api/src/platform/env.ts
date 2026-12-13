@@ -1,0 +1,26 @@
+import { z } from 'zod';
+
+const schema = z.object({
+  DATABASE_URL: z.string().url(),
+  JWT_SECRET: z.string().min(8),
+  API_PORT: z.coerce.number().default(4000),
+  DEMO_MODE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  DEMO_FIXED_OTP: z.string().regex(/^\d{6}$/).optional(),
+  CORS_ORIGIN: z.string().default('http://localhost:3000'),
+});
+export type Env = z.infer<typeof schema>;
+
+let cached: Env | undefined;
+export function env(): Env {
+  if (!cached) {
+    const parsed = schema.safeParse(process.env);
+    if (!parsed.success) throw new Error('Invalid environment: ' + JSON.stringify(parsed.error.flatten().fieldErrors));
+    if (parsed.data.DEMO_FIXED_OTP && !parsed.data.DEMO_MODE) {
+      throw new Error('DEMO_FIXED_OTP requires DEMO_MODE=true');
+    }
+    cached = parsed.data;
+  }
+  return cached;
+}
+/** For tests that mutate process.env. */
+export function resetEnvCache() { cached = undefined; }

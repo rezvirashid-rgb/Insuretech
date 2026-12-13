@@ -1,0 +1,38 @@
+export type Locale = 'en' | 'bn';
+export const messages = {
+  en: {
+    appName: 'Rokkhok',
+    tagline: 'Insurance, made simple and trusted',
+    sandbox: 'SANDBOX — synthetic data only',
+    login: 'Sign in',
+    mobile: 'Mobile number',
+    sendOtp: 'Send OTP',
+    otp: 'One-time code',
+    verify: 'Verify',
+    logout: 'Sign out',
+    welcome: 'Welcome',
+    persona: 'Demo persona',
+    portal: 'Portal',
+    roles: 'Roles',
+    organization: 'Organization',
+    comingSoon: 'Coming in a later phase',
+  },
+  bn: {
+    appName: 'রক্ষক',
+    tagline: 'সহজ ও বিশ্বস্ত বিমা',
+    sandbox: 'স্যান্ডবক্স — শুধুমাত্র কৃত্রিম তথ্য',
+    login: 'সাইন ইন',
+    mobile: 'মোবাইল নম্বর',
+    sendOtp: 'ওটিপি পাঠান',
+    otp: 'ওয়ান-টাইম কোড',
+    verify: 'যাচাই করুন',
+    logout: 'সাইন আউট',
+    welcome: 'স্বাগতম',
+    persona: 'ডেমো ব্যক্তি',
+    portal: 'পোর্টাল',
+    roles: 'ভূমিকা',
+    organization: 'প্রতিষ্ঠান',
+    comingSoon: 'পরবর্তী ধাপে আসছে',
+  },
+} as const;
+export type MessageKey = keyof (typeof messages)['en'];
