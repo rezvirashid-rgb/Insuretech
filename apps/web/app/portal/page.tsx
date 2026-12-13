@@ -62,6 +62,8 @@ export default function Portal() {
         <nav className="side" aria-label="Portal navigation">
           {(NAV[active.portal] ?? []).map((n) => (
             n === 'Products' ? <Link key={n} href="/portal/products" className="navlink">{n}</Link>
+              : n === 'Employees' ? <Link key={n} href="/portal/group" className="navlink">{n}</Link>
+              : n === 'My policies' ? <Link key={n} href="/policies" className="navlink">{n}</Link>
               : n === 'Buy insurance' ? <Link key={n} href="/shop" className="navlink">{n}</Link>
               : <span key={n} title={t('comingSoon')}>{n}</span>
           ))}

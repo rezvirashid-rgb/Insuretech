@@ -1,0 +1,1 @@
+ALTER TABLE "policy" ALTER COLUMN "party_id" DROP NOT NULL;

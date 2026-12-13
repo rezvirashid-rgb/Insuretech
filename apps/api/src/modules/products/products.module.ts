@@ -4,5 +4,5 @@ import { CatalogService } from './catalog.service';
 import { ProductsController } from './products.controller';
 import { ProductsService } from './products.service';
 
-@Module({ controllers: [ProductsController, CatalogController], providers: [ProductsService, CatalogService] })
+@Module({ controllers: [ProductsController, CatalogController], providers: [ProductsService, CatalogService], exports: [CatalogService] })
 export class ProductsModule {}

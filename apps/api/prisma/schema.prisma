@@ -328,3 +328,159 @@ model Quote {
   @@index([tenantId, createdAt])
   @@map("quote")
 }
+
+enum PolicyStatus {
+  UW_REFERRED
+  PAYMENT_PENDING
+  IN_FORCE
+  DECLINED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  CREATED
+  CAPTURED
+  FAILED
+  REFUNDED
+}
+
+/// An insurance policy (also the proposal before payment). Tenant-owned; pins quote and product version.
+model Policy {
+  id               String       @id @default(uuid()) @db.Uuid
+  tenantId         String       @map("tenant_id") @db.Uuid
+  number           String?      @unique
+  status           PolicyStatus @default(PAYMENT_PENDING)
+  line             ProductLine
+  productVersionId String       @map("product_version_id") @db.Uuid
+  quoteId          String?      @map("quote_id") @db.Uuid
+  partyId          String?      @map("party_id") @db.Uuid
+  premiumPaisa     BigInt       @map("premium_paisa")
+  input            Json
+  insured          Json
+  channel          String       @default("DIRECT")
+  uwDecision       String?      @map("uw_decision")
+  uwReason         String?      @map("uw_reason")
+  uwUserId         String?      @map("uw_user_id") @db.Uuid
+  regulatorId      String?      @map("regulator_id")
+  ecardToken       String?      @unique @map("ecard_token")
+  startsAt         DateTime?    @map("starts_at")
+  endsAt           DateTime?    @map("ends_at")
+  freeLookUntil    DateTime?    @map("free_look_until")
+  groupOrgId       String?      @map("group_org_id") @db.Uuid
+  createdByUserId  String       @map("created_by_user_id") @db.Uuid
+  createdAt        DateTime     @default(now()) @map("created_at")
+
+  nominees Nominee[]
+  payments Payment[]
+  members  GroupMember[]
+
+  @@index([tenantId, status])
+  @@index([partyId])
+  @@map("policy")
+}
+
+model Nominee {
+  id            String  @id @default(uuid()) @db.Uuid
+  tenantId      String  @map("tenant_id") @db.Uuid
+  policyId      String  @map("policy_id") @db.Uuid
+  name          String
+  relation      String
+  sharePct      Int     @map("share_pct")
+  dob           String?
+  appointeeName String? @map("appointee_name")
+
+  policy Policy @relation(fields: [policyId], references: [id], onDelete: Cascade)
+
+  @@map("nominee")
+}
+
+model GroupMember {
+  id         String @id @default(uuid()) @db.Uuid
+  tenantId   String @map("tenant_id") @db.Uuid
+  policyId   String @map("policy_id") @db.Uuid
+  memberNo   String @map("member_no")
+  name       String
+  age        Int
+  relation   String @default("EMPLOYEE")
+  ecardToken String @unique @map("ecard_token")
+
+  policy Policy @relation(fields: [policyId], references: [id], onDelete: Cascade)
+
+  @@unique([policyId, memberNo])
+  @@map("group_member")
+}
+
+model Payment {
+  id            String        @id @default(uuid()) @db.Uuid
+  tenantId      String        @map("tenant_id") @db.Uuid
+  policyId      String        @map("policy_id") @db.Uuid
+  provider      String
+  providerRef   String        @unique @map("provider_ref")
+  amountPaisa   BigInt        @map("amount_paisa")
+  refundedPaisa BigInt        @default(0) @map("refunded_paisa")
+  status        PaymentStatus @default(CREATED)
+  createdAt     DateTime      @default(now()) @map("created_at")
+  capturedAt    DateTime?     @map("captured_at")
+
+  policy  Policy   @relation(fields: [policyId], references: [id])
+  receipt Receipt?
+
+  @@map("payment")
+}
+
+/// E-receipt. regulatorSync models the "premium accepted only after data is sent to the regulator" rule (mock).
+model Receipt {
+  id            String   @id @default(uuid()) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  paymentId     String   @unique @map("payment_id") @db.Uuid
+  number        String   @unique
+  regulatorSync String   @default("SYNCED") @map("regulator_sync")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  payment Payment @relation(fields: [paymentId], references: [id])
+
+  @@map("receipt")
+}
+
+/// e-KYC outcome (mock NID gateway). Global like party; the evidence stores only a masked NID.
+model KycRecord {
+  id        String   @id @default(uuid()) @db.Uuid
+  partyId   String   @map("party_id") @db.Uuid
+  tier      String
+  method    String
+  status    String
+  evidence  Json
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([partyId])
+  @@map("kyc_record")
+}
+
+/// Purpose-based, revocable consent ledger.
+model Consent {
+  id             String    @id @default(uuid()) @db.Uuid
+  partyId        String    @map("party_id") @db.Uuid
+  tenantId       String?   @map("tenant_id") @db.Uuid
+  purpose        String
+  recipient      String
+  dataCategories Json      @map("data_categories")
+  grantedAt      DateTime  @default(now()) @map("granted_at")
+  revokedAt      DateTime? @map("revoked_at")
+
+  @@index([partyId])
+  @@map("consent")
+}
+
+/// Every AI output: model/prompt version, grounding, and human override (AI governance).
+model AiDecisionLog {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String?  @map("user_id") @db.Uuid
+  capability    String
+  provider      String
+  promptVersion String   @map("prompt_version")
+  inputHash     String   @map("input_hash")
+  output        Json
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@map("ai_decision_log")
+}

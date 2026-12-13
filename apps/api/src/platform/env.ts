@@ -6,6 +6,7 @@ const schema = z.object({
   API_PORT: z.coerce.number().default(4000),
   DEMO_MODE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   DEMO_FIXED_OTP: z.string().regex(/^\d{6}$/).optional(),
+  PAYMENT_WEBHOOK_SECRET: z.string().min(8).default('dev-webhook-secret'),
   CORS_ORIGIN: z.string().default('http://localhost:3000'),
 });
 export type Env = z.infer<typeof schema>;

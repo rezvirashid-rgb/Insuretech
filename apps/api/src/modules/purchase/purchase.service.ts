@@ -1,0 +1,283 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { Prisma } from '@prisma/client';
+import { quote, validateDefinition } from '@rokkhok/product-schemas';
+import { SmsPort } from '../../adapters/sms/sms.port';
+import { AuditService } from '../../platform/audit/audit.service';
+import { ClockService } from '../../platform/clock/clock.service';
+import { env } from '../../platform/env';
+import type { AuthContext } from '../../platform/http/auth-context';
+import { OutboxService } from '../../platform/outbox/outbox.service';
+import { PrismaService, type Tx } from '../../platform/prisma/prisma.service';
+import { isMinor, kycTierFor, maskNid, mockNidCheck } from './kyc';
+
+export interface NomineeIn { name: string; relation: string; sharePct: number; dob?: string; appointeeName?: string }
+export interface ProposalIn { quoteId: string; nid: string; dob: string; insured: Record<string, unknown>; nominees: NomineeIn[]; consentAccepted: boolean }
+export const PROVIDERS = ['BKASH', 'NAGAD', 'SSLCOMMERZ'] as const;
+const FREE_LOOK_DAYS = 15;
+const json = (v: unknown) => v as Prisma.InputJsonValue;
+const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86400000);
+const addYears = (d: Date, n: number) => { const x = new Date(d); x.setFullYear(x.getFullYear() + n); return x; };
+export const sign = (ref: string, status: string, amount: number) => createHmac('sha256', env().PAYMENT_WEBHOOK_SECRET).update(`${ref}|${status}|${amount}`).digest('hex');
+
+export function validateNominees(line: string, nominees: NomineeIn[], now: Date) {
+  if (line === 'LIFE' && nominees.length === 0) throw new UnprocessableEntityException('Life policies need at least one nominee');
+  if (nominees.length) {
+    if (nominees.reduce((a, n) => a + n.sharePct, 0) !== 100) throw new UnprocessableEntityException('Nominee shares must total 100%');
+    for (const n of nominees) if (n.dob && isMinor(n.dob, now) && !n.appointeeName) throw new UnprocessableEntityException(`Nominee ${n.name} is a minor and needs an appointee`);
+  }
+}
+
+@Injectable()
+export class PurchaseService {
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly outbox: OutboxService, private readonly clock: ClockService, private readonly sms: SmsPort) {}
+
+  private view(p: any) {
+    const { premiumPaisa, ...rest } = p;
+    return { ...rest, premiumPaisa: Number(premiumPaisa), payments: p.payments?.map((x: any) => ({ ...x, amountPaisa: Number(x.amountPaisa), refundedPaisa: Number(x.refundedPaisa) })) };
+  }
+  private async party(tx: Tx, userId: string) {
+    const party = await tx.party.findUnique({ where: { userId } });
+    if (!party) throw new ForbiddenException('Only registered customers can do this');
+    return party;
+  }
+  private async mine(tx: Tx, a: AuthContext, id: string) {
+    const party = await this.party(tx, a.userId);
+    const p = await tx.policy.findFirst({ where: { id, partyId: party.id }, include: { nominees: true, payments: { include: { receipt: true } } } });
+    if (!p) throw new NotFoundException('Policy not found');
+    return { p, party };
+  }
+
+  // ---- proposal ----
+  async propose(a: AuthContext, cid: string, b: ProposalIn) {
+    if (!b.consentAccepted) throw new UnprocessableEntityException('Consent is required to proceed');
+    const now = await this.clock.now();
+    const out = await this.prisma.withSystem('proposal', async (tx) => {
+      const party = await this.party(tx, a.userId);
+      const q = await tx.quote.findUnique({ where: { id: b.quoteId } });
+      if (!q) throw new NotFoundException('Quote not found');
+      if (q.expiresAt < now) throw new ConflictException('Quote has expired; please re-quote');
+      const result = q.result as any;
+      if (result.status !== 'OK' || !result.premium) throw new UnprocessableEntityException('This quote cannot be purchased');
+      validateNominees(q.line, b.nominees, now);
+
+      // e-KYC (mock). Tier depends on product and sum insured.
+      const sum = (q.input as any)?.sumAssured as number | undefined;
+      const tier = kycTierFor(q.line, sum);
+      const check = mockNidCheck(b.nid, b.dob);
+      await tx.kycRecord.create({ data: { partyId: party.id, tier, method: 'NID_MOCK', status: check.ok ? 'VERIFIED' : 'FAILED', evidence: json({ nidMasked: maskNid(b.nid), dob: b.dob, reason: check.reason ?? null }) } });
+      // Commit the failed attempt (audit evidence) and throw after the transaction, otherwise the rollback would erase it.
+      if (!check.ok) return { kycFailed: check.reason ?? 'e-KYC failed' } as const;
+
+      const decision: string = result.underwriting?.decision ?? 'ACCEPT';
+      const status = decision === 'DECLINE' ? 'DECLINED' : decision === 'REFER' ? 'UW_REFERRED' : 'PAYMENT_PENDING';
+      const pol = await tx.policy.create({
+        data: {
+          tenantId: q.tenantId, line: q.line, productVersionId: q.productVersionId, quoteId: q.id, partyId: party.id, premiumPaisa: BigInt(result.premium.total),
+          input: json(q.input), insured: json(b.insured), status, uwDecision: decision, uwReason: result.underwriting?.reason?.en ?? null, createdByUserId: a.userId,
+          nominees: { create: b.nominees.map((n) => ({ tenantId: q.tenantId, ...n })) },
+        },
+        include: { nominees: true },
+      });
+      await tx.consent.create({ data: { partyId: party.id, tenantId: q.tenantId, purpose: 'POLICY_ISSUANCE', recipient: 'INSURER', dataCategories: json(['identity', 'contact', 'insured_details']) } });
+      await this.audit.record(tx, { tenantId: q.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'policy.proposed', entityType: 'policy', entityId: pol.id, after: { status, kycTier: tier }, correlationId: cid });
+      await this.outbox.emit(tx, { tenantId: q.tenantId, type: 'ProposalSubmitted', payload: { policyId: pol.id, status }, correlationId: cid });
+      return { ...this.view(pol), kycTier: tier };
+    });
+    if ('kycFailed' in out) throw new UnprocessableEntityException({ message: 'e-KYC failed', reason: out.kycFailed });
+    return out;
+  }
+
+  // ---- payment ----
+  async createPayment(a: AuthContext, cid: string, id: string, provider: string) {
+    return this.prisma.withSystem('payment intent', async (tx) => {
+      const { p } = await this.mine(tx, a, id);
+      if (p.status !== 'PAYMENT_PENDING') throw new ConflictException(`Policy is ${p.status}; nothing to pay`);
+      return this.makeIntent(tx, p, provider, a, cid);
+    });
+  }
+  async makeIntent(tx: Tx, p: { id: string; tenantId: string; premiumPaisa: bigint }, provider: string, a: AuthContext, cid: string) {
+    const ref = `${provider}-${randomBytes(6).toString('hex')}`;
+    const pay = await tx.payment.create({ data: { tenantId: p.tenantId, policyId: p.id, provider, providerRef: ref, amountPaisa: p.premiumPaisa } });
+    await this.audit.record(tx, { tenantId: p.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'payment.created', entityType: 'payment', entityId: pay.id, after: { provider, amount: Number(p.premiumPaisa) }, correlationId: cid });
+    return { paymentId: pay.id, providerRef: ref, amountPaisa: Number(p.premiumPaisa), redirectUrl: `/mock-pay/${ref}` };
+  }
+
+  /** Provider callback. Signature-checked, amount-checked and idempotent (a replay returns the stored outcome). */
+  async callback(provider: string, body: { providerRef: string; status: 'SUCCESS' | 'FAILED'; amount: number }, signature: string | undefined, cid: string) {
+    const want = Buffer.from(sign(body.providerRef, body.status, body.amount));
+    const got = Buffer.from(signature ?? '');
+    if (want.length !== got.length || !timingSafeEqual(want, got)) throw new ForbiddenException('Bad signature');
+    const now = await this.clock.now();
+    let smsJob: { to: string; body: string } | null = null;
+    const out = await this.prisma.withSystem('payment callback', async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${body.providerRef}))`;
+      const pay = await tx.payment.findUnique({ where: { providerRef: body.providerRef }, include: { policy: { include: { nominees: true } }, receipt: true } });
+      if (!pay || pay.provider !== provider) throw new NotFoundException('Unknown payment');
+      if (Number(pay.amountPaisa) !== body.amount) throw new UnprocessableEntityException('Amount mismatch');
+      if (pay.status !== 'CREATED') return { idempotent: true, status: pay.status, policyId: pay.policyId };
+      if (body.status === 'FAILED') {
+        await tx.payment.update({ where: { id: pay.id }, data: { status: 'FAILED' } });
+        await this.audit.record(tx, { tenantId: pay.tenantId, action: 'payment.failed', entityType: 'payment', entityId: pay.id, correlationId: cid });
+        return { idempotent: false, status: 'FAILED', policyId: pay.policyId };
+      }
+      const pol = pay.policy;
+      const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: pay.tenantId } });
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${pay.tenantId + 'policy-no'}))`;
+      const seq = (await tx.policy.count({ where: { tenantId: pay.tenantId, number: { not: null } } })) + 1;
+      const number = `${tenant.code}-${pol.line[0]}-${now.getFullYear()}-${String(seq).padStart(6, '0')}`;
+      const term = pol.line === 'LIFE' ? Number((pol.input as any).termYears ?? 1) : 1;
+      const rnd = () => randomBytes(4).toString('hex').toUpperCase();
+      await tx.payment.update({ where: { id: pay.id }, data: { status: 'CAPTURED', capturedAt: now } });
+      const receipt = await tx.receipt.create({ data: { tenantId: pay.tenantId, paymentId: pay.id, number: `RCT-${now.toISOString().slice(0, 10).replace(/-/g, '')}-${rnd()}`, regulatorSync: 'SYNCED' } });
+      const issued = await tx.policy.update({
+        where: { id: pol.id },
+        data: { status: 'IN_FORCE', number, regulatorId: `IIMS-DEMO-${rnd()}${rnd()}`, ecardToken: randomBytes(8).toString('hex'), startsAt: now, endsAt: addYears(now, term), freeLookUntil: addDays(now, FREE_LOOK_DAYS) },
+      });
+      await this.audit.record(tx, { tenantId: pay.tenantId, action: 'payment.captured', entityType: 'payment', entityId: pay.id, after: { receipt: receipt.number }, correlationId: cid });
+      await this.audit.record(tx, { tenantId: pay.tenantId, action: 'policy.issued', entityType: 'policy', entityId: pol.id, after: { number, regulatorId: issued.regulatorId }, correlationId: cid });
+      await this.outbox.emit(tx, { tenantId: pay.tenantId, type: 'PolicyIssued', payload: { policyId: pol.id, number }, correlationId: cid });
+      if (pol.partyId) {
+        const party = await tx.party.findUnique({ where: { id: pol.partyId } });
+        if (party?.mobile) smsJob = { to: party.mobile, body: `Rokkhok: policy ${number} is in force. e-receipt ${receipt.number}. (synthetic demo)` };
+      }
+      return { idempotent: false, status: 'CAPTURED', policyId: pol.id, number };
+    });
+    if (smsJob) await this.sms.send({ ...(smsJob as { to: string; body: string }), kind: 'POLICY_ISSUED' });
+    return out;
+  }
+
+  async amountOf(ref: string) {
+    const p = await this.prisma.withSystem('payment lookup', (tx) => tx.payment.findUnique({ where: { providerRef: ref } }));
+    if (!p) throw new NotFoundException('Unknown payment');
+    return Number(p.amountPaisa);
+  }
+
+  // ---- servicing ----
+  async myPolicies(a: AuthContext) {
+    return this.prisma.withSystem('my policies', async (tx) => {
+      const party = await this.party(tx, a.userId);
+      const rows = await tx.policy.findMany({ where: { partyId: party.id }, include: { nominees: true, payments: { include: { receipt: true } } }, orderBy: { createdAt: 'desc' } });
+      const versions = await tx.productVersion.findMany({ where: { id: { in: rows.map((r) => r.productVersionId) } }, include: { product: { include: { tenant: true } } } });
+      const vm = new Map(versions.map((v) => [v.id, v]));
+      return rows.map((r) => ({ ...this.view(r), productName: (vm.get(r.productVersionId)?.definition as any)?.name, insurer: vm.get(r.productVersionId)?.product.tenant.name }));
+    });
+  }
+  async myPolicy(a: AuthContext, id: string) { return this.prisma.withSystem('my policy', async (tx) => this.view((await this.mine(tx, a, id)).p)); }
+
+  async freeLookCancel(a: AuthContext, cid: string, id: string) {
+    const now = await this.clock.now();
+    return this.prisma.withSystem('free-look cancel', async (tx) => {
+      const { p } = await this.mine(tx, a, id);
+      if (p.status !== 'IN_FORCE') throw new ConflictException(`Policy is ${p.status}`);
+      if (!p.freeLookUntil || now > p.freeLookUntil) throw new ConflictException('Free-look period has ended');
+      const pay = p.payments.find((x) => x.status === 'CAPTURED');
+      if (pay) await tx.payment.update({ where: { id: pay.id }, data: { status: 'REFUNDED', refundedPaisa: pay.amountPaisa } });
+      const u = await tx.policy.update({ where: { id }, data: { status: 'CANCELLED' } });
+      await this.audit.record(tx, { tenantId: p.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'policy.cancelled_free_look', entityType: 'policy', entityId: id, after: { refunded: pay ? Number(pay.amountPaisa) : 0 }, correlationId: cid });
+      await this.outbox.emit(tx, { tenantId: p.tenantId, type: 'PolicyCancelled', payload: { policyId: id }, correlationId: cid });
+      return this.view(u);
+    });
+  }
+
+  async changeNominees(a: AuthContext, cid: string, id: string, nominees: NomineeIn[]) {
+    const now = await this.clock.now();
+    return this.prisma.withSystem('endorsement', async (tx) => {
+      const { p } = await this.mine(tx, a, id);
+      if (p.status !== 'IN_FORCE') throw new ConflictException('Only an in-force policy can be endorsed');
+      validateNominees(p.line, nominees, now);
+      await tx.nominee.deleteMany({ where: { policyId: id } });
+      await tx.nominee.createMany({ data: nominees.map((n) => ({ tenantId: p.tenantId, policyId: id, ...n })) });
+      await this.audit.record(tx, { tenantId: p.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'policy.endorsed', entityType: 'policy', entityId: id, before: { nominees: p.nominees.map((n) => ({ name: n.name, sharePct: n.sharePct })) }, after: { nominees }, correlationId: cid });
+      return this.view(await tx.policy.findUniqueOrThrow({ where: { id }, include: { nominees: true } }));
+    });
+  }
+
+  // ---- consent ledger ----
+  async consents(a: AuthContext) { return this.prisma.withSystem('consents', async (tx) => tx.consent.findMany({ where: { partyId: (await this.party(tx, a.userId)).id }, orderBy: { grantedAt: 'desc' } })); }
+  async revokeConsent(a: AuthContext, cid: string, id: string) {
+    return this.prisma.withSystem('consent revoke', async (tx) => {
+      const party = await this.party(tx, a.userId);
+      const r = await tx.consent.updateMany({ where: { id, partyId: party.id, revokedAt: null }, data: { revokedAt: new Date() } });
+      if (!r.count) throw new NotFoundException('Active consent not found');
+      await this.audit.record(tx, { tenantId: null, actorUserId: a.userId, action: 'consent.revoked', entityType: 'consent', entityId: id, correlationId: cid });
+      return { revoked: true };
+    });
+  }
+
+  /** Public authenticity check (QR on the e-policy). Exposes status only, never personal data. */
+  async verify(number: string) {
+    const p = await this.prisma.withSystem('policy verify', (tx) => tx.policy.findUnique({ where: { number }, select: { number: true, status: true, line: true, startsAt: true, endsAt: true, regulatorId: true } }));
+    return p ? { valid: p.status === 'IN_FORCE', ...p } : { valid: false, number };
+  }
+
+  // ---- insurer side ----
+  async tenantPolicies(tenantId: string) {
+    return this.prisma.withTenant(tenantId, async (tx) => (await tx.policy.findMany({ orderBy: { createdAt: 'desc' }, take: 200 })).map((p) => this.view(p)));
+  }
+  async uwQueue(tenantId: string) {
+    return this.prisma.withTenant(tenantId, async (tx) => (await tx.policy.findMany({ where: { status: 'UW_REFERRED' }, orderBy: { createdAt: 'asc' } })).map((p) => this.view(p)));
+  }
+  async uwDecide(a: AuthContext, cid: string, id: string, decision: 'ACCEPT' | 'DECLINE', reason: string) {
+    return this.prisma.withTenant(a.tenantId!, async (tx) => {
+      const p = await tx.policy.findUnique({ where: { id } });
+      if (!p) throw new NotFoundException('Policy not found');
+      if (p.status !== 'UW_REFERRED') throw new ConflictException(`Policy is ${p.status}`);
+      const u = await tx.policy.update({ where: { id }, data: { status: decision === 'ACCEPT' ? 'PAYMENT_PENDING' : 'DECLINED', uwDecision: decision, uwReason: reason, uwUserId: a.userId } });
+      await this.audit.record(tx, { tenantId: a.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: `underwriting.${decision.toLowerCase()}`, entityType: 'policy', entityId: id, reason, correlationId: cid });
+      await this.outbox.emit(tx, { tenantId: a.tenantId, type: 'UnderwritingDecided', payload: { policyId: id, decision }, correlationId: cid });
+      return this.view(u);
+    });
+  }
+
+  // ---- group health ----
+  async createGroup(a: AuthContext, cid: string, csv: string, plan: string) {
+    const rows = csv.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => l.split(',').map((x) => x.trim()));
+    if (rows[0]?.[0]?.toLowerCase() === 'member_no') rows.shift();
+    if (rows.length === 0) throw new BadRequestException('CSV is empty');
+    if (rows.length > 500) throw new BadRequestException('At most 500 rows per upload in the POC');
+    const errors: string[] = []; const seen = new Set<string>();
+    const members = rows.map((r, i) => {
+      const [memberNo, name, ageS] = r; const age = Number(ageS);
+      if (!memberNo || !name || !Number.isInteger(age) || age < 18 || age > 65) errors.push(`Row ${i + 1}: need member_no,name,age(18-65)`);
+      if (seen.has(memberNo)) errors.push(`Row ${i + 1}: duplicate member_no ${memberNo}`);
+      seen.add(memberNo); return { memberNo, name, age };
+    });
+    if (errors.length) throw new UnprocessableEntityException({ message: 'CSV has errors', errors: errors.slice(0, 20) });
+    const avgAge = Math.round(members.reduce((s, m) => s + m.age, 0) / members.length);
+    return this.prisma.withTenant(a.tenantId!, async (tx) => {
+      const pv = await tx.productVersion.findFirst({ where: { status: 'LIVE', product: { code: 'GROUP_HEALTH_BASIC' } } });
+      if (!pv) throw new NotFoundException('No live group health product');
+      const def = validateDefinition(pv.definition);
+      if (!def.ok) throw new UnprocessableEntityException('Product definition invalid');
+      const r = quote(def.definition, { employees: members.length, avgAge, plan });
+      if (r.status !== 'OK' || !r.premium) throw new UnprocessableEntityException({ message: 'Group cannot be quoted', result: r.status, violations: r.violations, inputErrors: r.inputErrors });
+      const pol = await tx.policy.create({
+        data: {
+          tenantId: a.tenantId!, line: 'HEALTH', productVersionId: pv.id, premiumPaisa: BigInt(r.premium.total), input: json({ employees: members.length, avgAge, plan }), insured: json({ group: true }),
+          groupOrgId: a.orgId, channel: 'CORPORATE', createdByUserId: a.userId, uwDecision: r.underwriting?.decision,
+          status: r.underwriting?.decision === 'ACCEPT' ? 'PAYMENT_PENDING' : 'UW_REFERRED',
+          members: { create: members.map((m) => ({ tenantId: a.tenantId!, ...m, ecardToken: randomBytes(8).toString('hex') })) },
+        },
+      });
+      await this.audit.record(tx, { tenantId: a.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'group_policy.created', entityType: 'policy', entityId: pol.id, after: { members: members.length, premium: r.premium.total }, correlationId: cid });
+      return { ...this.view(pol), members: members.length, avgAge };
+    });
+  }
+  async payGroup(a: AuthContext, cid: string, id: string, provider: string) {
+    return this.prisma.withTenant(a.tenantId!, async (tx) => {
+      const p = await tx.policy.findFirst({ where: { id, groupOrgId: a.orgId } });
+      if (!p) throw new NotFoundException('Group policy not found');
+      if (p.status !== 'PAYMENT_PENDING') throw new ConflictException(`Policy is ${p.status}`);
+      return this.makeIntent(tx, p, provider, a, cid);
+    });
+  }
+  async groupMembers(a: AuthContext, id: string) {
+    return this.prisma.withTenant(a.tenantId!, async (tx) => {
+      const p = await tx.policy.findFirst({ where: { id, groupOrgId: a.orgId } });
+      if (!p) throw new NotFoundException('Group policy not found');
+      const members = await tx.groupMember.findMany({ where: { policyId: id }, orderBy: { memberNo: 'asc' } });
+      return { policy: this.view(p), members: p.status === 'IN_FORCE' ? members : members.map((m) => ({ ...m, ecardToken: null })) };
+    });
+  }
+}
