@@ -335,6 +335,7 @@ enum PolicyStatus {
   IN_FORCE
   DECLINED
   CANCELLED
+  EXPIRED
 }
 
 enum PaymentStatus {
@@ -367,6 +368,8 @@ model Policy {
   endsAt           DateTime?    @map("ends_at")
   freeLookUntil    DateTime?    @map("free_look_until")
   groupOrgId       String?      @map("group_org_id") @db.Uuid
+  intermediaryId   String?      @map("intermediary_id") @db.Uuid
+  renewalOfId      String?      @map("renewal_of_id") @db.Uuid
   createdByUserId  String       @map("created_by_user_id") @db.Uuid
   createdAt        DateTime     @default(now()) @map("created_at")
 
@@ -693,4 +696,65 @@ model Complaint {
   @@index([tenantId, status])
   @@index([partyId])
   @@map("complaint")
+}
+
+/// A licensed seller (life agent, bank corporate agent, broker) authorised to sell for one insurer.
+model Intermediary {
+  id            String   @id @default(uuid()) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  orgId         String   @map("org_id") @db.Uuid
+  type          String // AGENT | BANK_CA | BROKER
+  licenceNo     String   @map("licence_no")
+  licenceExpiry DateTime @map("licence_expiry")
+  status        String   @default("ACTIVE")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@unique([tenantId, userId])
+  @@index([tenantId, type])
+  @@map("intermediary")
+}
+
+/// Regulation as configuration: which intermediary types may earn commission on which line, and at what rate (basis points).
+model CommissionRule {
+  id               String  @id @default(uuid()) @db.Uuid
+  tenantId         String  @map("tenant_id") @db.Uuid
+  line             String
+  intermediaryType String  @map("intermediary_type")
+  allowed          Boolean @default(true)
+  firstYearBps     Int     @map("first_year_bps")
+  renewalBps       Int     @map("renewal_bps")
+  reason           String?
+
+  @@unique([tenantId, line, intermediaryType])
+  @@map("commission_rule")
+}
+
+model CommissionAccrual {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  intermediaryId String   @map("intermediary_id") @db.Uuid
+  policyId       String   @map("policy_id") @db.Uuid
+  paymentId      String   @map("payment_id") @db.Uuid
+  kind           String // COMMISSION | CLAWBACK
+  basePaisa      BigInt   @map("base_paisa")
+  rateBps        Int      @map("rate_bps")
+  amountPaisa    BigInt   @map("amount_paisa")
+  note           String?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@index([tenantId, intermediaryId])
+  @@index([policyId])
+  @@map("commission_accrual")
+}
+
+model RenewalNotice {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  policyId   String   @map("policy_id") @db.Uuid
+  daysBefore Int      @map("days_before")
+  sentAt     DateTime @map("sent_at")
+
+  @@unique([policyId, daysBefore])
+  @@map("renewal_notice")
 }

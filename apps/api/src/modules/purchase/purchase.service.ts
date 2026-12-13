@@ -9,6 +9,7 @@ import { env } from '../../platform/env';
 import type { AuthContext } from '../../platform/http/auth-context';
 import { OutboxService } from '../../platform/outbox/outbox.service';
 import { PrismaService, type Tx } from '../../platform/prisma/prisma.service';
+import { accrueCommission, clawbackCommission } from '../distribution/commission';
 import { isMinor, kycTierFor, maskNid, mockNidCheck } from './kyc';
 
 export interface NomineeIn { name: string; relation: string; sharePct: number; dob?: string; appointeeName?: string }
@@ -131,10 +132,15 @@ export class PurchaseService {
       const rnd = () => randomBytes(4).toString('hex').toUpperCase();
       await tx.payment.update({ where: { id: pay.id }, data: { status: 'CAPTURED', capturedAt: now } });
       const receipt = await tx.receipt.create({ data: { tenantId: pay.tenantId, paymentId: pay.id, number: `RCT-${now.toISOString().slice(0, 10).replace(/-/g, '')}-${rnd()}`, regulatorSync: 'SYNCED' } });
+      // A renewal starts when the policy it renews ends (or now, if that has already passed).
+      const prior = pol.renewalOfId ? await tx.policy.findUnique({ where: { id: pol.renewalOfId }, select: { endsAt: true } }) : null;
+      const start = prior?.endsAt && prior.endsAt > now ? prior.endsAt : now;
       const issued = await tx.policy.update({
         where: { id: pol.id },
-        data: { status: 'IN_FORCE', number, regulatorId: `IIMS-DEMO-${rnd()}${rnd()}`, ecardToken: randomBytes(8).toString('hex'), startsAt: now, endsAt: addYears(now, term), freeLookUntil: addDays(now, FREE_LOOK_DAYS) },
+        data: { status: 'IN_FORCE', number, regulatorId: `IIMS-DEMO-${rnd()}${rnd()}`, ecardToken: randomBytes(8).toString('hex'), startsAt: start, endsAt: addYears(start, term), freeLookUntil: addDays(now, FREE_LOOK_DAYS) },
       });
+      const accrual = await accrueCommission(tx, pol, pay);
+      if (accrual) await this.audit.record(tx, { tenantId: pay.tenantId, action: 'commission.accrued', entityType: 'commission_accrual', entityId: accrual.id, after: { amount: Number(accrual.amountPaisa), rateBps: accrual.rateBps }, correlationId: cid });
       await this.audit.record(tx, { tenantId: pay.tenantId, action: 'payment.captured', entityType: 'payment', entityId: pay.id, after: { receipt: receipt.number }, correlationId: cid });
       await this.audit.record(tx, { tenantId: pay.tenantId, action: 'policy.issued', entityType: 'policy', entityId: pol.id, after: { number, regulatorId: issued.regulatorId }, correlationId: cid });
       await this.outbox.emit(tx, { tenantId: pay.tenantId, type: 'PolicyIssued', payload: { policyId: pol.id, number }, correlationId: cid });
@@ -175,6 +181,7 @@ export class PurchaseService {
       const pay = p.payments.find((x) => x.status === 'CAPTURED');
       if (pay) await tx.payment.update({ where: { id: pay.id }, data: { status: 'REFUNDED', refundedPaisa: pay.amountPaisa } });
       const u = await tx.policy.update({ where: { id }, data: { status: 'CANCELLED' } });
+      if (pay) await clawbackCommission(tx, p, pay);
       await this.audit.record(tx, { tenantId: p.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'policy.cancelled_free_look', entityType: 'policy', entityId: id, after: { refunded: pay ? Number(pay.amountPaisa) : 0 }, correlationId: cid });
       await this.outbox.emit(tx, { tenantId: p.tenantId, type: 'PolicyCancelled', payload: { policyId: id }, correlationId: cid });
       return this.view(u);

@@ -43,6 +43,7 @@ export const PERSONAS: Persona[] = [
   { n: 23, name: 'Omar (Beta CEO)', nameBn: 'ওমর (বিটা সিইও)', roles: ['EXECUTIVE'], org: IDS.orgBeta, tenant: IDS.tenantBeta },
   { n: 24, name: 'Parvin (Beta Finance Maker)', nameBn: 'পারভীন (বিটা ফাইন্যান্স মেকার)', roles: ['FINANCE_MAKER'], org: IDS.orgBeta, tenant: IDS.tenantBeta },
   { n: 25, name: 'Quasem (Beta Finance Checker)', nameBn: 'কাসেম (বিটা ফাইন্যান্স চেকার)', roles: ['FINANCE_CHECKER'], org: IDS.orgBeta, tenant: IDS.tenantBeta },
+  { n: 26, name: 'Sabina (Beta Life Agent)', nameBn: 'সাবিনা (বিটা লাইফ এজেন্ট)', roles: ['AGENT'], org: IDS.orgBeta, tenant: IDS.tenantBeta },
   { n: 21, name: 'Mizan (Regulator Viewer)', nameBn: 'মিজান (নিয়ন্ত্রক)', roles: ['REGULATOR_VIEWER'], org: IDS.orgRegulator, tenant: null },
 ];
 
@@ -126,6 +127,43 @@ export async function seedDemo(prisma: PrismaClient) {
         },
       });
       await tx.productTestCase.createMany({ data: sp.tests.map((t) => ({ tenantId, productVersionId: v.id, name: t.name, input: t.input as never, expect: t.expect as never })) });
+    }
+
+    // Distribution: licensed intermediaries and regulation-aware commission rules (illustrative rates, verify with IDRA).
+    const NON_LIFE_AGENT_REASON = 'Individual non-life agent licences were discontinued from 1 Jan 2026; non-life commission goes only to licensed brokers and corporate agents (verify with IDRA and counsel).';
+    const rules: { line: string; type: string; allowed: boolean; first: number; renew: number; reason?: string }[] = [
+      { line: 'LIFE', type: 'AGENT', allowed: true, first: 3000, renew: 500 },
+      { line: 'LIFE', type: 'BANK_CA', allowed: true, first: 2000, renew: 300 },
+      { line: 'LIFE', type: 'BROKER', allowed: true, first: 1500, renew: 250 },
+      ...['HEALTH', 'MOTOR'].flatMap((line) => [
+        { line, type: 'AGENT', allowed: false, first: 0, renew: 0, reason: NON_LIFE_AGENT_REASON },
+        { line, type: 'BANK_CA', allowed: true, first: 1000, renew: 1000 },
+        { line, type: 'BROKER', allowed: true, first: 1500, renew: 1000 },
+      ]),
+    ];
+    for (const tenantId of [IDS.tenantAlpha, IDS.tenantBeta]) {
+      for (const r of rules) {
+        await tx.commissionRule.upsert({
+          where: { tenantId_line_intermediaryType: { tenantId, line: r.line, intermediaryType: r.type } },
+          update: { allowed: r.allowed, firstYearBps: r.first, renewalBps: r.renew, reason: r.reason ?? null },
+          create: { tenantId, line: r.line, intermediaryType: r.type, allowed: r.allowed, firstYearBps: r.first, renewalBps: r.renew, reason: r.reason ?? null },
+        });
+      }
+    }
+    const inter = [
+      { n: 15, tenantId: IDS.tenantAlpha, org: IDS.orgAlpha, type: 'AGENT', licence: 'DEMO-AG-0015' },
+      { n: 26, tenantId: IDS.tenantBeta, org: IDS.orgBeta, type: 'AGENT', licence: 'DEMO-AG-0026' },
+      { n: 16, tenantId: IDS.tenantBeta, org: IDS.orgBank, type: 'BANK_CA', licence: 'DEMO-CA-0016' },
+      { n: 16, tenantId: IDS.tenantAlpha, org: IDS.orgBank, type: 'BANK_CA', licence: 'DEMO-CA-0016' },
+      { n: 17, tenantId: IDS.tenantAlpha, org: IDS.orgBroker, type: 'BROKER', licence: 'DEMO-BR-0017' },
+      { n: 17, tenantId: IDS.tenantBeta, org: IDS.orgBroker, type: 'BROKER', licence: 'DEMO-BR-0017' },
+    ];
+    for (const i of inter) {
+      const userId = (await tx.user.findUniqueOrThrow({ where: { mobile: mobileOf(i.n) } })).id;
+      await tx.intermediary.upsert({
+        where: { tenantId_userId: { tenantId: i.tenantId, userId } }, update: {},
+        create: { tenantId: i.tenantId, userId, orgId: i.org, type: i.type, licenceNo: i.licence, licenceExpiry: new Date('2030-12-31T00:00:00Z') },
+      });
     }
   }, { timeout: 60000 });
 }

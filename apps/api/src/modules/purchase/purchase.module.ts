@@ -4,5 +4,5 @@ import { AssistantService } from './assistant.service';
 import { AssistantController, CustomerController, PaymentsController, PolicyAdminController } from './purchase.controller';
 import { PurchaseService } from './purchase.service';
 
-@Module({ imports: [ProductsModule], controllers: [CustomerController, PaymentsController, AssistantController, PolicyAdminController], providers: [PurchaseService, AssistantService] })
+@Module({ imports: [ProductsModule], controllers: [CustomerController, PaymentsController, AssistantController, PolicyAdminController], providers: [PurchaseService, AssistantService], exports: [PurchaseService] })
 export class PurchaseModule {}
