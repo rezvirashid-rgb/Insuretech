@@ -60,6 +60,7 @@ export class PurchaseService {
       const result = q.result as any;
       if (result.status !== 'OK' || !result.premium) throw new UnprocessableEntityException('This quote cannot be purchased');
       validateNominees(q.line, b.nominees, now);
+      if (q.line === 'MOTOR' && !((b.insured as any)?.registration && (b.insured as any)?.chassis)) throw new UnprocessableEntityException('Motor proposals need insured.registration and insured.chassis');
 
       // e-KYC (mock). Tier depends on product and sum insured.
       const sum = (q.input as any)?.sumAssured as number | undefined;

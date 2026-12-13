@@ -39,6 +39,10 @@ export const PERSONAS: Persona[] = [
   { n: 18, name: 'Shapla (Demo Textile HR)', nameBn: 'শাপলা (এইচআর)', roles: ['CORPORATE_HR'], org: IDS.orgCorporate, tenant: IDS.tenantAlpha },
   { n: 19, name: 'Rahima (Customer, Dhaka)', nameBn: 'রহিমা (গ্রাহক, ঢাকা)', roles: ['CUSTOMER'], org: 'CUSTOMER', tenant: null },
   { n: 20, name: 'Karim (Customer, Chattogram)', nameBn: 'করিম (গ্রাহক, চট্টগ্রাম)', roles: ['CUSTOMER'], org: 'CUSTOMER', tenant: null },
+  { n: 22, name: 'Nasrin (Beta Claims Manager)', nameBn: 'নাসরিন (বিটা ক্লেইম ম্যানেজার)', roles: ['CLAIMS_MANAGER'], org: IDS.orgBeta, tenant: IDS.tenantBeta },
+  { n: 23, name: 'Omar (Beta CEO)', nameBn: 'ওমর (বিটা সিইও)', roles: ['EXECUTIVE'], org: IDS.orgBeta, tenant: IDS.tenantBeta },
+  { n: 24, name: 'Parvin (Beta Finance Maker)', nameBn: 'পারভীন (বিটা ফাইন্যান্স মেকার)', roles: ['FINANCE_MAKER'], org: IDS.orgBeta, tenant: IDS.tenantBeta },
+  { n: 25, name: 'Quasem (Beta Finance Checker)', nameBn: 'কাসেম (বিটা ফাইন্যান্স চেকার)', roles: ['FINANCE_CHECKER'], org: IDS.orgBeta, tenant: IDS.tenantBeta },
   { n: 21, name: 'Mizan (Regulator Viewer)', nameBn: 'মিজান (নিয়ন্ত্রক)', roles: ['REGULATOR_VIEWER'], org: IDS.orgRegulator, tenant: null },
 ];
 

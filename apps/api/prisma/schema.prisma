@@ -624,3 +624,73 @@ model Disbursement {
 
   @@map("disbursement")
 }
+
+/// Surveyor assignment for a motor claim (round-robin by the insurer). The report is the surveyor's assessment.
+model SurveyAssignment {
+  id            String    @id @default(uuid()) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  claimId       String    @unique @map("claim_id") @db.Uuid
+  surveyorOrgId String    @map("surveyor_org_id") @db.Uuid
+  status        String    @default("ASSIGNED")
+  assessedPaisa BigInt?   @map("assessed_paisa")
+  report        Json?
+  createdAt     DateTime  @default(now()) @map("created_at")
+  submittedAt   DateTime? @map("submitted_at")
+
+  @@index([surveyorOrgId])
+  @@map("survey_assignment")
+}
+
+model GarageEstimate {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  claimId     String   @unique @map("claim_id") @db.Uuid
+  garageOrgId String   @map("garage_org_id") @db.Uuid
+  partsPaisa  BigInt   @map("parts_paisa")
+  labourPaisa BigInt   @map("labour_paisa")
+  items       Json
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([garageOrgId])
+  @@map("garage_estimate")
+}
+
+/// Explainable fraud/anomaly signal. Signals route a claim for scrutiny; they never reject a claim.
+model FraudSignal {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  claimId     String   @map("claim_id") @db.Uuid
+  code        String
+  severity    String
+  explanation String
+  detail      Json
+  status      String   @default("OPEN")
+  resolvedBy  String?  @map("resolved_by") @db.Uuid
+  resolution  String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([tenantId, status])
+  @@index([claimId])
+  @@map("fraud_signal")
+}
+
+model Complaint {
+  id          String    @id @default(uuid()) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  partyId     String    @map("party_id") @db.Uuid
+  claimId     String?   @map("claim_id") @db.Uuid
+  policyId    String?   @map("policy_id") @db.Uuid
+  category    String
+  description String
+  status      String    @default("OPEN")
+  level       Int       @default(1)
+  slaDueAt    DateTime  @map("sla_due_at")
+  resolution  String?
+  history     Json      @default("[]")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  closedAt    DateTime? @map("closed_at")
+
+  @@index([tenantId, status])
+  @@index([partyId])
+  @@map("complaint")
+}
