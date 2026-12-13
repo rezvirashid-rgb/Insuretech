@@ -1,7 +1,8 @@
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+export const API_URL = BASE;
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  constructor(public status: number, message: string, public body?: { reason?: string }) { super(message); }
 }
 
 export async function api<T>(path: string, opts: { method?: string; body?: unknown; token?: string | null } = {}): Promise<T> {
@@ -12,7 +13,7 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
   });
   const text = await res.text();
   const data = text ? JSON.parse(text) : null;
-  if (!res.ok) throw new ApiError(res.status, (data && (Array.isArray(data.message) ? data.message.join(', ') : data.message)) || res.statusText);
+  if (!res.ok) throw new ApiError(res.status, (data && (Array.isArray(data.message) ? data.message.join(', ') : data.message)) || res.statusText, data ?? undefined);
   return data as T;
 }
 
