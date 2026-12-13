@@ -23,3 +23,6 @@ pnpm test        # needs Postgres roles/DBs from infra/init-db.sql
 ## Status
 - Phase 1 (foundation): done, see `docs/phase-1.md`.
 - Phase 2 (product engine, rating, quotation): done, see `docs/phase-2.md`.
+- Phase 3 (purchase, e-KYC, payments, issuance, group health, assistant): done, see `docs/phase-3.md`.
+- Phase 4 (health claims, hospital portal, approval matrix, payouts, reconciliation): done, see `docs/phase-4.md`.
+- Phase 5 (motor and life claims, fraud signals, complaints): done, see `docs/phase-5.md`.

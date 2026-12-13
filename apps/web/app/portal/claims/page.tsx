@@ -6,14 +6,15 @@ import { api, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/session';
 
 interface PA { id: string; status: string; diagnosis: string; memberName: string; estimatePaisa: number; request: { recommendedPaisa: number } }
-interface Claim { id: string; claimNo: string; status: string; kind: string; claimedPaisa: number; eligiblePaisa: number; approvedPaisa: number; slaDueAt: string; findings: { code: string; message: string; severity: string }[]; details?: { summary?: string; extraction?: { mismatch: boolean; fields: { name: string; value: unknown; confidence: number }[] } }; lines?: { id: string; description: string; claimedPaisa: number; eligiblePaisa: number; reasonCode: string | null }[]; tasks: { level: number; requiredRole: string; status: string }[]; events?: { status: string; at: string }[]; disbursements?: { id: string; status: string; amountPaisa: number }[] }
+interface Claim { id: string; claimNo: string; status: string; kind: string; claimedPaisa: number; eligiblePaisa: number; approvedPaisa: number; slaDueAt: string; findings: { code: string; message: string; severity: string }[]; signals?: Signal[]; details?: { investigation?: string; summary?: string; extraction?: { mismatch: boolean; fields: { name: string; value: unknown; confidence: number }[] } }; lines?: { id: string; description: string; claimedPaisa: number; eligiblePaisa: number; reasonCode: string | null }[]; tasks: { level: number; requiredRole: string; status: string }[]; events?: { status: string; at: string }[]; disbursements?: { id: string; status: string; amountPaisa: number }[] }
+interface Signal { id: string; code: string; severity: string; status: string; explanation: string }
 interface Metrics { total: number; byStatus: Record<string, number>; settlementRatio: number | null; avgTatHours: number | null; slaBreaches: number; openClaims: number }
 
 export default function Claims() {
   const { session, ready } = useApp();
   const router = useRouter();
   const [pas, setPas] = useState<PA[]>([]); const [claims, setClaims] = useState<Claim[]>([]); const [sel, setSel] = useState<Claim | null>(null);
-  const [m, setM] = useState<Metrics | null>(null); const [err, setErr] = useState(''); const [msg, setMsg] = useState(''); const [recon, setRecon] = useState('');
+  const [override, setOverride] = useState(''); const [m, setM] = useState<Metrics | null>(null); const [err, setErr] = useState(''); const [msg, setMsg] = useState(''); const [recon, setRecon] = useState('');
   const t = session?.accessToken ?? null;
   useEffect(() => { if (ready && !session) router.replace('/login'); }, [ready, session, router]);
   const fail = (e: unknown) => { setErr(e instanceof ApiError ? e.message : 'Network error'); setMsg(''); };
@@ -48,9 +49,15 @@ export default function Claims() {
           <p>{sel.details?.summary}</p>
           {sel.details?.extraction && <p className="muted">Document AI: {sel.details.extraction.fields.map((f) => `${f.name} ${Math.round(f.confidence * 100)}%`).join(' · ')}{sel.details.extraction.mismatch ? ' · TOTAL MISMATCH' : ''}. Human confirmation required.</p>}
           <table><thead><tr><th>Item</th><th>Billed</th><th>Eligible</th><th>Reason</th></tr></thead><tbody>{sel.lines?.map((l) => <tr key={l.id}><td>{l.description}</td><td>{formatTaka(l.claimedPaisa)}</td><td>{formatTaka(l.eligiblePaisa)}</td><td>{l.reasonCode ?? ''}</td></tr>)}</tbody></table>
+          {sel.signals && sel.signals.length > 0 && <div data-testid="signals"><h3>Fraud and anomaly signals</h3><ul>{sel.signals.map((x) => <li key={x.id}><span className="chip">{x.severity}</span> <strong>{x.code}</strong> ({x.status}): {x.explanation}</li>)}</ul>
+            {sel.signals.some((x) => x.severity === 'HIGH' && x.status === 'OPEN') && <><label htmlFor="ov">Override note (required to approve with an open HIGH signal)</label><input id="ov" data-testid="override" style={{ width: '100%' }} value={override} onChange={(e) => setOverride(e.target.value)} /></>}</div>}
+          <div className="row">
+            {sel.kind === 'MOTOR' && sel.status === 'UNDER_REVIEW' && <button data-testid="assign-survey" onClick={() => act(post(`claims/${sel.id}/assign-survey`), 'Surveyor assigned', sel.id)}>Assign surveyor</button>}
+            {sel.kind === 'DEATH' && sel.details?.investigation === 'PENDING' && <><button data-testid="inv-clear" onClick={() => act(post(`claims/${sel.id}/investigation`, { outcome: 'CLEARED', note: 'Hospital records verified' }), 'Investigation cleared', sel.id)}>Investigation: cleared</button><button onClick={() => act(post(`claims/${sel.id}/investigation`, { outcome: 'REPUDIATED', note: 'Material non-disclosure' }), 'Claim repudiated', sel.id)}>Investigation: repudiate</button></>}
+          </div>
           <p className="muted">Approval levels: {sel.tasks.map((x) => `${x.level}. ${x.requiredRole} (${x.status})`).join(' → ')} · SLA due {sel.slaDueAt.slice(0, 16).replace('T', ' ')}</p>
           <div className="row">
-            {sel.status === 'APPROVAL_PENDING' && <><button className="primary" data-testid="approve" onClick={() => act(post(`claims/${sel.id}/approve`, { note: 'Verified' }), 'Approval recorded', sel.id)}>Approve</button><button onClick={() => act(post(`claims/${sel.id}/reject`, { reason: 'Rejected after review' }), 'Rejected', sel.id)}>Reject</button></>}
+            {sel.status === 'APPROVAL_PENDING' && <><button className="primary" data-testid="approve" onClick={() => act(post(`claims/${sel.id}/approve`, { note: 'Verified', ...(override ? { overrideNote: override } : {}) }), 'Approval recorded', sel.id)}>Approve</button><button onClick={() => act(post(`claims/${sel.id}/reject`, { reason: 'Rejected after review' }), 'Rejected', sel.id)}>Reject</button></>}
             {sel.disbursements?.map((d) => <span key={d.id}>
               {d.status === 'PENDING_INSTRUCTION' && <button data-testid="instruct" onClick={() => act(post(`disbursements/${d.id}/instruct`), 'Payment instructed', sel.id)}>Instruct payout {formatTaka(d.amountPaisa)}</button>}
               {d.status === 'PENDING_RELEASE' && <button className="primary" data-testid="release" onClick={() => act(post(`disbursements/${d.id}/release`), 'Payout released', sel.id)}>Release payout</button>}

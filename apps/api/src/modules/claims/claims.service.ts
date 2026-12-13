@@ -281,10 +281,12 @@ export class ClaimsService {
     return this.prisma.withTenant(a.tenantId!, async (tx) => {
       const c = await tx.claim.findUnique({ where: { id }, include: { tasks: { orderBy: { level: 'asc' } } } });
       if (!c) throw new NotFoundException('Claim not found');
-      if (c.status !== 'APPROVAL_PENDING') throw new ConflictException(`Claim is ${c.status}`);
-      const task = c.tasks.find((t) => t.status === 'PENDING')!;
-      if (!roleSatisfies(a.roles, task.requiredRole)) throw new ForbiddenException(`Authority limit: level ${task.level} needs ${task.requiredRole}`);
-      await tx.approvalTask.update({ where: { id: task.id }, data: { status: 'REJECTED', decidedBy: a.userId, decidedAt: now, note: reason } });
+      if (!['APPROVAL_PENDING', 'UNDER_REVIEW', 'INTIMATED'].includes(c.status)) throw new ConflictException(`Claim is ${c.status}`);
+      const task = c.status === 'APPROVAL_PENDING' ? c.tasks.find((t) => t.status === 'PENDING') : undefined;
+      // A claim that is still being assessed has no approval tasks yet: only a manager may close it.
+      if (task) { if (!roleSatisfies(a.roles, task.requiredRole)) throw new ForbiddenException(`Authority limit: level ${task.level} needs ${task.requiredRole}`); }
+      else if (!roleSatisfies(a.roles, 'CLAIMS_MANAGER')) throw new ForbiddenException('Only a claims manager can reject a claim that is still under review');
+      if (task) await tx.approvalTask.update({ where: { id: task.id }, data: { status: 'REJECTED', decidedBy: a.userId, decidedAt: now, note: reason } });
       await tx.claim.update({ where: { id }, data: { status: 'REJECTED', closedAt: now } });
       await this.event(tx, c.tenantId, id, 'REJECTED', now, a.userId, reason);
       await this.audit.record(tx, { tenantId: a.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'claim.rejected', entityType: 'claim', entityId: id, reason, correlationId: cid });

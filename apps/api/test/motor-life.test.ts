@@ -81,6 +81,16 @@ describe('fraud signals', () => {
     const q = (await http.get('/v1/tenant/fraud/queue').set(await login(MANAGER)).expect(200)).body;
     expect(q.some((s: any) => s.claimId === c.id && s.severity === 'HIGH')).toBe(true);
     await http.get('/v1/tenant/fraud/queue').set(await login(RAHIMA)).expect(403);
+    // Drive the flagged claim to approval: a HIGH open signal blocks approval without a written override.
+    await http.post(`/v1/tenant/claims/${c.id}/assign-survey`).set(await login(MANAGER)).expect(200);
+    const asg = (await http.get('/v1/surveyor/assignments').set(await login(SURVEYOR)).expect(200)).body.find((x: any) => x.claimNo === c.claimNo);
+    await http.post(`/v1/surveyor/assignments/${asg.id}/report`).set(await login(SURVEYOR)).send({ assessedPaisa: 2_000_000, notes: 'Minor damage' }).expect(200);
+    await http.post(`/v1/garage/claims/${c.id}/estimate`).set(await login(GARAGE)).send({ items: [{ type: 'PART', description: 'Lamp', amountPaisa: 1_500_000 }, { type: 'LABOUR', description: 'Fit', amountPaisa: 300_000 }] }).expect(201);
+    const m = await login(MANAGER);
+    await http.post(`/v1/tenant/claims/${c.id}/approve`).set(m).send({ note: 'ok' }).expect(409);
+    await http.post(`/v1/tenant/claims/${c.id}/approve`).set(m).send({ note: 'ok', overrideNote: 'short' }).expect(409);
+    const ok = (await http.post(`/v1/tenant/claims/${c.id}/approve`).set(m).send({ note: 'ok', overrideNote: 'Photo is of the same vehicle; second incident verified by surveyor' }).expect(200)).body;
+    expect(ok.status).toBe('APPROVED');
   });
 });
 

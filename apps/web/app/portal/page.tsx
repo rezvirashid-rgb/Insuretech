@@ -7,9 +7,9 @@ import { useApp } from '@/lib/session';
 
 const NAV: Record<string, string[]> = {
   customer: ['My policies', 'Buy insurance', 'Claims', 'Family & nominees', 'Complaints'],
-  insurer: ['Products', 'Underwriting', 'Policies', 'Claims', 'Finance', 'Dashboard'],
+  insurer: ['Products', 'Underwriting', 'Policies', 'Claims', 'Complaints & fraud', 'Finance', 'Dashboard'],
   agent: ['Leads', 'Assisted sales', 'Commissions', 'Renewals'],
-  partner: ['Eligibility', 'Pre-authorisation', 'Claims', 'Estimates'],
+  partner: ['Eligibility', 'Pre-authorisation', 'Claims', 'Estimates', 'Surveys'],
   corporate: ['Employees', 'Group policy', 'E-cards'],
   regulator: ['Market statistics'],
   admin: ['Tenants', 'Partners', 'Adapters', 'Demo Director', 'Audit'],
@@ -67,6 +67,10 @@ export default function Portal() {
               : n === 'Products' ? <Link key={n} href="/portal/products" className="navlink">{n}</Link>
               : n === 'Employees' ? <Link key={n} href="/portal/group" className="navlink">{n}</Link>
               : n === 'My policies' ? <Link key={n} href="/policies" className="navlink">{n}</Link>
+              : n === 'Claims' && active.portal === 'customer' ? <Link key={n} href="/claims" className="navlink">{n}</Link>
+              : n === 'Complaints' && active.portal === 'customer' ? <Link key={n} href="/claims" className="navlink">{n}</Link>
+              : n === 'Complaints & fraud' ? <Link key={n} href="/portal/complaints" className="navlink">{n}</Link>
+              : (n === 'Estimates' || n === 'Surveys') ? <Link key={n} href="/portal/partner" className="navlink">{n}</Link>
               : n === 'Buy insurance' ? <Link key={n} href="/shop" className="navlink">{n}</Link>
               : <span key={n} title={t('comingSoon')}>{n}</span>
           ))}

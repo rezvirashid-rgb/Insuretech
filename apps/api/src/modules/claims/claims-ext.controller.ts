@@ -25,7 +25,9 @@ const COMPLAINT_STAFF = ['CLAIMS_MANAGER', 'COMPLIANCE', 'INSURER_ADMIN', 'EXECU
 
 @Controller('v1/me')
 export class CustomerClaimsExtController {
-  constructor(private readonly motorLife: MotorLifeService, private readonly complaints: ComplaintsService) {}
+  constructor(private readonly motorLife: MotorLifeService, private readonly complaints: ComplaintsService, private readonly prisma: PrismaService) {}
+  @Get('garages') @Roles('CUSTOMER')
+  garages() { return this.prisma.withSystem('garage directory', (tx) => tx.organization.findMany({ where: { type: 'GARAGE' }, select: { id: true, name: true, nameBn: true }, orderBy: { name: 'asc' } })); }
   @Post('motor-claims') @HttpCode(201) @Roles('CUSTOMER')
   fnol(@Auth() a: AuthContext, @CorrelationId() c: string, @Body(new ZodPipe(fnol)) b: z.infer<typeof fnol>) { return this.motorLife.fnol(a, c, b); }
   @Post('death-claims') @HttpCode(201) @Roles('CUSTOMER')
