@@ -32,6 +32,12 @@ importers:
       '@prisma/client':
         specifier: ^6.2.0
         version: 6.19.3(prisma@6.19.3(typescript@5.9.3))(typescript@5.9.3)
+      '@rokkhok/product-schemas':
+        specifier: workspace:*
+        version: link:../../packages/product-schemas
+      '@rokkhok/rules':
+        specifier: workspace:*
+        version: link:../../packages/rules
       '@rokkhok/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -109,6 +115,31 @@ importers:
       '@types/react-dom':
         specifier: ^19.0.0
         version: 19.3.0(@types/react@19.3.3)
+      typescript:
+        specifier: ^5.7.0
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.0
+        version: 2.1.9(@types/node@22.20.8)
+
+  packages/product-schemas:
+    dependencies:
+      '@rokkhok/rules':
+        specifier: workspace:*
+        version: link:../rules
+      zod:
+        specifier: ^3.24.0
+        version: 3.25.76
+    devDependencies:
+      typescript:
+        specifier: ^5.7.0
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.0
+        version: 2.1.9(@types/node@22.20.8)
+
+  packages/rules:
+    devDependencies:
       typescript:
         specifier: ^5.7.0
         version: 5.9.3

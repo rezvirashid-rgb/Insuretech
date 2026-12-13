@@ -28,3 +28,6 @@ button:disabled { opacity:.55; cursor:not-allowed; }
 table { width:100%; border-collapse:collapse; } th,td { text-align:left; padding:.4rem .5rem; border-bottom:1px solid var(--line); font-size:.9rem; }
 nav.side { display:flex; gap:.5rem; flex-wrap:wrap; }
 nav.side span { padding:.35rem .7rem; border:1px dashed var(--line); border-radius:8px; color:var(--muted); font-size:.85rem; }
+nav.side a.navlink { padding:.35rem .7rem; border:1px solid var(--brand); border-radius:8px; color:var(--brand); font-size:.85rem; text-decoration:none; }
+select, textarea { padding:.6rem .7rem; border:1px solid var(--line); border-radius:8px; font-size:1rem; background:#fff; max-width:100%; }
+h3 { font-size:.95rem; margin:.9rem 0 .3rem; }

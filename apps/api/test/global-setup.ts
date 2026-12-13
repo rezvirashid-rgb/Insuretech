@@ -6,7 +6,7 @@ export default async function setup() {
   const prisma = new PrismaClient({ datasourceUrl: 'postgresql://rokkhok:rokkhok@localhost:5432/rokkhok_test' });
   try {
     await prisma.$executeRawUnsafe(
-      'TRUNCATE tenant, organization, app_user, membership, otp_challenge, refresh_token, party, policyholder_link, outbox_event, idempotency_key, business_clock, sms_message CASCADE',
+      'TRUNCATE tenant, product, product_version, product_test_case, quote, organization, app_user, membership, otp_challenge, refresh_token, party, policyholder_link, outbox_event, idempotency_key, business_clock, sms_message CASCADE',
     );
     await seedDemo(prisma);
   } finally { await prisma.$disconnect(); }

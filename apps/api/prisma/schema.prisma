@@ -38,6 +38,7 @@ model Tenant {
   organizations Organization[]
   memberships   Membership[]
   links         PolicyholderLink[]
+  products      Product[]
 
   @@map("tenant")
 }
@@ -130,14 +131,14 @@ model RefreshToken {
 
 /// Universal Customer ID (UCID): one party across all insurers.
 model Party {
-  id        String    @id @default(uuid()) @db.Uuid
-  ucid      String    @unique
-  kind      PartyKind @default(PERSON)
-  fullName  String    @map("full_name")
-  fullNameBn String?  @map("full_name_bn")
-  mobile    String?
-  userId    String?   @unique @map("user_id") @db.Uuid
-  createdAt DateTime  @default(now()) @map("created_at")
+  id         String    @id @default(uuid()) @db.Uuid
+  ucid       String    @unique
+  kind       PartyKind @default(PERSON)
+  fullName   String    @map("full_name")
+  fullNameBn String?   @map("full_name_bn")
+  mobile     String?
+  userId     String?   @unique @map("user_id") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at")
 
   user  User?              @relation(fields: [userId], references: [id])
   links PolicyholderLink[]
@@ -235,4 +236,95 @@ model SmsMessage {
 
   @@index([toMobile, createdAt])
   @@map("sms_message")
+}
+
+enum ProductLine {
+  HEALTH
+  MOTOR
+  LIFE
+}
+
+enum ProductVersionStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  LIVE
+  SUSPENDED
+  RETIRED
+  REJECTED
+}
+
+/// A configurable insurance product owned by one insurer (tenant).
+model Product {
+  id        String      @id @default(uuid()) @db.Uuid
+  tenantId  String      @map("tenant_id") @db.Uuid
+  code      String
+  line      ProductLine
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  tenant   Tenant           @relation(fields: [tenantId], references: [id])
+  versions ProductVersion[]
+
+  @@unique([tenantId, code])
+  @@map("product")
+}
+
+/// Immutable-once-approved version of a product. `overrides` is the diff against `baseVersionId`
+/// (product inheritance); `definition` is the fully resolved, validated definition.
+model ProductVersion {
+  id                    String               @id @default(uuid()) @db.Uuid
+  tenantId              String               @map("tenant_id") @db.Uuid
+  productId             String               @map("product_id") @db.Uuid
+  versionNo             Int                  @map("version_no")
+  status                ProductVersionStatus @default(DRAFT)
+  baseVersionId         String?              @map("base_version_id") @db.Uuid
+  overrides             Json?
+  definition            Json
+  changeNote            String?              @map("change_note")
+  regulatoryApprovalRef String?              @map("regulatory_approval_ref")
+  makerUserId           String               @map("maker_user_id") @db.Uuid
+  submittedByUserId     String?              @map("submitted_by_user_id") @db.Uuid
+  checkerUserId         String?              @map("checker_user_id") @db.Uuid
+  reviewNote            String?              @map("review_note")
+  effectiveFrom         DateTime?            @map("effective_from")
+  createdAt             DateTime             @default(now()) @map("created_at")
+  updatedAt             DateTime             @updatedAt @map("updated_at")
+
+  product   Product           @relation(fields: [productId], references: [id])
+  testCases ProductTestCase[]
+
+  @@unique([productId, versionNo])
+  @@index([tenantId, status])
+  @@map("product_version")
+}
+
+model ProductTestCase {
+  id               String   @id @default(uuid()) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  productVersionId String   @map("product_version_id") @db.Uuid
+  name             String
+  input            Json
+  expect           Json
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  version ProductVersion @relation(fields: [productVersionId], references: [id], onDelete: Cascade)
+
+  @@map("product_test_case")
+}
+
+/// A priced quote. Pins the exact product version so later edits never change what was offered.
+model Quote {
+  id               String      @id @default(uuid()) @db.Uuid
+  tenantId         String      @map("tenant_id") @db.Uuid
+  productVersionId String      @map("product_version_id") @db.Uuid
+  line             ProductLine
+  input            Json
+  result           Json
+  totalPaisa       BigInt?     @map("total_paisa")
+  partyId          String?     @map("party_id") @db.Uuid
+  createdAt        DateTime    @default(now()) @map("created_at")
+  expiresAt        DateTime    @map("expires_at")
+
+  @@index([tenantId, createdAt])
+  @@map("quote")
 }

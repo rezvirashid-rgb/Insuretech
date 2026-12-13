@@ -19,3 +19,7 @@ Phase 1 (foundation) is built: see [`docs/phase-1.md`](docs/phase-1.md) for what
 pnpm install && pnpm --filter @rokkhok/shared build
 pnpm test        # needs Postgres roles/DBs from infra/init-db.sql
 ```
+
+## Status
+- Phase 1 (foundation): done, see `docs/phase-1.md`.
+- Phase 2 (product engine, rating, quotation): done, see `docs/phase-2.md`.

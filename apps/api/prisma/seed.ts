@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { SEED_PRODUCTS, validateDefinition } from '@rokkhok/product-schemas';
 
 /** Stable ids so tests, docs and the web app can refer to seeded entities. */
 export const IDS = {
@@ -99,6 +100,28 @@ export async function seedDemo(prisma: PrismaClient) {
     ];
     for (const l of links) {
       await tx.policyholderLink.upsert({ where: { tenantId_partyId: { tenantId: l.tenantId, partyId: l.partyId } }, update: {}, create: l });
+    }
+
+    // Illustrative products (NOT actuarial), seeded as LIVE with maker/checker and a placeholder approval ref.
+    const userByN = async (n: number) => (await tx.user.findUniqueOrThrow({ where: { mobile: mobileOf(n) } })).id;
+    const approvers: Record<string, { maker: number; checker: number }> = { ALPHA: { maker: 3, checker: 4 }, BETA: { maker: 11, checker: 11 } };
+    for (const sp of SEED_PRODUCTS) {
+      const parsed = validateDefinition(sp.definition);
+      if (!parsed.ok) throw new Error(`Seed product invalid: ${JSON.stringify(parsed.issues)}`);
+      const def = parsed.definition;
+      const tenantId = sp.tenantCode === 'ALPHA' ? IDS.tenantAlpha : IDS.tenantBeta;
+      const who = approvers[sp.tenantCode];
+      const product = await tx.product.upsert({ where: { tenantId_code: { tenantId, code: def.code } }, update: {}, create: { tenantId, code: def.code, line: def.line } });
+      const exists = await tx.productVersion.findUnique({ where: { productId_versionNo: { productId: product.id, versionNo: 1 } } });
+      if (exists) continue;
+      const v = await tx.productVersion.create({
+        data: {
+          tenantId, productId: product.id, versionNo: 1, status: 'LIVE', definition: def as never, changeNote: 'Seed (illustrative rates)',
+          regulatoryApprovalRef: `DEMO-REF-${def.code}`, makerUserId: await userByN(who.maker), submittedByUserId: await userByN(who.maker),
+          checkerUserId: await userByN(who.checker), effectiveFrom: new Date('2026-01-01T00:00:00Z'),
+        },
+      });
+      await tx.productTestCase.createMany({ data: sp.tests.map((t) => ({ tenantId, productVersionId: v.id, name: t.name, input: t.input as never, expect: t.expect as never })) });
     }
   }, { timeout: 60000 });
 }

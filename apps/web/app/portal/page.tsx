@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type Session } from '@/lib/api';
@@ -59,7 +60,11 @@ export default function Portal() {
 
       <section className="card">
         <nav className="side" aria-label="Portal navigation">
-          {(NAV[active.portal] ?? []).map((n) => <span key={n} title={t('comingSoon')}>{n}</span>)}
+          {(NAV[active.portal] ?? []).map((n) => (
+            n === 'Products' ? <Link key={n} href="/portal/products" className="navlink">{n}</Link>
+              : n === 'Buy insurance' ? <Link key={n} href="/shop" className="navlink">{n}</Link>
+              : <span key={n} title={t('comingSoon')}>{n}</span>
+          ))}
         </nav>
         <p className="muted">{t('comingSoon')}</p>
       </section>
