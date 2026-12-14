@@ -72,6 +72,7 @@ export default function Portal() {
               : n === 'Complaints & fraud' ? <Link key={n} href="/portal/complaints" className="navlink">{n}</Link>
               : (n === 'Estimates' || n === 'Surveys') ? <Link key={n} href="/portal/partner" className="navlink">{n}</Link>
               : n === 'Core sync' ? <Link key={n} href="/portal/legacy" className="navlink">{n}</Link>
+              : n === 'Demo Director' ? <Link key={n} href="/portal/demo" className="navlink">{n}</Link>
               : n === 'Dashboard' ? <Link key={n} href="/portal/dashboard" className="navlink">{n}</Link>
               : n === 'Renewals' ? <Link key={n} href="/portal/renewals" className="navlink">{n}</Link>
               : (n === 'Assisted sales' || n === 'Commissions') ? <Link key={n} href="/portal/distribution" className="navlink">{n}</Link>

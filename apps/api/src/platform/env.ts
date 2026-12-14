@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 const schema = z.object({
   DATABASE_URL: z.string().url(),
+  DATABASE_URL_OWNER: z.string().url().optional(),
   JWT_SECRET: z.string().min(8),
   API_PORT: z.coerce.number().default(4000),
   DEMO_MODE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),

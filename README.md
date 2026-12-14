@@ -27,3 +27,4 @@ pnpm test        # needs Postgres roles/DBs from infra/init-db.sql
 - Phase 4 (health claims, hospital portal, approval matrix, payouts, reconciliation): done, see `docs/phase-4.md`.
 - Phase 5 (motor and life claims, fraud signals, complaints): done, see `docs/phase-5.md`.
 - Phase 6 (distribution, commissions, renewals, dashboard, regulatory export): done, see `docs/phase-6.md`.
+- Phase 7 (legacy-core system of engagement, partner API, Demo Director, hardening, demo script v1): done, see `docs/phase-7.md` and `docs/demo-script.md`. Run `scripts/demo-verify.sh 5` for the clean-reset check.

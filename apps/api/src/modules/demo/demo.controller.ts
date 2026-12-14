@@ -6,6 +6,8 @@ import { ClockService } from '../../platform/clock/clock.service';
 import { Public } from '../../platform/http/auth-context';
 import { ZodPipe } from '../../platform/http/zod.pipe';
 import { PrismaService } from '../../platform/prisma/prisma.service';
+import { resetWorld } from '../../seed/reset';
+import { PartnerService } from '../partner/partner.service';
 import { AuthService } from '../auth/auth.service';
 
 const loginAs = z.object({ userId: z.string().uuid(), membershipId: z.string().uuid().optional() });
@@ -14,7 +16,7 @@ const advance = z.object({ tenantId: z.string().uuid().nullable().default(null),
 /** Demo Director endpoints. Disabled (404) unless DEMO_MODE=true. Never enable in production. */
 @Controller('v1/demo')
 export class DemoController {
-  constructor(private readonly prisma: PrismaService, private readonly auth: AuthService, private readonly clock: ClockService) {}
+  constructor(private readonly prisma: PrismaService, private readonly auth: AuthService, private readonly clock: ClockService, private readonly partner: PartnerService) {}
 
   private guard() { if (!env().DEMO_MODE) throw new NotFoundException(); }
 
@@ -66,4 +68,21 @@ export class DemoController {
 
   @Public() @Post('clock/reset') @HttpCode(200)
   async resetClock() { this.guard(); await this.clock.reset(null); return { ok: true }; }
+
+  /** Wipes and re-seeds the synthetic world (audit log is append-only and is kept). */
+  @Public() @Post('reset') @HttpCode(200)
+  async reset() {
+    this.guard();
+    const url = env().DATABASE_URL_OWNER;
+    if (!url) throw new NotFoundException('DATABASE_URL_OWNER is not configured');
+    return resetWorld(url);
+  }
+
+  /** Sandbox API key for the demo partner app (creates the client on first use; rotates the key). */
+  @Public() @Post('partner-key') @HttpCode(200)
+  async partnerKey() {
+    this.guard();
+    const c = await this.partner.createClient('Demo MFS Wallet (sandbox)');
+    return { apiKey: c.apiKey, webhookSecret: c.webhookSecret };
+  }
 }

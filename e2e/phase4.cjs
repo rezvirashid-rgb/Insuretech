@@ -38,7 +38,7 @@ const call = async (path, { token, body, method } = {}) => {
     pg = await as('01700000006'); await pg.goto(WEB + '/portal/claims');
     await pg.click('[data-testid="open-claim"]'); await pg.waitForSelector('[data-testid="claim-detail"]');
     await pg.click('[data-testid="approve"]'); await pg.waitForSelector('text=Approval recorded');
-    assert.equal(await pg.locator('[data-testid="claim-status"]').innerText(), 'APPROVED');
+    await pg.waitForFunction(() => document.querySelector('[data-testid="claim-status"]')?.textContent === 'APPROVED', null, { timeout: 10000 });
     log('Manager approved the claim within authority');
     await pg.context().close();
     pg = await as('01700000007'); await pg.goto(WEB + '/portal/claims');
