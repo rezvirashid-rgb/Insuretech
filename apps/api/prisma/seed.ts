@@ -55,7 +55,7 @@ export async function seedDemo(prisma: PrismaClient) {
     await tx.$executeRaw`SELECT set_config('app.bypass', 'on', true)`;
 
     await tx.tenant.upsert({ where: { id: IDS.tenantAlpha }, update: {}, create: { id: IDS.tenantAlpha, code: 'ALPHA', name: 'Alpha Demo Insurance Ltd', nameBn: 'আলফা ডেমো ইন্স্যুরেন্স লিমিটেড' } });
-    await tx.tenant.upsert({ where: { id: IDS.tenantBeta }, update: {}, create: { id: IDS.tenantBeta, code: 'BETA', name: 'Beta Demo Life Insurance Ltd', nameBn: 'বিটা ডেমো লাইফ ইন্স্যুরেন্স লিমিটেড' } });
+    await tx.tenant.upsert({ where: { id: IDS.tenantBeta }, update: { coreMode: 'LEGACY' }, create: { id: IDS.tenantBeta, coreMode: 'LEGACY', code: 'BETA', name: 'Beta Demo Life Insurance Ltd', nameBn: 'বিটা ডেমো লাইফ ইন্স্যুরেন্স লিমিটেড' } });
 
     const orgs = [
       { id: IDS.orgPlatform, type: 'PLATFORM', name: 'Rokkhok Platform', nameBn: 'রক্ষক প্ল্যাটফর্ম', tenantId: null },

@@ -33,6 +33,8 @@ model Tenant {
   name      String
   nameBn    String?  @map("name_bn")
   status    String   @default("ACTIVE")
+  /// NATIVE: Rokkhok is the system of record. LEGACY: the insurer's own core is; Rokkhok holds a shadow and syncs.
+  coreMode  String   @default("NATIVE") @map("core_mode")
   createdAt DateTime @default(now()) @map("created_at")
 
   organizations Organization[]
@@ -369,6 +371,7 @@ model Policy {
   freeLookUntil    DateTime?    @map("free_look_until")
   groupOrgId       String?      @map("group_org_id") @db.Uuid
   intermediaryId   String?      @map("intermediary_id") @db.Uuid
+  partnerClientId  String?      @map("partner_client_id") @db.Uuid
   renewalOfId      String?      @map("renewal_of_id") @db.Uuid
   createdByUserId  String       @map("created_by_user_id") @db.Uuid
   createdAt        DateTime     @default(now()) @map("created_at")
@@ -757,4 +760,53 @@ model RenewalNotice {
 
   @@unique([policyId, daysBefore])
   @@map("renewal_notice")
+}
+
+/// Sync of a shadow record to the insurer's legacy core (system-of-engagement model). Idempotent per entity.
+model LegacySync {
+  id            String    @id @default(uuid()) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  entityType    String    @map("entity_type") // POLICY | CLAIM
+  entityId      String    @map("entity_id") @db.Uuid
+  legacyRef     String?   @map("legacy_ref")
+  status        String    @default("PENDING") // PENDING | SYNCED | FAILED
+  attempts      Int       @default(0)
+  lastError     String?   @map("last_error")
+  nextAttemptAt DateTime  @default(now()) @map("next_attempt_at")
+  syncedAt      DateTime? @map("synced_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  @@unique([entityType, entityId])
+  @@index([tenantId, status])
+  @@map("legacy_sync")
+}
+
+/// A partner (e.g. a mobile wallet) calling the embedded-insurance API with an API key. Platform-level.
+model ApiClient {
+  id            String   @id @default(uuid()) @db.Uuid
+  name          String
+  keyPrefix     String   @unique @map("key_prefix")
+  keyHash       String   @map("key_hash")
+  webhookUrl    String?  @map("webhook_url")
+  webhookSecret String   @map("webhook_secret")
+  status        String   @default("ACTIVE")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@map("api_client")
+}
+
+model WebhookDelivery {
+  id            String    @id @default(uuid()) @db.Uuid
+  clientId      String    @map("client_id") @db.Uuid
+  event         String
+  payload       Json
+  status        String    @default("PENDING") // PENDING | DELIVERED | FAILED
+  attempts      Int       @default(0)
+  lastStatus    Int?      @map("last_status")
+  nextAttemptAt DateTime  @default(now()) @map("next_attempt_at")
+  deliveredAt   DateTime? @map("delivered_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  @@index([status, nextAttemptAt])
+  @@map("webhook_delivery")
 }

@@ -1,0 +1,8 @@
+{
+  "name": "@rokkhok/mock-legacy",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A deliberately old-fashioned insurer core, used to demo the system-of-engagement model. Synthetic. In-memory.",
+  "main": "server.cjs",
+  "scripts": { "start": "node server.cjs" }
+}

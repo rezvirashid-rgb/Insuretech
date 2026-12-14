@@ -7,6 +7,7 @@ import { HealthController } from './modules/health/health.controller';
 import { ProductsModule } from './modules/products/products.module';
 import { PurchaseModule } from './modules/purchase/purchase.module';
 import { ClaimsModule } from './modules/claims/claims.module';
+import { IntegrationModule } from './modules/integration/integration.module';
 import { DistributionModule } from './modules/distribution/distribution.module';
 import { TenantModule } from './modules/tenant/tenant.module';
 import { AuditInterceptor } from './platform/audit/audit.interceptor';
@@ -19,7 +20,7 @@ import { OutboxModule } from './platform/outbox/outbox.module';
 import { PrismaModule } from './platform/prisma/prisma.module';
 
 @Module({
-  imports: [PrismaModule, HttpPlatformModule, AuditModule, OutboxModule, ClockModule, AdaptersModule, AuthModule, TenantModule, ProductsModule, PurchaseModule, ClaimsModule, DistributionModule, DemoModule],
+  imports: [PrismaModule, HttpPlatformModule, AuditModule, OutboxModule, ClockModule, AdaptersModule, AuthModule, TenantModule, ProductsModule, PurchaseModule, ClaimsModule, DistributionModule, IntegrationModule, DemoModule],
   controllers: [HealthController],
   providers: [
     { provide: APP_GUARD, useClass: AuthGuard },
