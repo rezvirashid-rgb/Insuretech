@@ -8,6 +8,6 @@ import { MotorLifeService } from './motor-life.service';
 
 @Module({
   controllers: [HospitalController, CustomerClaimsController, CustomerClaimsExtController, PartnerController, ClaimsAdminController, ClaimsOpsController],
-  providers: [ClaimsService, FraudService, MotorLifeService, ComplaintsService], exports: [ClaimsService, FraudService],
+  providers: [ClaimsService, FraudService, MotorLifeService, ComplaintsService], exports: [ClaimsService, FraudService, MotorLifeService],
 })
 export class ClaimsModule {}
