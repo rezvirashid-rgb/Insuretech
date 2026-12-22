@@ -1,0 +1,9 @@
+{
+  "name": "@rokkhok/kernel",
+  "version": "0.0.1",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": { "build": "tsc -p tsconfig.json", "typecheck": "tsc --noEmit", "test": "vitest run", "lint": "echo ok" },
+  "dependencies": { "@rokkhok/shared": "workspace:*" },
+  "devDependencies": { "typescript": "^5.7.0", "vitest": "^2.1.0" }
+}

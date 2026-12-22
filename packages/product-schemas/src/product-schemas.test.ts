@@ -57,6 +57,21 @@ describe('quote', () => {
   });
 });
 
+describe('premium components', () => {
+  it('every seed test case splits into net + VAT + stamp + fee = total', () => {
+    for (const s of SEED_PRODUCTS) {
+      const r = validateDefinition(s.definition); if (!r.ok) throw new Error('x');
+      for (const t of s.tests) { const q = quote(r.definition, t.input); if (q.status !== 'OK') continue; const p = q.premium!.parts; expect(p.net + p.vat + p.stamp + p.fee).toBe(q.premium!.total); if (r.definition.line === 'LIFE') expect(p.vat).toBe(0); else expect(p.vat).toBeGreaterThan(0); }
+    }
+  });
+  it('a product whose tagged parts miss the total cannot be rated; untagged products fall back to step names', () => {
+    const r = validateDefinition(healthFamilyShield()); if (!r.ok) throw new Error('x');
+    const d = structuredClone(r.definition); d.rating.steps.find((x) => x.id === 'vat')!.component = undefined;
+    const q = quote(d, { age: 35, plan: 'SILVER' }); expect(q.status).toBe('RATING_ERROR'); expect(q.error).toMatch(/add up/);
+    for (const x of d.rating.steps) x.component = undefined;
+    expect(quote(d, { age: 35, plan: 'SILVER' }).premium!.parts).toEqual({ net: 830000, vat: 124500, stamp: 0, fee: 0 });
+  });
+});
 describe('inheritance', () => {
   const baseDef = healthFamilyShield() as any;
   it('merges keyed arrays and $remove', () => {

@@ -1,13 +1,15 @@
 import { evaluate, RatingTable, RuleError } from '@rokkhok/rules';
 import type { Coverage, InputField, ProductDefinition } from './schema';
 
+export interface PremiumParts { net: number; vat: number; stamp: number; fee: number }
+
 export interface InputError { key: string; message: string }
 export interface StepTrace { id: string; label: { en: string; bn?: string }; value: number; reads: Record<string, unknown>; show: boolean }
 export interface QuoteResult {
   status: 'OK' | 'INVALID_INPUT' | 'INELIGIBLE' | 'RATING_ERROR';
   inputErrors: InputError[];
   violations: { id: string; message: { en: string; bn?: string } }[];
-  premium: { total: number; breakdown: { id: string; label: { en: string; bn?: string }; amount: number }[] } | null;
+  premium: { total: number; parts: PremiumParts; breakdown: { id: string; label: { en: string; bn?: string }; amount: number }[] } | null;
   underwriting: { decision: 'ACCEPT' | 'REFER' | 'DECLINE'; ruleId: string | null; reason: { en: string; bn?: string } | null } | null;
   coverages: ResolvedCoverage[];
   trace: StepTrace[];
@@ -55,6 +57,21 @@ export function resolveCoverages(coverages: Coverage[], input: Record<string, un
 }
 
 /**
+ * Splits the total into net premium, VAT, stamp duty and fee from the tagged steps.
+ * Products authored before tags existed fall back to the step names `vat` and `stamp`; the rest is net.
+ */
+function premiumParts(def: ProductDefinition, steps: Record<string, number>): PremiumParts {
+  const tagged = def.rating.steps.filter((s) => s.component);
+  if (!tagged.length) { const vat = steps.vat ?? 0, stamp = steps.stamp ?? 0; return { net: steps.total - vat - stamp, vat, stamp, fee: 0 }; }
+  const of = (c: string) => tagged.filter((s) => s.component === c).reduce((a, s) => a + steps[s.id], 0);
+  const parts = { net: of('NET'), vat: of('VAT'), stamp: of('STAMP'), fee: of('FEE') };
+  const sum = parts.net + parts.vat + parts.stamp + parts.fee;
+  if (sum !== steps.total) throw new RuleError(`Premium components add up to ${sum}, but the total is ${steps.total}`);
+  if (Object.values(parts).some((v) => v < 0)) throw new RuleError('A premium component is negative');
+  return parts;
+}
+
+/**
  * Runs a quote: input validation -> eligibility -> rating steps (with an explainable trace) -> underwriting.
  * Never throws for bad product data; returns RATING_ERROR with the reason instead.
  */
@@ -86,7 +103,7 @@ export function quote(def: ProductDefinition, rawInput: Record<string, unknown>)
     }
     return {
       ...empty, status: 'OK', input, coverages, trace, underwriting: uw,
-      premium: { total: steps.total, breakdown: trace.filter((t) => t.show).map((t) => ({ id: t.id, label: t.label, amount: t.value })) },
+      premium: { total: steps.total, parts: premiumParts(def, steps), breakdown: trace.filter((t) => t.show).map((t) => ({ id: t.id, label: t.label, amount: t.value })) },
     };
   } catch (e) {
     return { ...empty, status: 'RATING_ERROR', input, error: e instanceof Error ? e.message : String(e) };

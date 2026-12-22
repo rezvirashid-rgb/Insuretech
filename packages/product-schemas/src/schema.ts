@@ -52,7 +52,9 @@ export const RatingTable = z.object({
   })).min(1),
   default: z.number().optional(),
 });
-export const RatingStep = z.object({ id: Key, label: L10n, expr: ExprSchema, show: z.boolean().default(false) });
+/** Who a premium amount belongs to. Tagged steps must add up to `total`, so the ledger can split every payment. */
+export const PremiumComponent = z.enum(['NET', 'VAT', 'STAMP', 'FEE']);
+export const RatingStep = z.object({ id: Key, label: L10n, expr: ExprSchema, show: z.boolean().default(false), component: PremiumComponent.optional() });
 
 const Base = z.object({
   code: Code,
