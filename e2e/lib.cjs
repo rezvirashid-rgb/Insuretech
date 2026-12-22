@@ -14,7 +14,7 @@ async function launch() {
     await page.goto(WEB + '/login');
     await page.fill('#mobile', mobile); await page.click('button.primary');
     await page.waitForSelector('#otp'); await page.fill('#otp', '123456'); await page.click('button.primary');
-    await page.waitForURL(landing);
+    await page.waitForURL(landing).catch((e) => { throw new Error(`login ${mobile}: ${e.message.split('\n')[0]} | failed requests: ${failed.slice(-3).join(', ')}`); });
     return page;
   }
   return { browser, as, errors, failed, WEB, psql, log: (m) => console.log('✓', m) };
