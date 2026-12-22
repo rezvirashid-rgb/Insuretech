@@ -3,7 +3,7 @@
 Status: complete. All data synthetic; all providers are mocks.
 
 ## Built
-- Tables (RLS on tenant-owned ones): `policy`, `nominee`, `group_member`, `payment`, `receipt`; global `kyc_record`, `consent`, `ai_decision_log`.
+- Tables (RLS on tenant-owned ones): `policy`, `nominee`, `group_member`, `payment`, `receipt`; global `kyc_record`, `consent`, `ai_decision_log` (replaced by `agent_run` in core release 1).
 - Customer API `/v1/me/*`: proposal (e-KYC + consent + underwriting outcome), pay, my policies, free-look cancel (full refund), nominee endorsement (audited), consent ledger (list, revoke).
 - Payments: mock providers BKASH, NAGAD, SSLCOMMERZ. Callback `/v1/payments/callbacks/:provider` is HMAC-signed, amount-checked and idempotent. `/v1/demo/payments/:ref/complete` simulates the hosted page (DEMO_MODE only).
 - Issuance on capture: policy number, e-receipt (regulator sync flag), mock regulator ID, e-card token, SMS, free-look window; audit and `PolicyIssued` outbox event.

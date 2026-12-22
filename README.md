@@ -2,14 +2,15 @@
 
 Integrated insurance technology and services platform for Bangladesh: a Core Insurance System with distribution, claims, payments, partner integrations and AI around it.
 
-This repository holds the **Proof of Concept**. Start with [`docs/poc-plan.md`](docs/poc-plan.md).
+This repository holds the finished **Proof of Concept** ([`docs/poc-plan.md`](docs/poc-plan.md)) and the **core platform** growing out of it. Start with [`docs/core/core-plan.md`](docs/core/core-plan.md).
 
+- Core plan: [`core-plan`](docs/core/core-plan.md), [`future ideas`](docs/core/future-ideas.md), [`AI staff`](docs/core/agents.md), [`questions for counsel`](docs/core/licensing-questions.md)
 - Research: [`docs/research/market-and-competitors.md`](docs/research/market-and-competitors.md)
 - Compliance working docs: [`docs/compliance/`](docs/compliance)
 - Architecture decisions: [`docs/adr/`](docs/adr)
 - Glossary: [`docs/glossary.md`](docs/glossary.md)
 
-All data in the POC is synthetic. Integrations are sandboxed mocks.
+All data is synthetic. AI runs on a free built-in mock unless `AI_PROVIDER=claude` is set. Integrations are sandboxed mocks.
 
 ## Status
 
@@ -28,3 +29,4 @@ pnpm test        # needs Postgres roles/DBs from infra/init-db.sql
 - Phase 5 (motor and life claims, fraud signals, complaints): done, see `docs/phase-5.md`.
 - Phase 6 (distribution, commissions, renewals, dashboard, regulatory export): done, see `docs/phase-6.md`.
 - Phase 7 (legacy-core system of engagement, partner API, Demo Director, hardening, demo script v1): done, see `docs/phase-7.md` and `docs/demo-script.md`. Run `scripts/demo-verify.sh 5` for the clean-reset check.
+- **Core release 1** (policy versions, ledger with funds, decisions and evidence, AI staff, public book check): done, see `docs/core/core-plan.md`. Release 2 waits for a go-ahead.
