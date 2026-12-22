@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { formatTaka } from '@rokkhok/shared';
 import { api, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/session';
+import { CoverQuestion } from './cover-question';
 
 interface Pol { id: string; number: string | null; status: string; line: string; premiumPaisa: number; productName?: { en: string; bn?: string }; insurer?: string; regulatorId?: string; ecardToken?: string; freeLookUntil?: string; endsAt?: string; uwReason?: string; payments: { id: string; status: string; receipt?: { number: string } | null }[] }
 
@@ -35,6 +36,7 @@ export default function Policies() {
             {p.status === 'PAYMENT_PENDING' && <button className="primary" onClick={() => void pay(p.id)}>Pay now</button>}
             {p.status === 'IN_FORCE' && p.freeLookUntil && new Date(p.freeLookUntil) > new Date() && <button onClick={() => void cancel(p.id)}>Cancel (free-look refund)</button>}
           </div>
+          {p.status === 'IN_FORCE' && <CoverQuestion policyId={p.id} token={token} locale={locale} />}
         </article>
       ))}
     </>

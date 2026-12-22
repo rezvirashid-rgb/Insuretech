@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { formatTaka } from '@rokkhok/shared';
 import { api, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/session';
+import { BillReader } from './bill-reader';
 
 interface Elig { memberName: string; policyNumber: string; insurer: string; eligible: boolean; insurance: { benefitBalance: { financial: { remaining: number }[] }[] }[]; checks: { waitingDays: number; waitingPeriodOver: boolean } }
 interface PA { id: string; status: string; diagnosis: string; estimatePaisa: number; approvedPaisa: number; memberName: string }
@@ -14,7 +15,7 @@ export default function Hospital() {
   const router = useRouter();
   const [token, setToken] = useState(''); const [elig, setElig] = useState<Elig | null>(null);
   const [dx, setDx] = useState('Appendicitis'); const [estimate, setEstimate] = useState('120000');
-  const [pas, setPas] = useState<PA[]>([]); const [claims, setClaims] = useState<Cl[]>([]); const [err, setErr] = useState(''); const [msg, setMsg] = useState('');
+  const [pas, setPas] = useState<PA[]>([]); const [claims, setClaims] = useState<Cl[]>([]); const [err, setErr] = useState(''); const [msg, setMsg] = useState(''); const [reading, setReading] = useState<string | null>(null);
   const t = session?.accessToken ?? null;
   useEffect(() => { if (ready && !session) router.replace('/login'); }, [ready, session, router]);
   const fail = (e: unknown) => { setErr(e instanceof ApiError ? e.message : 'Network error'); setMsg(''); };
@@ -39,9 +40,10 @@ export default function Hospital() {
       <section className="card"><h2>Pre-authorisations</h2>
         <table><thead><tr><th>Member</th><th>Diagnosis</th><th>Estimate</th><th>Approved</th><th>Status</th><th /></tr></thead>
           <tbody>{pas.map((p) => <tr key={p.id} data-testid="pa-row"><td>{p.memberName}</td><td>{p.diagnosis}</td><td>{formatTaka(p.estimatePaisa)}</td><td>{formatTaka(p.approvedPaisa)}</td><td>{p.status}</td>
-            <td>{['APPROVED', 'PARTIALLY_APPROVED'].includes(p.status) && <button data-testid="final-bill" onClick={() => bill(p.id, p.approvedPaisa)}>Submit final bill</button>}</td></tr>)}</tbody></table>
+            <td>{['APPROVED', 'PARTIALLY_APPROVED'].includes(p.status) && <div className="row"><button data-testid="final-bill" onClick={() => bill(p.id, p.approvedPaisa)}>Submit final bill</button><button data-testid="open-reader" onClick={() => setReading(p.id)}>Read bill with AI</button></div>}</td></tr>)}</tbody></table>
         <button onClick={() => void load()}>Refresh</button>
       </section>
+      {reading && <BillReader key={reading} preAuthId={reading} token={t} onClose={() => setReading(null)} onDone={() => { setReading(null); setMsg('Final bill submitted'); void load(); }} />}
       <section className="card"><h2>Claims and payment status</h2>
         <table><thead><tr><th>Claim</th><th>Claimed</th><th>Approved</th><th>Status</th><th>Payment</th></tr></thead>
           <tbody>{claims.map((c) => <tr key={c.id} data-testid="claim-row"><td>{c.claimNo}</td><td>{formatTaka(c.claimedPaisa)}</td><td>{formatTaka(c.approvedPaisa)}</td><td>{c.status}</td><td>{c.paymentStatus ?? '—'}</td></tr>)}</tbody></table>

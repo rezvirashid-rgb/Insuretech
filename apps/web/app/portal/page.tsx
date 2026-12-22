@@ -7,11 +7,11 @@ import { useApp } from '@/lib/session';
 
 const NAV: Record<string, string[]> = {
   customer: ['My policies', 'Buy insurance', 'Claims', 'Family & nominees', 'Complaints'],
-  insurer: ['Products', 'Underwriting', 'Policies', 'Claims', 'Complaints & fraud', 'Finance', 'Dashboard', 'Renewals', 'Core sync'],
+  insurer: ['Products', 'Underwriting', 'Policies', 'Claims', 'Complaints & fraud', 'Finance', 'Ledger', 'AI staff', 'Dashboard', 'Renewals', 'Core sync'],
   agent: ['Assisted sales', 'Commissions'],
   partner: ['Eligibility', 'Pre-authorisation', 'Claims', 'Estimates', 'Surveys'],
   corporate: ['Employees', 'Group policy', 'E-cards'],
-  regulator: ['Market statistics'],
+  regulator: ['Market statistics', 'Book check'],
   admin: ['Tenants', 'Partners', 'Adapters', 'Demo Director', 'Audit'],
 };
 interface Policyholder { id: string; insurerCustomerNo: string; ucid: string; fullName: string }
@@ -64,6 +64,9 @@ export default function Portal() {
             n === 'Claims' && active.portal === 'insurer' ? <Link key={n} href="/portal/claims" className="navlink">{n}</Link>
               : n === 'Finance' ? <Link key={n} href="/portal/claims" className="navlink">{n}</Link>
               : n === 'Pre-authorisation' ? <Link key={n} href="/portal/hospital" className="navlink">{n}</Link>
+              : n === 'Ledger' ? <Link key={n} href="/portal/ledger" className="navlink">{n}</Link>
+              : n === 'AI staff' ? <Link key={n} href="/portal/agents" className="navlink">{n}</Link>
+              : n === 'Book check' ? <Link key={n} href="/books/ALPHA" className="navlink">{n}</Link>
               : n === 'Products' ? <Link key={n} href="/portal/products" className="navlink">{n}</Link>
               : n === 'Employees' ? <Link key={n} href="/portal/group" className="navlink">{n}</Link>
               : n === 'My policies' ? <Link key={n} href="/policies" className="navlink">{n}</Link>
