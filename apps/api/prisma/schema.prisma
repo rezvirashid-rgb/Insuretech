@@ -478,19 +478,6 @@ model Consent {
 }
 
 /// Every AI output: model/prompt version, grounding, and human override (AI governance).
-model AiDecisionLog {
-  id            String   @id @default(uuid()) @db.Uuid
-  userId        String?  @map("user_id") @db.Uuid
-  capability    String
-  provider      String
-  promptVersion String   @map("prompt_version")
-  inputHash     String   @map("input_hash")
-  output        Json
-  createdAt     DateTime @default(now()) @map("created_at")
-
-  @@map("ai_decision_log")
-}
-
 enum ClaimKind {
   CASHLESS
   REIMBURSEMENT
@@ -809,4 +796,243 @@ model WebhookDelivery {
 
   @@index([status, nextAttemptAt])
   @@map("webhook_delivery")
+}
+
+// ================= CORE KERNEL (ADR-011 to ADR-014) =================
+// policy_version, ledger_entry, ledger_line, decision, evidence and book_fingerprint are append-only: the
+// database refuses UPDATE and DELETE. Corrections are new rows (a new version, or a reversing entry).
+
+/// One complete snapshot of a policy. `effectiveFrom` = when it applies, `recordedAt` = when we knew it.
+model PolicyVersion {
+  id            String    @id @default(uuid()) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  policyId      String    @map("policy_id") @db.Uuid
+  versionNo     Int       @map("version_no")
+  effectiveFrom DateTime  @map("effective_from")
+  recordedAt    DateTime  @map("recorded_at")
+  reason        String
+  status        String
+  startsAt      DateTime? @map("starts_at")
+  endsAt        DateTime? @map("ends_at")
+  netPaisa      BigInt    @map("net_paisa")
+  vatPaisa      BigInt    @map("vat_paisa")
+  stampPaisa    BigInt    @map("stamp_paisa")
+  feePaisa      BigInt    @map("fee_paisa")
+  totalPaisa    BigInt    @map("total_paisa")
+  cohort        Int
+  fund          String
+  riskDistrict  String?   @map("risk_district")
+  riskLat       Float?    @map("risk_lat")
+  riskLng       Float?    @map("risk_lng")
+  snapshot      Json
+  decisionId    String?   @map("decision_id") @db.Uuid
+  actorUserId   String?   @map("actor_user_id") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  @@unique([policyId, versionNo])
+  @@index([tenantId, policyId])
+  @@map("policy_version")
+}
+
+model LedgerAccount {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+  code     String
+  name     String
+  nameBn   String @map("name_bn")
+  type     String
+
+  lines LedgerLine[]
+
+  @@unique([tenantId, code])
+  @@map("ledger_account")
+}
+
+model LedgerEntry {
+  id              String   @id @default(uuid()) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  seq             Int
+  entryDate       DateTime @map("entry_date")
+  kind            String
+  description     String
+  sourceType      String   @map("source_type")
+  sourceId        String   @map("source_id") @db.Uuid
+  policyId        String?  @map("policy_id") @db.Uuid
+  claimId         String?  @map("claim_id") @db.Uuid
+  decisionId      String?  @map("decision_id") @db.Uuid
+  reversesEntryId String?  @unique @map("reverses_entry_id") @db.Uuid
+  correlationId   String?  @map("correlation_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  txId            BigInt   @default(dbgenerated("txid_current()")) @map("tx_id")
+
+  lines LedgerLine[]
+
+  @@unique([tenantId, seq])
+  @@unique([tenantId, kind, sourceType, sourceId])
+  @@index([tenantId, policyId])
+  @@index([tenantId, claimId])
+  @@map("ledger_entry")
+}
+
+model LedgerLine {
+  id           String @id @default(uuid()) @db.Uuid
+  tenantId     String @map("tenant_id") @db.Uuid
+  entryId      String @map("entry_id") @db.Uuid
+  lineNo       Int    @map("line_no")
+  accountCode  String @map("account_code")
+  debitPaisa   BigInt @map("debit_paisa")
+  creditPaisa  BigInt @map("credit_paisa")
+  fund         String
+  businessLine String @map("business_line")
+  cohort       Int?
+
+  entry   LedgerEntry   @relation(fields: [entryId], references: [id])
+  account LedgerAccount @relation(fields: [tenantId, accountCode], references: [tenantId, code])
+
+  @@unique([entryId, lineNo])
+  @@index([tenantId, accountCode])
+  @@map("ledger_line")
+}
+
+/// Who or what decided, under which authority, on which evidence. People, rules and agents share this table.
+model Decision {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  kind        String
+  subjectType String   @map("subject_type")
+  subjectId   String   @map("subject_id") @db.Uuid
+  outcome     String
+  actorType   String   @map("actor_type")
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  agentCode   String?  @map("agent_code")
+  agentRunId  String?  @map("agent_run_id") @db.Uuid
+  authority   String?
+  ruleRef     String?  @map("rule_ref")
+  amountPaisa BigInt?  @map("amount_paisa")
+  limitPaisa  BigInt?  @map("limit_paisa")
+  reason      String?
+  evidenceIds String[] @map("evidence_ids") @db.Uuid
+  decidedAt   DateTime @map("decided_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([tenantId, subjectType, subjectId])
+  @@map("decision")
+}
+
+model Evidence {
+  id              String    @id @default(uuid()) @db.Uuid
+  tenantId        String    @map("tenant_id") @db.Uuid
+  subjectType     String    @map("subject_type")
+  subjectId       String    @map("subject_id") @db.Uuid
+  kind            String
+  source          String
+  sha256          String?
+  capturedAt      DateTime? @map("captured_at")
+  lat             Float?
+  lng             Float?
+  detail          Json
+  createdByUserId String?   @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@index([tenantId, subjectType, subjectId])
+  @@map("evidence")
+}
+
+/// Glass insurer: a hash over every ledger entry since the previous seal, chained to it.
+model BookFingerprint {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  sealNo     Int      @map("seal_no")
+  fromSeq    Int      @map("from_seq")
+  toSeq      Int      @map("to_seq")
+  entryCount Int      @map("entry_count")
+  debitPaisa BigInt   @map("debit_paisa")
+  prevHash   String   @map("prev_hash")
+  hash       String
+  sealedAt   DateTime @map("sealed_at")
+
+  @@unique([tenantId, sealNo])
+  @@map("book_fingerprint")
+}
+
+/// The licence card of one AI worker at one insurer.
+model Agent {
+  id                  String    @id @default(uuid()) @db.Uuid
+  tenantId            String    @map("tenant_id") @db.Uuid
+  code                String
+  name                String
+  nameBn              String    @map("name_bn")
+  department          String
+  job                 String
+  release             String
+  status              String
+  level               Int
+  maxLevel            Int       @map("max_level")
+  limitPaisa          BigInt    @map("limit_paisa")
+  tools               String[]
+  promptVersion       String?   @map("prompt_version")
+  supervisorRole      String    @map("supervisor_role")
+  dailyBudgetMicroUsd BigInt    @map("daily_budget_micro_usd")
+  signedByUserId      String?   @map("signed_by_user_id") @db.Uuid
+  licenceExpiresAt    DateTime? @map("licence_expires_at")
+  suspendedByUserId   String?   @map("suspended_by_user_id") @db.Uuid
+  suspendedReason     String?   @map("suspended_reason")
+  lastEval            Json?     @map("last_eval")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  @@unique([tenantId, code])
+  @@map("agent")
+}
+
+/// Every time an AI worked, including when it was blocked. Holds a hash of the input, never the input itself.
+/// tenant_id is null only for the marketplace assistant, which serves customers of every insurer.
+model AgentRun {
+  id            String   @id @default(uuid()) @db.Uuid
+  tenantId      String?  @map("tenant_id") @db.Uuid
+  agentCode     String   @map("agent_code")
+  userId        String?  @map("user_id") @db.Uuid
+  subjectType   String?  @map("subject_type")
+  subjectId     String?  @map("subject_id") @db.Uuid
+  status        String
+  blockReason   String?  @map("block_reason")
+  provider      String
+  model         String?
+  promptVersion String   @map("prompt_version")
+  inputHash     String   @map("input_hash")
+  output        Json
+  confidence    Float?
+  inputTokens   Int      @default(0) @map("input_tokens")
+  outputTokens  Int      @default(0) @map("output_tokens")
+  costMicroUsd  BigInt   @default(0) @map("cost_micro_usd")
+  latencyMs     Int      @default(0) @map("latency_ms")
+  humanOverride Json?    @map("human_override")
+  correlationId String?  @map("correlation_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@index([tenantId, agentCode, createdAt])
+  @@map("agent_run")
+}
+
+/// One tool call an agent asked for, and what the limit check said.
+model AgentAction {
+  id              String    @id @default(uuid()) @db.Uuid
+  tenantId        String    @map("tenant_id") @db.Uuid
+  runId           String    @map("run_id") @db.Uuid
+  agentCode       String    @map("agent_code")
+  tool            String
+  input           Json
+  amountPaisa     BigInt?   @map("amount_paisa")
+  status          String
+  blockReason     String?   @map("block_reason")
+  subjectType     String?   @map("subject_type")
+  subjectId       String?   @map("subject_id") @db.Uuid
+  decidedByUserId String?   @map("decided_by_user_id") @db.Uuid
+  decidedAt       DateTime? @map("decided_at")
+  decisionId      String?   @map("decision_id") @db.Uuid
+  result          Json?
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@index([tenantId, status])
+  @@index([runId])
+  @@map("agent_action")
 }

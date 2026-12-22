@@ -1,0 +1,120 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { assertBalanced, credit, debit, entry, reversal, type LedgerLineInput, type PremiumSplit } from '@rokkhok/kernel';
+import { Prisma } from '@prisma/client';
+import { PrismaService, type Tx } from '../../platform/prisma/prisma.service';
+import { ACCOUNTS as A } from './chart';
+
+export type EntryKind = 'PREMIUM_RECEIVED' | 'COMMISSION_ACCRUED' | 'CLAIM_APPROVED' | 'CLAIM_PAID' | 'REVERSAL';
+export interface PostInput {
+  tenantId: string; kind: EntryKind; at: Date; description: string; source: { type: string; id: string }; lines: LedgerLineInput[]; businessLine: string; cohort?: number | null;
+  policyId?: string; claimId?: string; decisionId?: string; reversesEntryId?: string; correlationId?: string;
+}
+type Money = { policyId: string; tenantId: string; businessLine: string; fund: string; cohort: number; at: Date; cid?: string };
+
+/**
+ * The only code that writes to the books (ADR-012). Balance is checked three times: here in the kernel, at
+ * commit by the database, and again by the trial balance. Every method runs inside the caller's transaction,
+ * so money and the event that caused it are saved together or not at all.
+ */
+@Injectable()
+export class LedgerService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async post(tx: Tx, p: PostInput) {
+    assertBalanced(p.lines);
+    // Same lock as the insurer's audit chain: one lock per insurer means the two can never deadlock each other.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${p.tenantId}))`;
+    const last = await tx.ledgerEntry.findFirst({ where: { tenantId: p.tenantId }, orderBy: { seq: 'desc' }, select: { seq: true } });
+    return tx.ledgerEntry.create({
+      data: {
+        tenantId: p.tenantId, seq: (last?.seq ?? 0) + 1, entryDate: p.at, kind: p.kind, description: p.description, sourceType: p.source.type, sourceId: p.source.id,
+        policyId: p.policyId, claimId: p.claimId, decisionId: p.decisionId, reversesEntryId: p.reversesEntryId, correlationId: p.correlationId,
+        lines: { create: p.lines.map((l, i) => ({ lineNo: i + 1, debitPaisa: BigInt(l.debit), creditPaisa: BigInt(l.credit), fund: l.fund, businessLine: p.businessLine, cohort: p.cohort, account: { connect: { tenantId_code: { tenantId: p.tenantId, code: l.account } } } })) },
+      },
+    });
+  }
+
+  // ---- what happens in the business, as entries ----
+  premiumReceived(tx: Tx, m: Money, s: PremiumSplit, paymentId: string, ref: string, decisionId?: string) {
+    return this.post(tx, {
+      tenantId: m.tenantId, kind: 'PREMIUM_RECEIVED', at: m.at, description: `Premium received, ${ref}`, source: { type: 'payment', id: paymentId }, policyId: m.policyId, businessLine: m.businessLine, cohort: m.cohort, decisionId, correlationId: m.cid,
+      lines: entry(debit(A.CASH, s.total, m.fund), credit(A.PREMIUM, s.net, m.fund), credit(A.VAT_PAYABLE, s.vat, m.fund), credit(A.STAMP_PAYABLE, s.stamp, m.fund), credit(A.POLICY_FEES, s.fee, m.fund)),
+    });
+  }
+  commissionAccrued(tx: Tx, m: Money, amount: number, accrualId: string) {
+    if (amount <= 0) return null;
+    return this.post(tx, {
+      tenantId: m.tenantId, kind: 'COMMISSION_ACCRUED', at: m.at, description: 'Commission earned by the intermediary', source: { type: 'commission_accrual', id: accrualId }, policyId: m.policyId, businessLine: m.businessLine, cohort: m.cohort, correlationId: m.cid,
+      lines: entry(debit(A.COMMISSION_EXPENSE, amount, m.fund), credit(A.COMMISSION_PAYABLE, amount, m.fund)),
+    });
+  }
+  claimApproved(tx: Tx, m: Money, claimId: string, claimNo: string, amount: number, decisionId: string) {
+    if (amount <= 0) return null;
+    return this.post(tx, {
+      tenantId: m.tenantId, kind: 'CLAIM_APPROVED', at: m.at, description: `Claim ${claimNo} approved`, source: { type: 'claim', id: claimId }, claimId, policyId: m.policyId, businessLine: m.businessLine, cohort: m.cohort, decisionId, correlationId: m.cid,
+      lines: entry(debit(A.CLAIMS_INCURRED, amount, m.fund), credit(A.CLAIMS_PAYABLE, amount, m.fund)),
+    });
+  }
+  claimPaid(tx: Tx, m: Money, claimId: string, claimNo: string, disbursementId: string, amount: number, decisionId: string) {
+    if (amount <= 0) return null;
+    return this.post(tx, {
+      tenantId: m.tenantId, kind: 'CLAIM_PAID', at: m.at, description: `Claim ${claimNo} paid`, source: { type: 'disbursement', id: disbursementId }, claimId, policyId: m.policyId, businessLine: m.businessLine, cohort: m.cohort, decisionId, correlationId: m.cid,
+      lines: entry(debit(A.CLAIMS_PAYABLE, amount, m.fund), credit(A.CASH, amount, m.fund)),
+    });
+  }
+
+  /** Undoes the entry posted for a source with a mirror entry. Returns null when nothing was posted for it. */
+  async reverse(tx: Tx, o: { tenantId: string; kind: EntryKind; source: { type: string; id: string }; at: Date; reason: string; decisionId?: string; cid?: string }) {
+    const e = await tx.ledgerEntry.findUnique({ where: { tenantId_kind_sourceType_sourceId: { tenantId: o.tenantId, kind: o.kind, sourceType: o.source.type, sourceId: o.source.id } }, include: { lines: { orderBy: { lineNo: 'asc' } } } });
+    if (!e) return null;
+    return this.post(tx, {
+      tenantId: o.tenantId, kind: 'REVERSAL', at: o.at, description: `Reverses entry ${e.seq}: ${o.reason}`, source: { type: 'ledger_entry', id: e.id }, reversesEntryId: e.id, policyId: e.policyId ?? undefined, claimId: e.claimId ?? undefined,
+      decisionId: o.decisionId, businessLine: e.lines[0].businessLine, cohort: e.lines[0].cohort, correlationId: o.cid,
+      lines: reversal(e.lines.map((l) => ({ account: l.accountCode, debit: Number(l.debitPaisa), credit: Number(l.creditPaisa), fund: l.fund }))),
+    });
+  }
+
+  // ---- reading the books ----
+  async trialBalance(tenantId: string, asOf?: Date) {
+    return this.prisma.withTenant(tenantId, async (tx) => {
+      const accounts = await tx.ledgerAccount.findMany({ orderBy: { code: 'asc' } });
+      const until = asOf ?? new Date('9999-01-01');
+      const sums = await tx.$queryRaw<{ code: string; fund: string; d: bigint; c: bigint }[]>`
+        SELECT l.account_code AS code, l.fund, sum(l.debit_paisa)::bigint AS d, sum(l.credit_paisa)::bigint AS c
+        FROM ledger_line l JOIN ledger_entry e ON e.id = l.entry_id WHERE e.entry_date <= ${until} GROUP BY 1, 2 ORDER BY 1, 2`;
+      const rows = accounts.map((a) => { const s = sums.filter((x) => x.code === a.code); const d = s.reduce((t, x) => t + Number(x.d), 0), c = s.reduce((t, x) => t + Number(x.c), 0); return { code: a.code, name: a.name, nameBn: a.nameBn, type: a.type, debitPaisa: d, creditPaisa: c, balancePaisa: d - c }; });
+      const funds: Record<string, number> = {};
+      for (const s of sums) funds[s.fund] = (funds[s.fund] ?? 0) + Number(s.d) - Number(s.c);
+      const debitPaisa = rows.reduce((t, r) => t + r.debitPaisa, 0), creditPaisa = rows.reduce((t, r) => t + r.creditPaisa, 0);
+      const checks = asOf ? [] : await this.controls(tx, new Map(rows.map((r) => [r.code, r.balancePaisa])));
+      return { rows, debitPaisa, creditPaisa, differencePaisa: debitPaisa - creditPaisa, balanced: debitPaisa === creditPaisa && Object.values(funds).every((v) => v === 0), funds: Object.keys(funds), checks };
+    });
+  }
+
+  /** Do the books agree with the operational tables? A break here means some flow moved money without an entry. */
+  private async controls(tx: Tx, bal: Map<string, number>) {
+    const pay = await tx.payment.aggregate({ where: { status: { in: ['CAPTURED', 'REFUNDED'] } }, _sum: { amountPaisa: true, refundedPaisa: true } });
+    const dis = await tx.disbursement.groupBy({ by: ['status'], _sum: { amountPaisa: true } });
+    const com = await tx.commissionAccrual.aggregate({ _sum: { amountPaisa: true } });
+    const n = (v: bigint | null | undefined) => Number(v ?? 0);
+    const released = n(dis.find((d) => d.status === 'RELEASED')?._sum.amountPaisa), all = dis.reduce((s, d) => s + n(d._sum.amountPaisa), 0);
+    const row = (name: string, books: number, operations: number) => ({ name, booksPaisa: books, operationsPaisa: operations, ok: books === operations });
+    return [
+      row('Cash = premiums received − refunds − claims paid', bal.get(A.CASH) ?? 0, n(pay._sum.amountPaisa) - n(pay._sum.refundedPaisa) - released),
+      row('Claims payable = approved payouts not yet released', -(bal.get(A.CLAIMS_PAYABLE) ?? 0), all - released),
+      row('Commission payable = commission statements', -(bal.get(A.COMMISSION_PAYABLE) ?? 0), n(com._sum.amountPaisa)),
+    ];
+  }
+
+  async entries(tenantId: string, f: { account?: string; policyId?: string; claimId?: string; beforeSeq?: number; limit?: number }) {
+    return this.prisma.withTenant(tenantId, async (tx) => {
+      const where: Prisma.LedgerEntryWhereInput = { policyId: f.policyId, claimId: f.claimId, ...(f.beforeSeq ? { seq: { lt: f.beforeSeq } } : {}), ...(f.account ? { lines: { some: { accountCode: f.account } } } : {}) };
+      const rows = await tx.ledgerEntry.findMany({ where, include: { lines: { orderBy: { lineNo: 'asc' } } }, orderBy: { seq: 'desc' }, take: Math.min(f.limit ?? 50, 200) });
+      return rows.map(({ txId: _t, lines, ...e }) => ({ ...e, lines: lines.map((l) => ({ lineNo: l.lineNo, account: l.accountCode, debitPaisa: Number(l.debitPaisa), creditPaisa: Number(l.creditPaisa), fund: l.fund, businessLine: l.businessLine, cohort: l.cohort })) }));
+    });
+  }
+  async policyOf(tx: Tx, tenantId: string, id: string) {
+    const p = await tx.policy.findFirst({ where: { id, tenantId }, select: { id: true } });
+    if (!p) throw new NotFoundException('Policy not found');
+  }
+}

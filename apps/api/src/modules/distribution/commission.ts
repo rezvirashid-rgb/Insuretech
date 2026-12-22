@@ -11,8 +11,8 @@ export async function ruleFor(tx: Tx, tenantId: string, line: string, type: stri
   return r ? { allowed: r.allowed, firstYearBps: r.firstYearBps, renewalBps: r.renewalBps, reason: r.reason } : null;
 }
 
-/** Accrues commission when a premium is captured. Blocked combinations (e.g. an individual non-life agent) accrue nothing. */
-export async function accrueCommission(tx: Tx, pol: { id: string; tenantId: string; line: string; intermediaryId: string | null; renewalOfId: string | null }, pay: { id: string; amountPaisa: bigint }) {
+/** Accrues commission on the net premium (never on VAT or stamp duty) when a payment is captured. Blocked combinations (e.g. an individual non-life agent) accrue nothing. */
+export async function accrueCommission(tx: Tx, pol: { id: string; tenantId: string; line: string; intermediaryId: string | null; renewalOfId: string | null }, pay: { id: string }, netPaisa: number) {
   if (!pol.intermediaryId) return null;
   const inter = await tx.intermediary.findUnique({ where: { id: pol.intermediaryId } });
   if (!inter || inter.status !== 'ACTIVE') return null;
@@ -20,7 +20,7 @@ export async function accrueCommission(tx: Tx, pol: { id: string; tenantId: stri
   if (!rule || !rule.allowed) return null;
   if (await tx.commissionAccrual.findFirst({ where: { paymentId: pay.id, kind: 'COMMISSION' } })) return null;
   const bps = pol.renewalOfId ? rule.renewalBps : rule.firstYearBps;
-  const base = Number(pay.amountPaisa);
+  const base = netPaisa;
   return tx.commissionAccrual.create({ data: { tenantId: pol.tenantId, intermediaryId: inter.id, policyId: pol.id, paymentId: pay.id, kind: 'COMMISSION', basePaisa: BigInt(base), rateBps: bps, amountPaisa: BigInt(commissionAmount(base, bps)), note: pol.renewalOfId ? 'Renewal commission' : 'First-year commission' } });
 }
 

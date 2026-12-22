@@ -5,7 +5,8 @@ import type { Request } from 'express';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from './audit.service';
 
-const SENSITIVE = new Set(['code', 'otp', 'password', 'refreshToken', 'token']);
+// `billText` and `question` carry health details in free text: the audit log is permanent, so they never enter it.
+const SENSITIVE = new Set(['code', 'otp', 'password', 'refreshToken', 'token', 'billText', 'question']);
 const redact = (v: unknown): unknown => {
   if (Array.isArray(v)) return v.map(redact);
   if (v && typeof v === 'object') {

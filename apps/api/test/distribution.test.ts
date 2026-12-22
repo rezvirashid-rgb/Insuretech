@@ -63,7 +63,7 @@ describe('regulation-aware commissions', () => {
     await complete(i.providerRef);
     const st = (await http.get('/v1/intermediary/statement').set(b).expect(200)).body;
     expect(st.lines).toHaveLength(1); expect(st.lines[0].kind).toBe('COMMISSION'); expect(st.lines[0].rateBps).toBe(1500);
-    expect(st.lines[0].amountPaisa).toBe(commissionAmount(pol.premiumPaisa, 1500)); expect(st.totalPaisa).toBe(st.lines[0].amountPaisa);
+    expect(st.lines[0].amountPaisa).toBe(commissionAmount(830000, 1500)); expect(pol.premiumPaisa).toBe(954500); // paid on the net premium, not on the VAT expect(st.totalPaisa).toBe(st.lines[0].amountPaisa);
     healthPolicy = (await http.get(`/v1/me/policies/${pol.id}`).set(await login(RAHIMA)).expect(200)).body;
     expect(healthPolicy.status).toBe('IN_FORCE');
     const sales = (await http.get('/v1/intermediary/sales').set(b).expect(200)).body; expect(sales.some((s: any) => s.id === pol.id)).toBe(true);

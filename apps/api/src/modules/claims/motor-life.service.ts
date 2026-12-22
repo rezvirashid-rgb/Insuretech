@@ -6,6 +6,8 @@ import { ClockService } from '../../platform/clock/clock.service';
 import type { AuthContext } from '../../platform/http/auth-context';
 import { OutboxService } from '../../platform/outbox/outbox.service';
 import { PrismaService, type Tx } from '../../platform/prisma/prisma.service';
+import { PolicyVersionService } from '../ledger/policy-version.service';
+import { RecordsService } from '../ledger/records.service';
 import { ClaimsService } from './claims.service';
 import { FraudService } from './fraud.service';
 import { approvalRoles, assessClaim } from './rules';
@@ -21,7 +23,8 @@ export interface EstItem { type: 'PART' | 'LABOUR'; description: string; amountP
 
 @Injectable()
 export class MotorLifeService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly outbox: OutboxService, private readonly clock: ClockService, private readonly claims: ClaimsService, private readonly fraud: FraudService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly outbox: OutboxService, private readonly clock: ClockService, private readonly claims: ClaimsService, private readonly fraud: FraudService,
+    private readonly versions: PolicyVersionService, private readonly records: RecordsService) {}
 
   private async ownedPolicy(tx: Tx, userId: string, policyId: string) {
     const party = await tx.party.findUnique({ where: { userId } });
@@ -89,6 +92,10 @@ export class MotorLifeService {
       if (!sa) throw new NotFoundException('Assignment not found');
       if (sa.status !== 'ASSIGNED') throw new ConflictException('Report already submitted');
       await tx.surveyAssignment.update({ where: { id }, data: { status: 'SUBMITTED', assessedPaisa: BigInt(b.assessedPaisa), report: json({ notes: b.notes, photos: b.photos, geotagged: b.photos.filter((p) => p.lat !== undefined).length }), submittedAt: now } });
+      await this.records.addEvidence(tx, [
+        { tenantId: sa.tenantId, subjectType: 'claim', subjectId: sa.claimId, kind: 'SURVEY', source: 'surveyor_firm', capturedAt: now, detail: { assessedPaisa: b.assessedPaisa, notes: b.notes }, userId: a.userId },
+        ...b.photos.map((p) => ({ tenantId: sa.tenantId, subjectType: 'claim', subjectId: sa.claimId, kind: 'PHOTO' as const, source: 'surveyor_firm', sha256: p.sha256, capturedAt: p.takenAt, lat: p.lat, lng: p.lng, detail: { name: p.name, phash: p.phash ?? null }, userId: a.userId })),
+      ]);
       await this.event(tx, sa.tenantId, sa.claimId, 'SURVEY_SUBMITTED', now, a.userId);
       await this.audit.record(tx, { tenantId: sa.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'survey.submitted', entityType: 'claim', entityId: sa.claimId, after: { assessed: b.assessedPaisa }, correlationId: cid });
       await this.tryFinaliseMotor(tx, a, cid, sa.claimId, now);
@@ -112,6 +119,7 @@ export class MotorLifeService {
       if (await tx.garageEstimate.findUnique({ where: { claimId } })) throw new ConflictException('Estimate already submitted');
       const parts = items.filter((i) => i.type === 'PART').reduce((s, i) => s + i.amountPaisa, 0), labour = items.filter((i) => i.type === 'LABOUR').reduce((s, i) => s + i.amountPaisa, 0);
       await tx.garageEstimate.create({ data: { tenantId: c.tenantId, claimId, garageOrgId: a.orgId, partsPaisa: BigInt(parts), labourPaisa: BigInt(labour), items: json(items) } });
+      await this.records.addEvidence(tx, [{ tenantId: c.tenantId, subjectType: 'claim', subjectId: claimId, kind: 'ESTIMATE', source: 'garage', capturedAt: now, detail: { partsPaisa: parts, labourPaisa: labour }, userId: a.userId }]);
       await this.event(tx, c.tenantId, claimId, 'ESTIMATE_SUBMITTED', now, a.userId);
       await this.audit.record(tx, { tenantId: c.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'garage.estimate_submitted', entityType: 'claim', entityId: claimId, after: { parts, labour }, correlationId: cid });
       await this.tryFinaliseMotor(tx, a, cid, claimId, now);
@@ -150,11 +158,12 @@ export class MotorLifeService {
   async fileDeath(a: AuthContext, cid: string, b: { policyNumber: string; nomineeName: string; deathDate: string; cause: string; documents: string[]; payoutAccount?: string }) {
     const now = await this.clock.now();
     return this.prisma.withSystem('death claim', async (tx) => {
-      const pol = await tx.policy.findUnique({ where: { number: b.policyNumber }, include: { nominees: true } });
+      const pol = await tx.policy.findUnique({ where: { number: b.policyNumber } });
       if (!pol || pol.line !== 'LIFE') throw new NotFoundException('Life policy not found');
-      const nominee = pol.nominees.find((n) => n.name.trim().toLowerCase() === b.nomineeName.trim().toLowerCase());
-      if (!nominee) throw new ForbiddenException('The claimant is not a registered nominee on this policy');
       const death = new Date(b.deathDate);
+      const nominees = await this.versions.nomineesAsOf(tx, pol.id, death, now);
+      const nominee = nominees.find((n) => n.name.trim().toLowerCase() === b.nomineeName.trim().toLowerCase());
+      if (!nominee) throw new ForbiddenException('The claimant is not a registered nominee on this policy');
       if (pol.status !== 'IN_FORCE' || !pol.startsAt || death < pol.startsAt || (pol.endsAt && death > pol.endsAt)) throw new UnprocessableEntityException('The policy was not in force on the date of death');
       if (await tx.claim.findFirst({ where: { policyId: pol.id, kind: 'DEATH', status: { not: 'REJECTED' } } })) throw new ConflictException('A death claim already exists for this policy');
       const days = (death.getTime() - pol.startsAt.getTime()) / 86400000;
@@ -179,6 +188,7 @@ export class MotorLifeService {
       if (c.status !== 'INTIMATED') throw new ConflictException(`Claim is ${c.status}`);
       const d = c.details as any;
       await tx.claim.update({ where: { id: claimId }, data: { details: json({ ...d, documents: [...new Set([...(d.documents ?? []), ...docs])] }) } });
+      await this.records.addEvidence(tx, docs.filter((x) => !(d.documents ?? []).includes(x)).map((name) => ({ tenantId: c.tenantId, subjectType: 'claim', subjectId: claimId, kind: 'DOCUMENT' as const, source: 'customer', detail: { name }, userId: a.userId })));
       await this.audit.record(tx, { tenantId: c.tenantId, actorUserId: a.userId, action: 'claim.documents_added', entityType: 'claim', entityId: claimId, after: { docs }, correlationId: cid });
       await this.advanceDeath(tx, a, cid, claimId, now);
       return this.claims.claimDetailTx(tx, claimId);
@@ -194,6 +204,9 @@ export class MotorLifeService {
       if (d.investigation !== 'PENDING') throw new ConflictException('No investigation is pending');
       await tx.claim.update({ where: { id: claimId }, data: { details: json({ ...d, investigation: b.outcome, investigationNote: b.note, investigatedBy: a.userId }) } });
       await this.event(tx, c.tenantId, claimId, `INVESTIGATION_${b.outcome}`, now, a.userId, b.note);
+      const decision = { tenantId: c.tenantId, subjectType: 'claim', subjectId: claimId, by: { type: 'PERSON' as const, userId: a.userId, authority: 'CLAIMS_MANAGER' }, at: now, reason: b.note, evidenceIds: await this.records.evidenceIds(tx, 'claim', claimId) };
+      await this.records.decide(tx, { ...decision, kind: 'CLAIM_INVESTIGATION', outcome: b.outcome });
+      if (b.outcome === 'REPUDIATED') await this.records.decide(tx, { ...decision, kind: 'CLAIM_REJECTION', outcome: 'REJECTED' });
       await this.audit.record(tx, { tenantId: a.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: `claim.investigation_${b.outcome.toLowerCase()}`, entityType: 'claim', entityId: claimId, reason: b.note, correlationId: cid });
       if (b.outcome === 'REPUDIATED') { await tx.claim.update({ where: { id: claimId }, data: { status: 'REJECTED', closedAt: now } }); await this.event(tx, c.tenantId, claimId, 'REJECTED', now, a.userId, b.note); }
       else await this.advanceDeath(tx, a, cid, claimId, now);

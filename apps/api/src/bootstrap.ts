@@ -13,6 +13,7 @@ export async function createApp(): Promise<INestApplication> {
   app.use(correlationMiddleware);
   app.use('/v1/auth', rateLimit({ windowMs: 60_000, max: 60 }));
   app.use('/partner', rateLimit({ windowMs: 60_000, max: 300 }));
+  app.use('/v1/public/books', rateLimit({ windowMs: 60_000, max: 30 })); // re-checks every seal, so it is not cheap
   app.use((_req: unknown, res: { setHeader(k: string, v: string): void }, next: () => void) => {
     res.setHeader('x-content-type-options', 'nosniff');
     res.setHeader('x-frame-options', 'DENY');

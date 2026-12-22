@@ -10,6 +10,10 @@ import type { AuthContext } from '../../platform/http/auth-context';
 import { OutboxService } from '../../platform/outbox/outbox.service';
 import { PrismaService, type Tx } from '../../platform/prisma/prisma.service';
 import { accrueCommission, clawbackCommission } from '../distribution/commission';
+import { LedgerService } from '../ledger/ledger.service';
+import { PolicyVersionService } from '../ledger/policy-version.service';
+import { RecordsService } from '../ledger/records.service';
+import { cohortOf, scaleSplit } from '@rokkhok/kernel';
 import { isMinor, kycTierFor, maskNid, mockNidCheck } from './kyc';
 
 export interface NomineeIn { name: string; relation: string; sharePct: number; dob?: string; appointeeName?: string }
@@ -31,7 +35,8 @@ export function validateNominees(line: string, nominees: NomineeIn[], now: Date)
 
 @Injectable()
 export class PurchaseService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly outbox: OutboxService, private readonly clock: ClockService, private readonly sms: SmsPort) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly outbox: OutboxService, private readonly clock: ClockService, private readonly sms: SmsPort,
+    private readonly ledger: LedgerService, private readonly versions: PolicyVersionService, private readonly records: RecordsService) {}
 
   private view(p: any) {
     const { premiumPaisa, ...rest } = p;
@@ -81,6 +86,7 @@ export class PurchaseService {
         },
         include: { nominees: true },
       });
+      await this.records.decide(tx, { tenantId: q.tenantId, kind: 'UNDERWRITING', subjectType: 'policy', subjectId: pol.id, outcome: decision, by: { type: 'RULE', ruleRef: `product_version:${q.productVersionId}#${result.underwriting?.ruleId ?? 'default_accept'}` }, at: now, amountPaisa: result.premium.total, reason: result.underwriting?.reason?.en });
       await tx.consent.create({ data: { partyId: party.id, tenantId: q.tenantId, purpose: 'POLICY_ISSUANCE', recipient: 'INSURER', dataCategories: json(['identity', 'contact', 'insured_details']) } });
       await this.audit.record(tx, { tenantId: q.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'policy.proposed', entityType: 'policy', entityId: pol.id, after: { status, kycTier: tier }, correlationId: cid });
       await this.outbox.emit(tx, { tenantId: q.tenantId, type: 'ProposalSubmitted', payload: { policyId: pol.id, status }, correlationId: cid });
@@ -139,7 +145,15 @@ export class PurchaseService {
         where: { id: pol.id },
         data: { status: 'IN_FORCE', number, regulatorId: `IIMS-DEMO-${rnd()}${rnd()}`, ecardToken: randomBytes(8).toString('hex'), startsAt: start, endsAt: addYears(start, term), freeLookUntil: addDays(now, FREE_LOOK_DAYS) },
       });
-      const accrual = await accrueCommission(tx, pol, pay);
+      // Kernel: the decision to issue, the policy's first version, and the money, all in this transaction.
+      const { split, fund } = await this.versions.terms(tx, pol);
+      const paid = scaleSplit(split, Number(pay.amountPaisa));
+      const issue = await this.records.decide(tx, { tenantId: pay.tenantId, kind: 'POLICY_ISSUE', subjectType: 'policy', subjectId: pol.id, outcome: 'ISSUED', by: { type: 'RULE', ruleRef: 'issue_when_accepted_and_paid' }, at: now, amountPaisa: paid.total });
+      await this.versions.record(tx, pol.id, { reason: 'ISSUED', effectiveFrom: start, recordedAt: now, decisionId: issue.id });
+      const money = { policyId: pol.id, tenantId: pay.tenantId, businessLine: pol.line, fund, cohort: cohortOf(start), at: now, cid };
+      await this.ledger.premiumReceived(tx, money, paid, pay.id, receipt.number, issue.id);
+      const accrual = await accrueCommission(tx, pol, pay, paid.net);
+      if (accrual) await this.ledger.commissionAccrued(tx, money, Number(accrual.amountPaisa), accrual.id);
       if (accrual) await this.audit.record(tx, { tenantId: pay.tenantId, action: 'commission.accrued', entityType: 'commission_accrual', entityId: accrual.id, after: { amount: Number(accrual.amountPaisa), rateBps: accrual.rateBps }, correlationId: cid });
       await this.audit.record(tx, { tenantId: pay.tenantId, action: 'payment.captured', entityType: 'payment', entityId: pay.id, after: { receipt: receipt.number }, correlationId: cid });
       await this.audit.record(tx, { tenantId: pay.tenantId, action: 'policy.issued', entityType: 'policy', entityId: pol.id, after: { number, regulatorId: issued.regulatorId }, correlationId: cid });
@@ -181,7 +195,14 @@ export class PurchaseService {
       const pay = p.payments.find((x) => x.status === 'CAPTURED');
       if (pay) await tx.payment.update({ where: { id: pay.id }, data: { status: 'REFUNDED', refundedPaisa: pay.amountPaisa } });
       const u = await tx.policy.update({ where: { id }, data: { status: 'CANCELLED' } });
-      if (pay) await clawbackCommission(tx, p, pay);
+      const d = await this.records.decide(tx, { tenantId: p.tenantId, kind: 'POLICY_CANCELLATION', subjectType: 'policy', subjectId: id, outcome: 'CANCELLED', by: { type: 'PERSON', userId: a.userId, authority: 'POLICYHOLDER' }, at: now, amountPaisa: pay ? Number(pay.amountPaisa) : 0, ruleRef: 'free_look_full_refund' });
+      await this.versions.record(tx, id, { reason: 'CANCELLED', effectiveFrom: now, recordedAt: now, actorUserId: a.userId, decisionId: d.id });
+      if (pay) {
+        const undo = { tenantId: p.tenantId, at: now, reason: 'free-look cancellation', decisionId: d.id, cid };
+        await this.ledger.reverse(tx, { ...undo, kind: 'PREMIUM_RECEIVED', source: { type: 'payment', id: pay.id } });
+        const accrual = await tx.commissionAccrual.findFirst({ where: { policyId: id, paymentId: pay.id, kind: 'COMMISSION' } });
+        if (accrual && (await clawbackCommission(tx, p, pay))) await this.ledger.reverse(tx, { ...undo, kind: 'COMMISSION_ACCRUED', source: { type: 'commission_accrual', id: accrual.id } });
+      }
       await this.audit.record(tx, { tenantId: p.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'policy.cancelled_free_look', entityType: 'policy', entityId: id, after: { refunded: pay ? Number(pay.amountPaisa) : 0 }, correlationId: cid });
       await this.outbox.emit(tx, { tenantId: p.tenantId, type: 'PolicyCancelled', payload: { policyId: id }, correlationId: cid });
       return this.view(u);
@@ -196,6 +217,9 @@ export class PurchaseService {
       validateNominees(p.line, nominees, now);
       await tx.nominee.deleteMany({ where: { policyId: id } });
       await tx.nominee.createMany({ data: nominees.map((n) => ({ tenantId: p.tenantId, policyId: id, ...n })) });
+      const d = await this.records.decide(tx, { tenantId: p.tenantId, kind: 'POLICY_CHANGE', subjectType: 'policy', subjectId: id, outcome: 'NOMINEES_CHANGED', by: { type: 'PERSON', userId: a.userId, authority: 'POLICYHOLDER' }, at: now });
+      // A renewal can be endorsed before it starts; its change then applies from the first day of cover.
+      await this.versions.record(tx, id, { reason: 'NOMINEE_CHANGE', effectiveFrom: p.startsAt && p.startsAt > now ? p.startsAt : now, recordedAt: now, actorUserId: a.userId, decisionId: d.id });
       await this.audit.record(tx, { tenantId: p.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'policy.endorsed', entityType: 'policy', entityId: id, before: { nominees: p.nominees.map((n) => ({ name: n.name, sharePct: n.sharePct })) }, after: { nominees }, correlationId: cid });
       return this.view(await tx.policy.findUniqueOrThrow({ where: { id }, include: { nominees: true } }));
     });
@@ -227,11 +251,13 @@ export class PurchaseService {
     return this.prisma.withTenant(tenantId, async (tx) => (await tx.policy.findMany({ where: { status: 'UW_REFERRED' }, orderBy: { createdAt: 'asc' } })).map((p) => this.view(p)));
   }
   async uwDecide(a: AuthContext, cid: string, id: string, decision: 'ACCEPT' | 'DECLINE', reason: string) {
+    const now = await this.clock.now(a.tenantId);
     return this.prisma.withTenant(a.tenantId!, async (tx) => {
       const p = await tx.policy.findUnique({ where: { id } });
       if (!p) throw new NotFoundException('Policy not found');
       if (p.status !== 'UW_REFERRED') throw new ConflictException(`Policy is ${p.status}`);
       const u = await tx.policy.update({ where: { id }, data: { status: decision === 'ACCEPT' ? 'PAYMENT_PENDING' : 'DECLINED', uwDecision: decision, uwReason: reason, uwUserId: a.userId } });
+      await this.records.decide(tx, { tenantId: p.tenantId, kind: 'UNDERWRITING', subjectType: 'policy', subjectId: id, outcome: decision, by: { type: 'PERSON', userId: a.userId, authority: a.roles.join(',') }, at: now, amountPaisa: Number(p.premiumPaisa), reason });
       await this.audit.record(tx, { tenantId: a.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: `underwriting.${decision.toLowerCase()}`, entityType: 'policy', entityId: id, reason, correlationId: cid });
       await this.outbox.emit(tx, { tenantId: a.tenantId, type: 'UnderwritingDecided', payload: { policyId: id, decision }, correlationId: cid });
       return this.view(u);
@@ -252,6 +278,7 @@ export class PurchaseService {
       seen.add(memberNo); return { memberNo, name, age };
     });
     if (errors.length) throw new UnprocessableEntityException({ message: 'CSV has errors', errors: errors.slice(0, 20) });
+    const now = await this.clock.now(a.tenantId);
     const avgAge = Math.round(members.reduce((s, m) => s + m.age, 0) / members.length);
     return this.prisma.withTenant(a.tenantId!, async (tx) => {
       const pv = await tx.productVersion.findFirst({ where: { status: 'LIVE', product: { code: 'GROUP_HEALTH_BASIC' } } });
@@ -268,6 +295,7 @@ export class PurchaseService {
           members: { create: members.map((m) => ({ tenantId: a.tenantId!, ...m, ecardToken: randomBytes(8).toString('hex') })) },
         },
       });
+      await this.records.decide(tx, { tenantId: a.tenantId!, kind: 'UNDERWRITING', subjectType: 'policy', subjectId: pol.id, outcome: r.underwriting?.decision ?? 'ACCEPT', by: { type: 'RULE', ruleRef: `product_version:${pv.id}#${r.underwriting?.ruleId ?? 'default_accept'}` }, at: now, amountPaisa: r.premium.total });
       await this.audit.record(tx, { tenantId: a.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'group_policy.created', entityType: 'policy', entityId: pol.id, after: { members: members.length, premium: r.premium.total }, correlationId: cid });
       return { ...this.view(pol), members: members.length, avgAge };
     });

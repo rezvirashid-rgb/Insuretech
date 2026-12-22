@@ -60,6 +60,8 @@ export function approvalRoles(eligiblePaisa: number): string[] {
   if (eligiblePaisa <= 500_000_00) return ['CLAIMS_MANAGER'];
   return ['CLAIMS_MANAGER', 'EXECUTIVE'];
 }
+/** The money limit recorded with an approval. Null when a further level still has to approve the claim. */
+export const authorityLimit = (role: string, levels: number): number | null => (role === 'CLAIMS_OFFICER' ? 50_000_00 : role === 'CLAIMS_MANAGER' && levels === 1 ? 500_000_00 : null);
 export const roleSatisfies = (have: string[], need: string) => have.includes(need) || (need === 'CLAIMS_OFFICER' && have.includes('CLAIMS_MANAGER'));
 
 /** Document AI (mock): extraction from the submitted bill with per-field confidence. A human confirms; nothing is auto-decided. */

@@ -8,8 +8,11 @@ import type { AuthContext } from '../../platform/http/auth-context';
 import { OutboxService } from '../../platform/outbox/outbox.service';
 import { PrismaService, type Tx } from '../../platform/prisma/prisma.service';
 import { SmsPort } from '../../adapters/sms/sms.port';
+import { LedgerService } from '../ledger/ledger.service';
+import { PolicyVersionService } from '../ledger/policy-version.service';
+import { RecordsService, type EvidenceInput } from '../ledger/records.service';
 import { FraudService, type FraudInput } from './fraud.service';
-import { approvalRoles, assessClaim, extractBill, roleSatisfies, summarise, type LineIn } from './rules';
+import { approvalRoles, assessClaim, authorityLimit, extractBill, roleSatisfies, summarise, type LineIn } from './rules';
 
 const SLA_HOURS = 72;
 const PREAUTH_VALID_DAYS = 7;
@@ -19,10 +22,11 @@ const OPEN_PREAUTH = ['APPROVED', 'PARTIALLY_APPROVED'];
 
 @Injectable()
 export class ClaimsService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly outbox: OutboxService, private readonly clock: ClockService, private readonly sms: SmsPort, private readonly fraud: FraudService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly outbox: OutboxService, private readonly clock: ClockService, private readonly sms: SmsPort, private readonly fraud: FraudService,
+    private readonly ledger: LedgerService, private readonly versions: PolicyVersionService, private readonly records: RecordsService) {}
 
   // ------------ shared helpers ------------
-  private async policyContext(tx: Tx, policyId: string) {
+  async policyContext(tx: Tx, policyId: string) {
     const policy = await tx.policy.findUniqueOrThrow({ where: { id: policyId } });
     const pv = await tx.productVersion.findUniqueOrThrow({ where: { id: policy.productVersionId } });
     const def = validateDefinition(pv.definition);
@@ -32,7 +36,7 @@ export class ClaimsService {
     const holds = await tx.preAuth.findMany({ where: { policyId, status: { in: OPEN_PREAUTH } }, select: { approvedPaisa: true } });
     const utilised = claims.reduce((a, c) => a + num(c.approvedPaisa), 0);
     const reserved = holds.reduce((a, c) => a + num(c.approvedPaisa), 0);
-    return { policy, coverages, utilised, reserved, productName: def.definition.name };
+    return { policy, coverages, utilised, reserved, productName: def.definition.name, definition: def.definition };
   }
 
   private async event(tx: Tx, tenantId: string, claimId: string, status: string, at: Date, actor?: string, note?: string) {
@@ -87,12 +91,24 @@ export class ClaimsService {
         tasks: { create: o.roles.map((r, i) => ({ tenantId: o.policy.tenantId, level: i + 1, requiredRole: r })) },
       },
     });
+    await this.records.addEvidence(tx, this.claimEvidence(claim, o.details, o.a));
     await this.event(tx, claim.tenantId, claim.id, 'INTIMATED', o.now, o.a.userId);
     if (status !== 'INTIMATED') await this.event(tx, claim.tenantId, claim.id, status, o.now, undefined, o.roles.length ? `Rules run; approval levels: ${o.roles.join(' > ')}` : 'Under review');
     const signals = await this.fraud.evaluate(tx, { claimId: claim.id, tenantId: claim.tenantId, policyId: o.policy.id, partyId: o.policy.partyId, lossDate: o.lossDate, policyStartsAt: o.policy.startsAt, ...o.fraud });
     await this.audit.record(tx, { tenantId: claim.tenantId, actorUserId: o.a.userId, actorOrgId: o.a.orgId, action: 'claim.intimated', entityType: 'claim', entityId: claim.id, after: { claimNo: claim.claimNo, kind: o.kind, claimed, eligible, roles: o.roles, fraudSignals: signals.map((s) => s.code) }, correlationId: o.cid });
     await this.outbox.emit(tx, { tenantId: claim.tenantId, type: 'ClaimIntimated', payload: { claimId: claim.id }, correlationId: o.cid });
     return claim;
+  }
+
+  /** What the claim was filed with. Each item keeps its source and hash, so a decision can always be traced to it. */
+  private claimEvidence(c: { id: string; tenantId: string }, d: Record<string, unknown>, a: AuthContext): EvidenceInput[] {
+    const base = { tenantId: c.tenantId, subjectType: 'claim', subjectId: c.id, source: a.orgType.toLowerCase(), userId: a.userId };
+    const photos = (d.photos ?? []) as { name: string; sha256: string; phash?: string; takenAt?: string; lat?: number; lng?: number }[];
+    return [
+      ...(typeof d.documentHash === 'string' ? [{ ...base, kind: 'BILL' as const, sha256: d.documentHash, detail: { statedTotalPaisa: d.statedTotalPaisa ?? null } }] : []),
+      ...photos.map((p) => ({ ...base, kind: 'PHOTO' as const, sha256: p.sha256, capturedAt: p.takenAt, lat: p.lat, lng: p.lng, detail: { name: p.name, phash: p.phash ?? null } })),
+      ...((d.documents ?? []) as string[]).map((name) => ({ ...base, kind: 'DOCUMENT' as const, detail: { name } })),
+    ];
   }
 
   // ------------ hospital portal (scoped by the hospital's own org id; never trusts the body) ------------
@@ -154,7 +170,8 @@ export class ClaimsService {
     })));
   }
 
-  async finalBill(a: AuthContext, cid: string, preAuthId: string, b: { lines: LineIn[]; statedTotalPaisa?: number }) {
+  /** `after` runs in the same transaction, so what the AI reader recorded is saved with the claim or not at all. */
+  async finalBill(a: AuthContext, cid: string, preAuthId: string, b: { lines: LineIn[]; statedTotalPaisa?: number; documentHash?: string }, after?: (tx: Tx, claim: { id: string; tenantId: string }) => Promise<void>) {
     const now = await this.clock.now();
     return this.prisma.withSystem('final bill', async (tx) => {
       const pa = await tx.preAuth.findFirst({ where: { id: preAuthId, hospitalOrgId: a.orgId } });
@@ -162,9 +179,10 @@ export class ClaimsService {
       if (!OPEN_PREAUTH.includes(pa.status)) throw new ConflictException(`Pre-authorisation is ${pa.status}`);
       const claim = await this.createClaim(tx, {
         a, cid, policyId: pa.policyId, kind: 'CASHLESS', lines: b.lines, statedTotalPaisa: b.statedTotalPaisa, diagnosis: pa.diagnosis, hospitalOrgId: a.orgId, preAuthId: pa.id,
-        lossDate: new Date((pa.request as any).admissionDate), capPaisa: num(pa.approvedPaisa), provider: 'Demo City Hospital', now,
+        lossDate: new Date((pa.request as any).admissionDate), capPaisa: num(pa.approvedPaisa), provider: 'Demo City Hospital', documentHash: b.documentHash, now,
       });
       await tx.preAuth.update({ where: { id: pa.id }, data: { status: 'FINAL_BILL_SUBMITTED' } });
+      await after?.(tx, claim);
       return this.claimDetailTx(tx, claim.id);
     });
   }
@@ -206,6 +224,7 @@ export class ClaimsService {
       if (d.decision === 'QUERY') status = 'QUERY_RAISED';
       if (amount > 50_000_00 && !roleSatisfies(a.roles, 'CLAIMS_MANAGER')) throw new ForbiddenException('Authority limit: approvals above Tk 50,000 need a Claims Manager');
       const u = await tx.preAuth.update({ where: { id }, data: { status, approvedPaisa: BigInt(amount), decisionNote: d.note, decidedBy: a.userId, validUntil: amount ? new Date(now.getTime() + PREAUTH_VALID_DAYS * 86400000) : null } });
+      await this.records.decide(tx, { tenantId: pa.tenantId, kind: 'PREAUTH', subjectType: 'pre_auth', subjectId: id, outcome: status, by: { type: 'PERSON', userId: a.userId, authority: amount > 50_000_00 ? 'CLAIMS_MANAGER' : 'CLAIMS_OFFICER' }, at: now, amountPaisa: amount, limitPaisa: amount > 50_000_00 ? null : 50_000_00, reason: d.note });
       await this.audit.record(tx, { tenantId: a.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: `preauth.${d.decision.toLowerCase()}`, entityType: 'pre_auth', entityId: id, reason: d.note, after: { amount }, correlationId: cid });
       await this.outbox.emit(tx, { tenantId: a.tenantId, type: 'PreAuthDecided', payload: { preAuthId: id, status }, correlationId: cid });
       return this.pview(u);
@@ -246,34 +265,35 @@ export class ClaimsService {
         const adj = new Map((b.lines ?? []).map((x) => [x.lineId, x.approvedPaisa]));
         for (const l of c.lines) await tx.claimLine.update({ where: { id: l.id }, data: { approvedPaisa: BigInt(adj.get(l.id) ?? num(l.eligiblePaisa)) } });
       }
-      let out;
+      const total = (await tx.claimLine.findMany({ where: { claimId: id } })).reduce((s, l) => s + num(l.approvedPaisa), 0);
+      const decision = await this.records.decide(tx, { tenantId: c.tenantId, kind: 'CLAIM_APPROVAL', subjectType: 'claim', subjectId: id, outcome: last ? 'APPROVED' : `LEVEL_${task.level}_APPROVED`, by: { type: 'PERSON', userId: a.userId, authority: task.requiredRole }, at: now, amountPaisa: total, limitPaisa: authorityLimit(task.requiredRole, c.tasks.length), reason: b.overrideNote ?? b.note, evidenceIds: await this.records.evidenceIds(tx, 'claim', id) });
       if (last) {
-        const lines = await tx.claimLine.findMany({ where: { claimId: id } });
-        const total = lines.reduce((s, l) => s + num(l.approvedPaisa), 0);
-        out = await tx.claim.update({ where: { id }, data: { status: 'APPROVED', approvedPaisa: BigInt(total) } });
+        await tx.claim.update({ where: { id }, data: { status: 'APPROVED', approvedPaisa: BigInt(total) } });
         await this.event(tx, c.tenantId, id, 'APPROVED', now, a.userId, b.note);
-        await this.createDisbursements(tx, c, total);
+        const pol = await tx.policy.findUniqueOrThrow({ where: { id: c.policyId } });
+        await this.createDisbursements(tx, c, pol.partyId, total, now);
+        await this.ledger.claimApproved(tx, { policyId: pol.id, tenantId: c.tenantId, at: now, cid, ...(await this.versions.classify(tx, pol)) }, c.id, c.claimNo, total, decision.id);
         await this.outbox.emit(tx, { tenantId: c.tenantId, type: 'ClaimApproved', payload: { claimId: id, total }, correlationId: cid });
-      } else { out = c; await this.event(tx, c.tenantId, id, 'APPROVAL_PENDING', now, a.userId, `Level ${task.level} approved`); }
+      } else { await this.event(tx, c.tenantId, id, 'APPROVAL_PENDING', now, a.userId, `Level ${task.level} approved`); }
       await this.audit.record(tx, { tenantId: a.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'claim.approval_level', entityType: 'claim', entityId: id, reason: b.note, after: { level: task.level, role: task.requiredRole, final: last, fraudOverride: high ? b.overrideNote : undefined }, correlationId: cid });
       return this.claimDetailTx(tx, id);
     });
   }
 
   /** The payee is the provider org (hospital/garage), the policyholder, or, for death claims, each nominee by share (remainder to the last). */
-  private async createDisbursements(tx: Tx, c: { id: string; tenantId: string; policyId: string; kind: string; hospitalOrgId: string | null }, total: number) {
-    const pol = await tx.policy.findUniqueOrThrow({ where: { id: c.policyId }, include: { nominees: { orderBy: { name: 'asc' } } } });
-    if (c.kind === 'DEATH' && pol.nominees.length) {
+  private async createDisbursements(tx: Tx, c: { id: string; tenantId: string; policyId: string; kind: string; hospitalOrgId: string | null; lossDate: Date }, partyId: string | null, total: number, now: Date) {
+    const nominees = c.kind === 'DEATH' ? await this.versions.nomineesAsOf(tx, c.policyId, c.lossDate, now) : [];
+    if (nominees.length) {
       let left = total;
-      for (const [i, n] of pol.nominees.entries()) {
-        const amt = i === pol.nominees.length - 1 ? left : Math.floor((total * n.sharePct) / 100);
+      for (const [i, n] of nominees.entries()) {
+        const amt = i === nominees.length - 1 ? left : Math.floor((total * n.sharePct) / 100);
         left -= amt;
         await tx.disbursement.create({ data: { tenantId: c.tenantId, claimId: c.id, payeeType: 'NOMINEE', payeeRef: n.id, amountPaisa: BigInt(amt) } });
       }
       return;
     }
     const org = c.hospitalOrgId ? await tx.organization.findUnique({ where: { id: c.hospitalOrgId } }) : null;
-    await tx.disbursement.create({ data: { tenantId: c.tenantId, claimId: c.id, payeeType: org?.type === 'GARAGE' ? 'GARAGE' : org ? 'HOSPITAL' : 'CUSTOMER', payeeRef: c.hospitalOrgId ?? pol.partyId ?? 'unknown', amountPaisa: BigInt(total) } });
+    await tx.disbursement.create({ data: { tenantId: c.tenantId, claimId: c.id, payeeType: org?.type === 'GARAGE' ? 'GARAGE' : org ? 'HOSPITAL' : 'CUSTOMER', payeeRef: c.hospitalOrgId ?? partyId ?? 'unknown', amountPaisa: BigInt(total) } });
   }
 
   async reject(a: AuthContext, cid: string, id: string, reason: string) {
@@ -289,6 +309,7 @@ export class ClaimsService {
       if (task) await tx.approvalTask.update({ where: { id: task.id }, data: { status: 'REJECTED', decidedBy: a.userId, decidedAt: now, note: reason } });
       await tx.claim.update({ where: { id }, data: { status: 'REJECTED', closedAt: now } });
       await this.event(tx, c.tenantId, id, 'REJECTED', now, a.userId, reason);
+      await this.records.decide(tx, { tenantId: c.tenantId, kind: 'CLAIM_REJECTION', subjectType: 'claim', subjectId: id, outcome: 'REJECTED', by: { type: 'PERSON', userId: a.userId, authority: task?.requiredRole ?? 'CLAIMS_MANAGER' }, at: now, amountPaisa: num(c.claimedPaisa), reason, evidenceIds: await this.records.evidenceIds(tx, 'claim', id) });
       await this.audit.record(tx, { tenantId: a.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'claim.rejected', entityType: 'claim', entityId: id, reason, correlationId: cid });
       await this.outbox.emit(tx, { tenantId: a.tenantId, type: 'ClaimRejected', payload: { claimId: id }, correlationId: cid });
       return this.claimDetailTx(tx, id);
@@ -335,6 +356,9 @@ export class ClaimsService {
       if (d.makerUserId === a.userId) throw new ForbiddenException('Maker-checker: the releaser must differ from the person who instructed the payment');
       const ref = `PAYOUT-${randomBytes(6).toString('hex')}`;
       await tx.disbursement.update({ where: { id }, data: { status: 'RELEASED', checkerUserId: a.userId, providerRef: ref, releasedAt: now } });
+      const pol = await tx.policy.findUniqueOrThrow({ where: { id: d.claim.policyId } });
+      const decision = await this.records.decide(tx, { tenantId: d.tenantId, kind: 'PAYMENT_RELEASE', subjectType: 'claim', subjectId: d.claimId, outcome: 'RELEASED', by: { type: 'PERSON', userId: a.userId, authority: 'FINANCE_CHECKER' }, at: now, amountPaisa: num(d.amountPaisa), reason: ref });
+      await this.ledger.claimPaid(tx, { policyId: pol.id, tenantId: d.tenantId, at: now, cid, ...(await this.versions.classify(tx, pol)) }, d.claimId, d.claim.claimNo, d.id, num(d.amountPaisa), decision.id);
       const outstanding = await tx.disbursement.count({ where: { claimId: d.claimId, status: { not: 'RELEASED' } } });
       if (outstanding === 0) {
         await tx.claim.update({ where: { id: d.claimId }, data: { status: 'PAID', closedAt: now } });

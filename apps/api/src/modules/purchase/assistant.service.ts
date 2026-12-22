@@ -61,7 +61,7 @@ export class AssistantService {
         }
       }
     }
-    await this.prisma.withSystem('ai log', (tx) => tx.aiDecisionLog.create({ data: { userId, capability: 'sales_assistant', provider: 'mock-deterministic', promptVersion: 'sales-v1', inputHash: createHash('sha256').update(message).digest('hex'), output: out as never } }));
+    await this.prisma.withSystem('ai log', (tx) => tx.agentRun.create({ data: { userId, agentCode: 'sales_assistant', status: 'OK', provider: 'mock-deterministic', promptVersion: 'sales-v1', inputHash: createHash('sha256').update(message).digest('hex'), output: out as never } }));
     return out;
   }
 }

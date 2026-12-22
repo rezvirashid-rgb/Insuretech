@@ -1,4 +1,6 @@
 import { PrismaClient } from '@prisma/client';
+import { AGENT_ROSTER } from '../modules/agents/roster';
+import { CHART } from '../modules/ledger/chart';
 import { SEED_PRODUCTS, validateDefinition } from '@rokkhok/product-schemas';
 
 /** Stable ids so tests, docs and the web app can refer to seeded entities. */
@@ -109,6 +111,18 @@ export async function seedDemo(prisma: PrismaClient) {
 
     // Illustrative products (NOT actuarial), seeded as LIVE with maker/checker and a placeholder approval ref.
     const userByN = async (n: number) => (await tx.user.findUniqueOrThrow({ where: { mobile: mobileOf(n) } })).id;
+    // Chart of accounts and AI staff cards. Each licence is signed by that insurer's CEO.
+    for (const [tenantId, ceo] of [[IDS.tenantAlpha, 9], [IDS.tenantBeta, 23]] as const) {
+      await tx.ledgerAccount.createMany({ data: CHART.map((c) => ({ tenantId, ...c })), skipDuplicates: true });
+      const signer = await userByN(ceo);
+      await tx.agent.createMany({
+        skipDuplicates: true,
+        data: AGENT_ROSTER.map(({ limitPaisa, dailyBudgetMicroUsd, ...a }) => {
+          const live = a.release === 'R1';
+          return { tenantId, ...a, status: live ? 'ACTIVE' : 'PLANNED', limitPaisa: BigInt(limitPaisa), dailyBudgetMicroUsd: BigInt(dailyBudgetMicroUsd), signedByUserId: live ? signer : null, licenceExpiresAt: live ? new Date('2027-12-31T18:00:00Z') : null };
+        }),
+      });
+    }
     const approvers: Record<string, { maker: number; checker: number }> = { ALPHA: { maker: 3, checker: 4 }, BETA: { maker: 11, checker: 11 } };
     for (const sp of SEED_PRODUCTS) {
       const parsed = validateDefinition(sp.definition);

@@ -150,7 +150,7 @@ describe('sales assistant', () => {
     expect(totals).toContain(954500); // exactly the catalogue price, never invented
     const bn = (await http.post('/v1/assistant/chat').set(h).send({ message: 'স্বাস্থ্য বীমা ৩৫ বছর' }).expect(200)).body;
     expect(bn.quotes.length).toBeGreaterThan(0); expect(bn.reply).toMatch(/[ঀ-৿]/);
-    const log = await prisma.withSystem('t', (tx) => tx.aiDecisionLog.count());
+    const log = await prisma.withSystem('t', (tx) => tx.agentRun.count({ where: { agentCode: 'sales_assistant' } }));
     expect(log).toBeGreaterThanOrEqual(3);
     await http.post('/v1/assistant/chat').send({ message: 'hi' }).expect(401);
   });

@@ -7,6 +7,7 @@ import { ClockService } from '../../platform/clock/clock.service';
 import type { AuthContext } from '../../platform/http/auth-context';
 import { OutboxService } from '../../platform/outbox/outbox.service';
 import { PrismaService, type Tx } from '../../platform/prisma/prisma.service';
+import { PolicyVersionService } from '../ledger/policy-version.service';
 import { lapseRisk, reminderStage } from './renewal-rules';
 
 const DAY = 86400000;
@@ -15,7 +16,7 @@ const json = (v: unknown) => v as Prisma.InputJsonValue;
 
 @Injectable()
 export class RenewalsService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly outbox: OutboxService, private readonly clock: ClockService, private readonly sms: SmsPort) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly outbox: OutboxService, private readonly clock: ClockService, private readonly sms: SmsPort, private readonly versions: PolicyVersionService) {}
 
   /** Re-rates a policy on the LIVE version of its product (the renewal is never priced on an old version). */
   private async rerate(tx: Tx, pol: { productVersionId: string; input: unknown }) {
@@ -108,9 +109,10 @@ export class RenewalsService {
   async sweepExpired(a: AuthContext, cid: string) {
     const now = await this.clock.now(a.tenantId);
     return this.prisma.withTenant(a.tenantId!, async (tx) => {
-      const rows = await tx.policy.findMany({ where: { status: 'IN_FORCE', endsAt: { lt: now } }, select: { id: true } });
+      const rows = await tx.policy.findMany({ where: { status: 'IN_FORCE', endsAt: { lt: now } }, select: { id: true, endsAt: true } });
       for (const r of rows) {
         await tx.policy.update({ where: { id: r.id }, data: { status: 'EXPIRED' } });
+        await this.versions.record(tx, r.id, { reason: 'EXPIRED', effectiveFrom: r.endsAt!, recordedAt: now });
         await this.audit.record(tx, { tenantId: a.tenantId, actorUserId: a.userId, action: 'policy.expired', entityType: 'policy', entityId: r.id, correlationId: cid });
       }
       return { expired: rows.length };
