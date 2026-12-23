@@ -52,6 +52,9 @@ importers:
       '@rokkhok/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@rokkhok/twin':
+        specifier: workspace:*
+        version: link:../../packages/twin
       express:
         specifier: 5.2.1
         version: 5.2.1
@@ -184,6 +187,25 @@ importers:
 
   packages/shared:
     devDependencies:
+      typescript:
+        specifier: ^5.7.0
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.0
+        version: 2.1.9(@types/node@22.20.8)
+
+  packages/twin:
+    dependencies:
+      '@rokkhok/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      '@rokkhok/product-schemas':
+        specifier: workspace:*
+        version: link:../product-schemas
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.0
+        version: 22.20.8
       typescript:
         specifier: ^5.7.0
         version: 5.9.3

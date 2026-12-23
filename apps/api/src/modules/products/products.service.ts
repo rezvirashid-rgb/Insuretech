@@ -6,6 +6,7 @@ import { ClockService } from '../../platform/clock/clock.service';
 import type { AuthContext } from '../../platform/http/auth-context';
 import { OutboxService } from '../../platform/outbox/outbox.service';
 import { PrismaService, type Tx } from '../../platform/prisma/prisma.service';
+import { ReplayService } from './replay.service';
 
 type S = ProductVersionStatus;
 /** Explicit lifecycle (ADR: maker-checker). Every transition is guarded, audited and emits an event. */
@@ -34,7 +35,7 @@ const json = (v: unknown) => v as Prisma.InputJsonValue;
 
 @Injectable()
 export class ProductsService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly outbox: OutboxService, private readonly clock: ClockService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly outbox: OutboxService, private readonly clock: ClockService, private readonly replays: ReplayService) {}
 
   // ---- reads ----
   async list(tenantId: string) {
@@ -173,7 +174,7 @@ export class ProductsService {
   }
 
   // ---- lifecycle ----
-  async transition(a: AuthContext, cid: string, id: string, name: string, body: { note?: string; regulatoryApprovalRef?: string }) {
+  async transition(a: AuthContext, cid: string, id: string, name: string, body: { note?: string; regulatoryApprovalRef?: string; replayId?: string }) {
     const t = TRANSITIONS[name];
     if (!t) throw new BadRequestException('Unknown transition');
     if (!a.roles.some((r) => TRANSITION_ROLES[name].includes(r))) throw new ForbiddenException(`Requires one of: ${TRANSITION_ROLES[name].join(', ')}`);
@@ -199,12 +200,13 @@ export class ProductsService {
         if (!ref) throw new UnprocessableEntityException('regulatoryApprovalRef is required to publish (placeholder in the POC)');
         const out = await this.runTestsTx(tx, id);
         if (out.failed || !out.total) throw new UnprocessableEntityException('All test cases must pass to publish');
+        await this.replays.mustMatch(tx, v, body.replayId);
         data.regulatoryApprovalRef = ref;
         data.effectiveFrom = await this.clock.now(a.tenantId);
         await tx.productVersion.updateMany({ where: { productId: v.productId, status: 'LIVE', id: { not: id } }, data: { status: 'RETIRED' } });
       }
       const u = await tx.productVersion.update({ where: { id }, data });
-      await this.log(tx, a, cid, `product.${name}`, id, { from: v.status, to: t.to, note: body.note ?? null }, v.status);
+      await this.log(tx, a, cid, `product.${name}`, id, { from: v.status, to: t.to, note: body.note ?? null, ...(name === 'publish' ? { replayId: body.replayId } : {}) }, v.status);
       await this.outbox.emit(tx, { tenantId: a.tenantId, type: `ProductVersion${name[0].toUpperCase()}${name.slice(1)}`, payload: { versionId: id, from: v.status, to: t.to }, correlationId: cid });
       return this.view(u);
     });

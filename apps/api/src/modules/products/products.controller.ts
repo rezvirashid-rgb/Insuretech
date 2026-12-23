@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Pu
 import { z } from 'zod';
 import { Auth, AuthContext, CorrelationId, RequireTenant, Roles } from '../../platform/http/auth-context';
 import { ZodPipe } from '../../platform/http/zod.pipe';
+import { ReplayService } from './replay.service';
 import { ProductsService, TRANSITION_NAMES } from './products.service';
 
 const L10n = z.object({ en: z.string().min(1), bn: z.string().optional() });
@@ -14,7 +15,7 @@ const testBody = z.object({
   expect: z.object({ status: z.enum(['OK', 'INVALID_INPUT', 'INELIGIBLE', 'RATING_ERROR']).optional(), total: z.number().int().optional(), steps: z.record(z.string(), z.number().int()).optional(), decision: z.enum(['ACCEPT', 'REFER', 'DECLINE']).optional(), violations: z.array(z.string()).optional() }),
 });
 const quoteBody = z.object({ input: z.record(z.string(), z.unknown()) });
-const transitionBody = z.object({ note: z.string().max(500).optional(), regulatoryApprovalRef: z.string().min(3).max(80).optional() }).default({});
+const transitionBody = z.object({ note: z.string().max(500).optional(), regulatoryApprovalRef: z.string().min(3).max(80).optional(), replayId: z.string().uuid().optional() }).default({});
 const MAKERS = ['PRODUCT_MANAGER', 'INSURER_ADMIN'] as const;
 const READERS = ['PRODUCT_MANAGER', 'INSURER_ADMIN', 'HEAD_OF_UNDERWRITING', 'UNDERWRITER', 'COMPLIANCE', 'EXECUTIVE'] as const;
 const uuid = new ParseUUIDPipe();
@@ -23,7 +24,7 @@ const uuid = new ParseUUIDPipe();
 @Controller('v1/tenant')
 @RequireTenant()
 export class ProductsController {
-  constructor(private readonly svc: ProductsService) {}
+  constructor(private readonly svc: ProductsService, private readonly replays: ReplayService) {}
 
   @Get('products') @Roles(...READERS)
   list(@Auth() a: AuthContext) { return this.svc.list(a.tenantId!); }
@@ -63,6 +64,13 @@ export class ProductsController {
 
   @Post('product-versions/:id/preview-quote') @HttpCode(200) @Roles(...READERS)
   preview(@Auth() a: AuthContext, @Param('id', uuid) id: string, @Body(new ZodPipe(quoteBody)) b: z.infer<typeof quoteBody>) { return this.svc.previewQuote(a.tenantId!, id, b.input); }
+
+  @Get('product-versions/:id/replays') @Roles(...READERS)
+  replayList(@Auth() a: AuthContext, @Param('id', uuid) id: string) { return this.replays.list(a.tenantId!, id); }
+
+  /** Reads our own customers' history, so only people who may see it can run it. Before the catch-all route below. */
+  @Post('product-versions/:id/replay') @HttpCode(200) @Roles(...READERS)
+  replay(@Auth() a: AuthContext, @CorrelationId() cid: string, @Param('id', uuid) id: string) { return this.replays.run(a, cid, id); }
 
   @Post('product-versions/:id/:transition') @HttpCode(200) @Roles(...READERS)
   transition(@Auth() a: AuthContext, @CorrelationId() cid: string, @Param('id', uuid) id: string, @Param('transition') t: string, @Body(new ZodPipe(transitionBody)) b: z.infer<typeof transitionBody>) {

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { validateExpr } from '@rokkhok/rules';
+import { forbiddenTopic } from './red-lines';
 
 /** Product definition schema (typed per line; not a free-form form builder). Money is integer paisa. */
 const L10n = z.object({ en: z.string().min(1), bn: z.string().optional() });
@@ -138,6 +139,8 @@ export function validateDefinition(raw: unknown): { ok: true; definition: Produc
   if (d.line === 'HEALTH' && d.health.segment === 'RETAIL' && !inputKeys.has('age')) add('inputs', 'Retail health products require an input named "age"');
 
   d.inputs.forEach((f, i) => {
+    const topic = forbiddenTopic([f.key, f.label.en, f.label.bn, f.help?.en, f.help?.bn, ...(f.options ?? []).flatMap((o) => [o.value, o.label.en, o.label.bn])]);
+    if (topic) add(`inputs.${i}`, `Input "${f.key}" asks about ${topic}. We never price or select on this.`);
     if (f.type === 'enum' && !f.options?.length) add(`inputs.${i}`, `Enum input "${f.key}" needs options`);
     if (f.min !== undefined && f.max !== undefined && f.min > f.max) add(`inputs.${i}`, `Input "${f.key}" has min > max`);
   });

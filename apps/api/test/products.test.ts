@@ -101,7 +101,9 @@ describe('product lifecycle: clone → test → approve → publish → quotable
     const hasan = await login(HASAN), imran = await login(IMRAN), rahima = await login(RAHIMA);
     await http.post(`/v1/tenant/product-versions/${versionId}/approve`).set(hasan).send({ note: 'OK' }).expect(200);
     await http.post(`/v1/tenant/product-versions/${versionId}/publish`).set(imran).send({}).expect(422);
-    const pub = await http.post(`/v1/tenant/product-versions/${versionId}/publish`).set(imran).send({ regulatoryApprovalRef: 'DEMO-REF-WOMEN-PLUS' }).expect(200);
+    await http.post(`/v1/tenant/product-versions/${versionId}/publish`).set(imran).send({ regulatoryApprovalRef: 'DEMO-REF-WOMEN-PLUS' }).expect(422); // nobody looked at a replay yet
+    const replay = (await http.post(`/v1/tenant/product-versions/${versionId}/replay`).set(imran).send({}).expect(200)).body;
+    const pub = await http.post(`/v1/tenant/product-versions/${versionId}/publish`).set(imran).send({ regulatoryApprovalRef: 'DEMO-REF-WOMEN-PLUS', replayId: replay.id }).expect(200);
     expect(pub.body.status).toBe('LIVE');
     const q = (await http.post('/v1/catalog/quotes').set(rahima).send({ line: 'HEALTH', input: { age: 35, plan: 'SILVER' } }).expect(200)).body;
     const wp = q.find((r: any) => r.productCode === WOMEN);
