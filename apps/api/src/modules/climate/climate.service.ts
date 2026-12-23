@@ -25,6 +25,9 @@ export class ClimateService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger('Climate');
   private timer?: NodeJS.Timeout; private busy = false;
   constructor(private readonly prisma: PrismaService, private readonly clock: ClockService, private readonly hazard: HazardPort, private readonly sms: SmsPort) {}
+  private listener?: () => Promise<unknown>;
+  /** The event side asks to hear when new measurements were shown on purpose, so that it looks at once. */
+  afterReadings(f: () => Promise<unknown>) { this.listener = f; }
   onModuleInit() { if (process.env.OUTBOX_POLL !== 'off') this.timer = setInterval(() => void this.sweep().catch((e) => this.log.error(e)), 10_000); }
   onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
   async sweep() {
@@ -154,6 +157,8 @@ export class ClimateService implements OnModuleInit, OnModuleDestroy {
   async pretend(o: { station: string; metric: string; kind?: string; source?: string; value: number | null; doubtful?: boolean }) {
     const now = await this.clock.now(); await this.refresh(now);
     await this.prisma.withSystem('demo hazard', (tx) => tx.mockHazard.create({ data: { ...o, from: now } }));
-    return this.pull([{ station: o.station, danger: o.metric === 'SHAKING' ? 'EARTHQUAKE' : 'FLOOD' }], new Date(now.getTime() - 1), now);
+    const out = await this.pull([{ station: o.station, danger: o.metric === 'SHAKING' ? 'EARTHQUAKE' : 'FLOOD' }], new Date(now.getTime() - 1), now);
+    await this.listener?.();
+    return out;
   }
 }

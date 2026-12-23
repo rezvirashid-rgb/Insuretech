@@ -494,6 +494,7 @@ enum ClaimKind {
   REIMBURSEMENT
   MOTOR
   DEATH
+  PARAMETRIC
 }
 
 enum ClaimStatus {
@@ -1700,4 +1701,95 @@ model ClimateCover {
   @@index([tenantId, danger, area, status])
   @@index([partyId])
   @@map("climate_cover")
+}
+
+model ClimateEvent {
+  id String @id @default(uuid()) @db.Uuid
+  tenantId String @db.Uuid @map("tenant_id")
+  productVersionId String @db.Uuid @map("product_version_id")
+  danger String
+  area String
+  station String
+  no Int
+  status String @default("PROPOSED")
+  reached Json @default("{}")
+  openedAt DateTime  @map("opened_at")
+  confirmedByUserId String? @db.Uuid @map("confirmed_by_user_id")
+  confirmedAt DateTime?  @map("confirmed_at")
+  signedByUserId String? @db.Uuid @map("signed_by_user_id")
+  signedAt DateTime?  @map("signed_at")
+  decisionId String? @db.Uuid @map("decision_id")
+
+  @@unique([tenantId, no])
+  @@map("climate_event")
+}
+
+model ClimatePayment {
+  id String @id @default(uuid()) @db.Uuid
+  tenantId String @db.Uuid @map("tenant_id")
+  eventId String @db.Uuid @map("event_id")
+  coverId String @db.Uuid @map("cover_id")
+  stage String
+  claimId String @db.Uuid @map("claim_id")
+  disbursementId String @db.Uuid @map("disbursement_id")
+  amountPaisa BigInt  @map("amount_paisa")
+  automatic Boolean @default(false)
+  planId String? @db.Uuid @map("plan_id")
+  createdAt DateTime  @map("created_at")
+
+  @@unique([coverId, stage])
+  @@index([eventId])
+  @@index([tenantId, createdAt])
+  @@map("climate_payment")
+}
+
+model ClimateStop {
+  id String @id @default(uuid()) @db.Uuid
+  tenantId String @db.Uuid @map("tenant_id")
+  byUserId String @db.Uuid @map("by_user_id")
+  reason String
+  at DateTime
+
+  @@map("climate_stop")
+}
+
+model ClimateHelp {
+  id String @id @default(uuid()) @db.Uuid
+  tenantId String @db.Uuid @map("tenant_id")
+  partyId String @db.Uuid @map("party_id")
+  coverId String @unique @db.Uuid @map("cover_id")
+  area String
+  story String
+  status String @default("ASKED")
+  amountPaisa BigInt?  @map("amount_paisa")
+  decidedByUserId String? @db.Uuid @map("decided_by_user_id")
+  decidedAt DateTime?  @map("decided_at")
+  note String?
+  createdAt DateTime  @map("created_at")
+
+  @@map("climate_help")
+}
+
+model ClimateAsk {
+  id String @id @default(uuid()) @db.Uuid
+  tenantId String @db.Uuid @map("tenant_id")
+  eventId String @db.Uuid @map("event_id")
+  policyId String @db.Uuid @map("policy_id")
+  partyId String @db.Uuid @map("party_id")
+  answer String?
+  claimId String? @db.Uuid @map("claim_id")
+  askedAt DateTime  @map("asked_at")
+  answeredAt DateTime?  @map("answered_at")
+
+  @@unique([eventId, policyId])
+  @@index([partyId])
+  @@map("climate_ask")
+}
+
+model CustomerArea {
+  partyId String @id @db.Uuid @map("party_id")
+  area String
+  updatedAt DateTime  @map("updated_at")
+
+  @@map("customer_area")
 }

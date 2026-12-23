@@ -41,6 +41,12 @@ export const walletLimitsSchema = z.object({ perPaymentPaisa: paisa, perWalletDa
 export const climateCeilingsSchema = z.object({ perAreaPaisa: paisa, perFloodPaisa: paisa, perQuakePaisa: paisa }).strict()
   .refine((c) => c.perAreaPaisa <= c.perFloodPaisa && c.perAreaPaisa <= c.perQuakePaisa, 'One area cannot lose more than the whole event');
 
+/** Signed in advance by two people: how much may be paid for an earthquake before anyone looks, and until when (ADR-025). */
+export const quakePlanSchema = z.object({ capPaisa: paisa, until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict();
+/** What may be given to covered families who were hit and got nothing. A person decides each one. */
+export const helpFundSchema = z.object({ perYearPaisa: paisa, perFamilyPaisa: paisa }).strict()
+  .refine((h) => h.perFamilyPaisa <= h.perYearPaisa, 'One family cannot get more than the yearly budget');
+
 /** Rules with a start date that need two signatures (ADR-019). Everything here can be replaced without new code. */
 export const SETTINGS = {
   UNREPORTED_CLAIMS: z.object({ HEALTH: bps, MOTOR: bps }).strict(),
@@ -51,6 +57,8 @@ export const SETTINGS = {
   RETURN_LAYOUT: layoutSchema,
   WALLET_LIMITS: walletLimitsSchema,
   CLIMATE_CEILINGS: climateCeilingsSchema,
+  QUAKE_PLAN: quakePlanSchema,
+  HELP_FUND: helpFundSchema,
 } as const;
 export type SettingKey = keyof typeof SETTINGS;
 export type SettingValue<K extends SettingKey> = z.output<(typeof SETTINGS)[K]>;
@@ -72,6 +80,8 @@ export const STARTING_SETTINGS: { [K in SettingKey]: { value: SettingValue<K>; r
   TREATY: { value: { name: 'Demo quota share 2026', lines: { HEALTH: 3000, MOTOR: 5000, CLIMATE: 2000 }, commissionBps: 2500, reinsurers: [{ code: 'DEMO_STATE_RE', name: 'Demo State Reinsurer', shareBps: 5000 }, { code: 'DEMO_ASIA_RE', name: 'Demo Asia Re', shareBps: 5000 }] }, reason: 'Invented treaty for the demo' },
   WALLET_LIMITS: { value: { perPaymentPaisa: 50_000_00, perWalletDayPaisa: 100_000_00, perDayPaisa: 50_000_000_00 }, reason: 'Placeholder until the wallet contracts and Bangladesh Bank limits are confirmed' },
   CLIMATE_CEILINGS: { value: { perAreaPaisa: 60_000_000_00, perFloodPaisa: 100_000_000_00, perQuakePaisa: 100_000_000_00 }, reason: 'Placeholder until the cover above a limit is signed and the board accepts the loss we keep' },
+  QUAKE_PLAN: { value: { capPaisa: 1_00_00_000_00, until: '2028-12-31' }, reason: 'Placeholder until the board sets what may be paid before anyone looks' },
+  HELP_FUND: { value: { perYearPaisa: 10_00_000_00, perFamilyPaisa: 3_000_00 }, reason: 'Placeholder until the board sets the yearly budget' },
   RETURN_LAYOUT: {
     reason: 'Our own layout. The official IDRA form was not found and must replace it',
     value: { name: 'Quarterly summary (our own layout)', lines: [
