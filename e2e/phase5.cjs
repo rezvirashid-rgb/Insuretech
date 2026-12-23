@@ -51,7 +51,7 @@ const token = async (mobile) => { await call('/v1/auth/otp/request', { body: { m
     pg = await as('01700000007'); await openClaim(pg, c1);
     await pg.click('[data-testid="instruct"]'); await pg.waitForSelector('text=Payment instructed'); await pg.context().close();
     pg = await as('01700000008'); await openClaim(pg, c1);
-    await pg.click('[data-testid="release"]'); await pg.waitForSelector('text=Payout released');
+    await pg.click('[data-testid="release"]'); await pg.waitForSelector('text=Released. The claim shows Paid');
     log('Approved, instructed (maker) and released (checker): payout to the garage');
     await pg.context().close();
 

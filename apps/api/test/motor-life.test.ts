@@ -22,7 +22,8 @@ async function login(n: number) {
 const NID = '1990123456789', DOB = '1990-05-01';
 const later = (d: number) => new Date(Date.now() + d * 86400000).toISOString();
 const sha = (s: string) => s.repeat(64).slice(0, 64);
-const today = () => new Date(Date.now() + 3600_000).toISOString();
+// The date in Dhaka: a policy bought this evening in UTC starts tomorrow there.
+const today = () => new Date(Date.now() + 6 * 3600_000).toISOString().slice(0, 10);
 async function buy(h: any, line: string, input: any, code: string, extra: any = {}) {
   const q = (await http.post('/v1/catalog/quotes').set(h).send({ line, input }).expect(200)).body.find((r: any) => r.productCode === code);
   const p = (await http.post('/v1/me/proposals').set(h).send({ quoteId: q.quoteId, nid: NID, dob: DOB, nominees: [], consentAccepted: true, ...extra }).expect(201)).body;
@@ -75,7 +76,7 @@ describe('fraud signals', () => {
   it('photo reuse on a second claim is flagged HIGH and approval needs an override note', async () => {
     const h = await login(KARIM);
     const pol = await buy(h, 'MOTOR', { vehicleValue: 100000000, vehicleAgeYears: 2, engineCc: 1300 }, 'MOTOR_PRIVATE_CAR_COMP', { insured: { registration: 'DHAKA-METRO-GA-22-4455', chassis: 'CH987654321' } });
-    const c = (await http.post('/v1/me/motor-claims').set(h).send({ policyId: pol.id, lossDate: today(), description: 'Another accident', garageOrgId: GARAGE_ORG, photos: [{ name: 'rear.jpg', sha256: sha('a1') }] }).expect(201)).body;
+    const c = (await http.post('/v1/me/motor-claims').set(h).send({ policyId: pol.id, lossDate: pol.startsAt, description: 'Another accident', garageOrgId: GARAGE_ORG, photos: [{ name: 'rear.jpg', sha256: sha('a1') }] }).expect(201)).body;
     const codes = c.signals.map((s: any) => s.code);
     expect(codes).toContain('PHOTO_REUSE');
     const q = (await http.get('/v1/tenant/fraud/queue').set(await login(MANAGER)).expect(200)).body;

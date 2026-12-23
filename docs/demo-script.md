@@ -31,6 +31,18 @@ All people, insurers, hospitals and garages are fictional; all data is synthetic
 - **From the books to the regulator:** Compliance (10) signs, CEO (09) files on `/portal/returns`, Regulator (21) reads it.
 - **What would a new price have done?** Product manager (03), `/portal/replay`. Then CEO (09), `/portal/stress`, "A very bad flood year". Say that the country is invented.
 
+**Core release 4 extras.** `node e2e/core4.cjs` walks the whole story after a reset.
+- **A village is covered:** HR (18), `/portal/families`, upload a family list. Finance maker (07) opens `/portal/payouts` after an event.
+- **Buy and ask by phone:** `/phone-demo`, call from Rahima's number, in Bangla. Say that it is typed, not spoken.
+- **The river rises:** there is no screen for this, because nobody may type a measurement. Send two pretend forecasts a day apart (command below) and watch sales close on `/portal/climate`. Officer (05) confirms, Claims manager (06) releases.
+
+  ```bash
+  curl -X POST http://localhost:4000/v1/demo/hazard -H 'content-type: application/json' -d '{"station":"RIVER_SONALI","metric":"LEVEL","kind":"FORECAST","value":800}'
+  ```
+- **A wallet fails:** a number ending 903 is refused by the stand-in company. Add another wallet and press "Try again".
+- **Missed by the line:** ask the help fund; Claims manager (06) decides, Finance checker (08) releases.
+- **For everyone:** `/events` on a phone, in Bangla.
+
 **Fallbacks.** If a payment page stalls: `POST /v1/demo/payments/{ref}/complete`. If the legacy core is down on purpose: Sync now, then Retry failed. Reset takes under a second.
 
-**Verification.** `scripts/demo-verify.sh 5` resets the world and runs every UI journey (phases 1–7 and core releases 1 to 3) five times in a row. `pnpm test` runs all tests (cross-tenant, authority and partner-scope suites included). `node scripts/loadtest.cjs` checks latency budgets.
+**Verification.** `scripts/demo-verify.sh 5` resets the world and runs every UI journey (phases 1–7 and core releases 1 to 4) five times in a row. `pnpm test` runs all tests (cross-tenant, authority and partner-scope suites included). `node scripts/loadtest.cjs` checks latency budgets.

@@ -1,3 +1,4 @@
+import { dhakaDate } from '../billing/helpers';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, OnModuleInit, UnprocessableEntityException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { Prisma, type Admission } from '@prisma/client';
@@ -199,12 +200,14 @@ export class ClaimsService implements OnModuleInit {
     });
   }
 
-  async requestPreAuth(a: AuthContext, cid: string, b: { ecardToken: string; diagnosis: string; estimatePaisa: number; admissionDate: string; services: LineIn[] }) {
+  async requestPreAuth(a: AuthContext, cid: string, b: { ecardToken: string; diagnosis: string; estimatePaisa: number; admissionDate?: string; services: LineIn[] }) {
     const now = await this.clock.now();
+    // A hospital asking now means today in Dhaka, by our clock and not the browser's.
+    const admissionDate = b.admissionDate ?? dhakaDate(now);
     return this.prisma.withSystem('preauth request', async (tx) => {
       const { policy, memberId, memberName } = await this.findByCard(tx, b.ecardToken);
       if (policy.line !== 'HEALTH') throw new UnprocessableEntityException('Not a health policy');
-      const ctx = await this.policyContext(tx, policy.id, { at: new Date(b.admissionDate), now, memberId });
+      const ctx = await this.policyContext(tx, policy.id, { at: new Date(admissionDate), now, memberId });
       if (ctx.status !== 'IN_FORCE') throw new ConflictException('Policy is not in force');
       const remaining = ctx.left ?? 0;
       // The hospital may have told us about this stay already; then a claim is waiting for exactly this bill.
@@ -217,7 +220,7 @@ export class ClaimsService implements OnModuleInit {
         patient: { display: memberName }, diagnosis: [{ diagnosisCodeableConcept: { text: b.diagnosis } }], total: { value: b.estimatePaisa / 100, currency: 'BDT' },
         item: b.services.map((s, i) => ({ sequence: i + 1, productOrService: { text: s.description }, category: { text: s.benefit }, net: { value: s.amountPaisa / 100, currency: 'BDT' } })),
       };
-      const pa = await tx.preAuth.create({ data: { tenantId: policy.tenantId, policyId: policy.id, memberName, memberId, claimId, hospitalOrgId: a.orgId, diagnosis: b.diagnosis, estimatePaisa: BigInt(b.estimatePaisa), request: json({ ...fhir, admissionDate: b.admissionDate, recommendedPaisa: recommended }) } });
+      const pa = await tx.preAuth.create({ data: { tenantId: policy.tenantId, policyId: policy.id, memberName, memberId, claimId, hospitalOrgId: a.orgId, diagnosis: b.diagnosis, estimatePaisa: BigInt(b.estimatePaisa), request: json({ ...fhir, admissionDate, recommendedPaisa: recommended }) } });
       await this.audit.record(tx, { tenantId: policy.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'preauth.requested', entityType: 'pre_auth', entityId: pa.id, after: { estimate: b.estimatePaisa }, correlationId: cid });
       await this.outbox.emit(tx, { tenantId: policy.tenantId, type: 'PreAuthRequested', payload: { preAuthId: pa.id }, correlationId: cid });
       return { ...this.pview(pa), recommendedPaisa: recommended };
@@ -350,6 +353,8 @@ export class ClaimsService implements OnModuleInit {
         const { left } = await this.policyContext(tx, c.policyId, { at: c.lossDate, now, memberId: c.memberId, exceptClaimId: id });
         if (left !== null && total > left) throw new ConflictException({ message: `Only ${tk(left)} of the yearly limit is left; another claim used the rest. Check the claim again first.`, leftPaisa: left });
       }
+      // A payment of nothing cannot be sent; a claim that is worth nothing is refused, with its reason.
+      if (last && total <= 0) throw new ConflictException('Nothing is payable on this claim, so it cannot be approved. Reject it and give the reason.');
       const decision = await this.records.decide(tx, { tenantId: c.tenantId, kind: 'CLAIM_APPROVAL', subjectType: 'claim', subjectId: id, outcome: last ? 'APPROVED' : `LEVEL_${task.level}_APPROVED`, by: { type: 'PERSON', userId: a.userId, authority: task.requiredRole }, at: now, amountPaisa: total, limitPaisa: task.limitPaisa === null ? null : num(task.limitPaisa), reason: b.overrideNote ?? b.note, evidenceIds: await this.records.evidenceIds(tx, 'claim', id) });
       if (last) {
         await tx.claim.update({ where: { id }, data: { status: 'APPROVED', approvedPaisa: BigInt(total) } });

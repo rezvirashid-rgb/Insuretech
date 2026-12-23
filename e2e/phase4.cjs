@@ -45,7 +45,7 @@ const call = async (path, { token, body, method } = {}) => {
     await pg.click('[data-testid="open-claim"]'); await pg.click('[data-testid="instruct"]'); await pg.waitForSelector('text=Payment instructed');
     await pg.context().close();
     pg = await as('01700000008'); await pg.goto(WEB + '/portal/claims');
-    await pg.click('[data-testid="open-claim"]'); await pg.click('[data-testid="release"]'); await pg.waitForSelector('text=Payout released');
+    await pg.click('[data-testid="open-claim"]'); await pg.click('[data-testid="release"]'); await pg.waitForSelector('text=Released. The claim shows Paid');
     await pg.waitForSelector('[data-testid="claim-status"]:has-text("PAID")');
     await pg.click('text=Run reconciliation'); await pg.waitForSelector('[data-testid="recon"]:has-text("no breaks")');
     log('Finance: maker instructed, a different checker released; reconciliation clean');

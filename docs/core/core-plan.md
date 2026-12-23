@@ -25,7 +25,7 @@ Each idea first ships as a sandbox version on synthetic data. It goes live only 
 | **R1** | Kernel, ledger, decisions, evidence, agent platform | 2, 6 | 1, 10, first part of 3 | **Built** |
 | **R2** | Health in depth: endorsements, instalments, lapse, case reserves, authority limits as settings | 1, 4, 8, 10 | 3, 5, 7 (hospital) | **Built** |
 | **R3** | Month close, earned premium, reinsurance, regulator returns | 11, 12, 13, 14, 15 | 2, 15, 18 | **Built** |
-| **R4** | Climate line, mobile wallet payouts, Bangla voice | 3 | 4, 6, 7 (flood), 11, 16 | Planned |
+| **R4** | Climate line, mobile wallet payouts, Bangla voice | 3 | 4, 6, 7 (flood), 11, 16 | **Built** (sandbox) |
 | **R5** | Motor in depth, recoveries, open insurance | 5, 7, 9 | 8, 9, 14 | Planned |
 | **R6** | Life company, community and capital products | — | 12, 13, 17 | Planned |
 
@@ -64,6 +64,25 @@ pnpm test
 scripts/demo-verify.sh 5
 ```
 The second command needs the API and the web app running, with `DEMO_MODE=true`, `DEMO_FIXED_OTP=123456` and `RATE_LIMIT=off`. All test users sign in from one address, so the normal limit of 60 sign-in calls a minute would block them. Use these three settings only on a demo machine.
+
+## What R4 contains
+- **Money to wallets.** A payment leaves the books only when the wallet company confirms. An unclear answer is asked about, never sent twice. ADR [023](../adr/ADR-023-wallet-payouts.md).
+- **Climate cover.** Flood and earthquake cover for families and for organisations, with a season, a waiting time, ceilings and sales that close as a line gets near. ADR [024](../adr/ADR-024-climate-cover.md).
+- **The event and the money.** Our code decides that a line was crossed. Two people sign a flood; an earthquake pays a first part under a plan signed in advance. A help fund for missed families, and a public page with no names. ADR [025](../adr/ADR-025-events-and-payout.md).
+- **Cover above a limit** from a reinsurer, and a stress test with and without it. ADR [026](../adr/ADR-026-cover-above-a-limit.md).
+- **A Bangla phone line** (AI worker 3) on a text stand-in for speech, and **rewards** that are switched off. ADR [027](../adr/ADR-027-phone-line-and-rewards.md).
+- New screens: `/portal/climate`, `/portal/payouts`, `/portal/phone`, `/phone-demo`, `/events`. Refusals that a customer can meet are now in Bangla.
+
+### Not finished, and not in R4
+- No real river, shaking, wallet or phone connection, and no real speech recognition. Every place, line, price and reading is invented.
+- A phone buyer gets a link and finishes on screen.
+- Agents, brokers, banks and partners cannot sell climate cover, and the AI adviser does not offer it.
+- Between a line being crossed and the second signature, the amount is shown to staff but not booked as a reserve.
+- The reinsurance above a limit has no reinstatement, hours clause or yearly total limit.
+- A Bangla refusal that has no translation of its own says only that it could not be done. Staff pages stay in English.
+- Proof for a reward is a sentence that a person checks.
+
+**Before real use:** approval for cover without loss assessment, an official data source, an actuary for lines and prices, a signed reinsurance contract, wallet contracts and limits, a tested Bangla speech supplier and counsel's answers to questions 27 to 32.
 
 ## Before any real customer
 - Replace the wide `withSystem` database access in customer paths with narrow rights.

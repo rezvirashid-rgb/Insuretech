@@ -100,6 +100,8 @@ describe('an earthquake', () => {
     const first = await paymentsOf(north);
     expect(first).toHaveLength(10); expect(sum(first)).toBe(10 * 300000); expect(first.every((x: any) => x.automatic)).toBe(true);
     const e = await eventOf('DHAKA_NORTH'); expect(e.status).toBe('PROPOSED');
+    // Nobody has checked yet, so the public page must not say anybody has.
+    expect((await w.http.get('/v1/public/climate/events').expect(200)).body.find((x: any) => x.danger === 'EARTHQUAKE').stages).toHaveLength(1);
     await w.post(OFFICER, `/v1/tenant/climate/events/${e.id}/confirm`, {}, 200); await w.post(MANAGER, `/v1/tenant/climate/events/${e.id}/sign`, {}, 200);
     const all = await paymentsOf(north); expect(all).toHaveLength(20); expect(sum(all)).toBe(10 * 1000000);
     await send(); await send(); await w.booksAgree();

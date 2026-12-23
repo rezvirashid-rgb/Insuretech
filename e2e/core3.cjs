@@ -35,8 +35,8 @@ const call = async (path, o) => { const r = await send(path, o); if (r.status >=
     for (const d of (await call('/v1/tenant/disbursements', { token: t.MAKER })).filter((x) => x.claimId === c.id)) { await call(`/v1/tenant/disbursements/${d.id}/instruct`, { token: t.MAKER, body: {} }); await call(`/v1/tenant/disbursements/${d.id}/release`, { token: t.CHECKER, body: {} }); }
 
     // 1. The boss sees what the night run needs a person for.
-    await visit(CEO, '/portal/dashboard', async (p) => { await p.click(id('night-run')); await p.waitForSelector('text=The night run is finished'); assert.ok(await p.locator(id('night-exceptions') + ' li').count() > 0); await shot(p, 'dashboard'); await p.goto(WEB + '/portal/night'); await p.waitForSelector(id('night-step')); assert.equal(await p.locator(id('night-step')).count(), 7); });
-    log('The night run did seven routine jobs and listed only what needs a person');
+    await visit(CEO, '/portal/dashboard', async (p) => { await p.click(id('night-run')); await p.waitForSelector('text=The night run is finished'); assert.ok(await p.locator(id('night-exceptions') + ' li').count() > 0); await shot(p, 'dashboard'); await p.goto(WEB + '/portal/night'); await p.waitForSelector(id('night-step')); assert.equal(await p.locator(id('night-step')).count(), 8); });
+    log('The night run did eight routine jobs and listed only what needs a person');
 
     // 2. A payment without a reference: the AI proposes, a person approves. The bank charge becomes a journal with two signatures.
     await visit(MAKER, '/portal/bank', async (p) => {

@@ -266,7 +266,7 @@ export class ClimateEventService implements OnModuleInit, OnModuleDestroy {
       return Promise.all(events.map(async (e) => {
         const p = products.find((x) => x.id === e.productVersionId), a = p?.def.climate.areas.find((x) => x.code === e.area), f = await this.figures(tx, e), reached = e.reached as unknown as Record<string, Reached>;
         return { insurer: tenants.get(e.tenantId), no: e.no, danger: e.danger, areaName: p?.def.inputs.find((i) => i.key === p.def.climate.areaInput)?.options?.find((o) => o.value === e.area)?.label ?? { en: e.area },
-          station: e.station, openedAt: e.openedAt, stages: (p?.def.climate.stages ?? []).filter((s) => reached[s.code]).map((s) => ({ name: s.name, at: reached[s.code].at, value: reached[s.code].value, line: a!.lines[s.code] })),
+          station: e.station, openedAt: e.openedAt, stages: (p?.def.climate.stages ?? []).filter((s) => reached[s.code] && (e.danger !== 'EARTHQUAKE' || s.release === 'SIGNED_PLAN' || e.status === 'SIGNED')).map((s) => ({ name: s.name, at: reached[s.code].at, value: reached[s.code].value, line: a!.lines[s.code] })),
           families: f.families, paidPaisa: f.arrivedPaisa, approvedPaisa: f.approvedPaisa };
       }));
     });

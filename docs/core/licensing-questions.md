@@ -50,3 +50,13 @@ All four are reported in the press. None is confirmed.
 26. **Limit on costs.** IDRA reportedly proposed lower limits on management expenses ([Daily Star](https://tds-images.thedailystar.net/business/economy/news/regulator-proposes-steep-cuts-insurers-management-costs-4003566)). Which percentage applies to us, and what counts as an expense? Our limit is empty until this is confirmed.
 
 Also needed: the **official return form**, its deadlines, and whether it may be filed electronically.
+
+## Climate cover, wallets and the phone (added in R4)
+Questions 19 to 21 still stand and now block real use of R4.
+
+27. May an organisation cover families who did not apply one by one, and what consent from each family is needed?
+28. May a claim or payout go to a mobile wallet, and what Bangladesh Bank limits and name checks apply?
+29. May an earthquake payment go out under a plan that two people signed in advance, with no signature on the day?
+30. May a policy be sold by voice? How must consent and the warning about "no payout" be given and kept?
+31. How long may we keep the words of a call, and may they be processed outside Bangladesh?
+32. May a help fund pay a family that the line missed, from which money, and is it taxed or counted as a rebate?
