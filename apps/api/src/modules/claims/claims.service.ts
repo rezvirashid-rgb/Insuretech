@@ -203,6 +203,7 @@ export class ClaimsService implements OnModuleInit {
     const now = await this.clock.now();
     return this.prisma.withSystem('preauth request', async (tx) => {
       const { policy, memberId, memberName } = await this.findByCard(tx, b.ecardToken);
+      if (policy.line !== 'HEALTH') throw new UnprocessableEntityException('Not a health policy');
       const ctx = await this.policyContext(tx, policy.id, { at: new Date(b.admissionDate), now, memberId });
       if (ctx.status !== 'IN_FORCE') throw new ConflictException('Policy is not in force');
       const remaining = ctx.left ?? 0;

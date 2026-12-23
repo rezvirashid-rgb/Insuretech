@@ -21,7 +21,7 @@ export class CessionService {
   private async candidates(tx: Tx): Promise<string[]> {
     return (await tx.$queryRaw<{ id: string }[]>`
       SELECT DISTINCT e.policy_id AS id FROM ledger_entry e JOIN ledger_line l ON l.entry_id = e.id JOIN policy p ON p.id = e.policy_id
-      WHERE p.line IN ('HEALTH','MOTOR') AND p.starts_at IS NOT NULL AND e.kind NOT IN ('RI_CEDED')
+      WHERE p.line IN ('HEALTH','MOTOR','CLIMATE') AND p.starts_at IS NOT NULL AND e.kind NOT IN ('RI_CEDED')
         AND (l.account_code IN (${A.PREMIUM}, ${A.CLAIMS_INCURRED}) OR (l.account_code = ${A.CLAIMS_PAYABLE} AND e.kind = 'CLAIM_PAID'))
         AND NOT EXISTS (SELECT 1 FROM ri_cession c WHERE c.gross_entry_id = e.id)`).map((r) => r.id);
   }
@@ -32,7 +32,7 @@ export class CessionService {
     const done = await tx.riCession.findMany({ where: { policyId }, select: { grossEntryId: true, reinsurer: true, treatyId: true } });
     const treaty = done.length ? await tx.datedSetting.findUniqueOrThrow({ where: { id: done[0].treatyId } }) : await settingAt(tx, tenantId, 'TREATY', p.startsAt!);
     if (!treaty) return [];
-    const t = treaty.value as Treaty, cedeBps = t.lines[p.line as 'HEALTH' | 'MOTOR'];
+    const t = treaty.value as Treaty, cedeBps = t.lines[p.line as 'HEALTH' | 'MOTOR' | 'CLIMATE'];
     if (!cedeBps) return [];
     const gross = await tx.$queryRaw<GrossRow[]>`
       SELECT e.id, e.seq, e.entry_date AS at, e.claim_id AS "claimId", min(l.business_line) AS line, min(l.fund) AS fund, min(l.cohort) AS cohort,

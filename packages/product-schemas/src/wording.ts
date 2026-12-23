@@ -25,6 +25,20 @@ const DOC: Record<string, Text> = {
 };
 const doc = (d: string): Text => { const plain = d.toLowerCase().replace(/_/g, ' '); return DOC[d] ?? { en: plain, bn: plain }; };
 
+/** How a fixed climate payment works, from the same rules the code uses to decide (ADR-024). */
+function climateClauses(d: Extract<ProductDefinition, { line: 'CLIMATE' }>): Clause[] {
+  const c = d.climate, wait = num(c.waitingDays), flood = c.danger === 'FLOOD', shown = (v: number) => num(flood ? v / 100 : v / 10), unit = flood ? say('metres', 'মিটার') : say('points of shaking', 'কম্পন মাত্রা');
+  const areas = d.inputs.find((i) => i.key === c.areaInput)?.options ?? [];
+  return [
+    { ref: 'NO_FORM', text: say('You do not need to claim. We compare measurements with the line and pay everyone in the area.', 'আপনাকে দাবি করতে হবে না। আমরা পরিমাপ সীমার সঙ্গে মিলিয়ে এলাকার সবাইকে টাকা দিই।') },
+    { ref: 'WAITING', text: say(`Cover starts ${wait.en} days after you pay${flood ? ', or on the first day of the season if that is later' : ''}.`, `টাকা দেওয়ার ${wait.bn} দিন পর কভার শুরু হয়${flood ? ', অথবা মৌসুমের প্রথম দিন, যেটি পরে' : ''}।`) },
+    ...c.stages.map((s): Clause => { const n = both(s.name), p = num(s.sharePct); return { ref: `STAGE.${s.code}`, text: say(`${n.en}: ${p.en}% of the amount.`, `${n.bn}: টাকার ${p.bn}%।`) }; }),
+    ...c.areas.map((a): Clause => { const o = areas.find((x) => x.value === a.code), n = o ? both(o.label) : { en: a.code, bn: a.code }, l = shown(a.lines[c.stages[0].code]), y = num(a.history.years), k = num(a.history.crossed); return { ref: `LINE.${a.code}`, text: say(`${n.en}: the line is ${l.en} ${unit.en}. It was crossed in ${k.en} of the last ${y.en} years.`, `${n.bn}: সীমা ${l.bn} ${unit.bn}। গত ${y.bn} বছরে ${k.bn} বছর পার হয়েছে।`) }; }),
+    { ref: 'BASIS_RISK', text: say('You can have damage and get nothing if the measurement stays below the line. You can also be paid without damage.', 'পরিমাপ সীমার নিচে থাকলে ক্ষতি হলেও টাকা না পেতে পারেন। আবার ক্ষতি না হলেও টাকা পেতে পারেন।') },
+    { ref: 'ONCE', text: say('Each part is paid once for each event. We never take a payment back because a measurement was corrected later.', 'প্রতিটি ঘটনায় প্রতিটি অংশ একবার দেওয়া হয়। পরে পরিমাপ সংশোধন হলেও আমরা টাকা ফেরত নিই না।') },
+  ];
+}
+
 /** `input` is what this customer chose. Without it, limits are listed for every option, as in a brochure. */
 export function wording(d: ProductDefinition, input?: Record<string, unknown>): Wording {
   const cover: Clause[] = d.coverages.flatMap((c): Clause[] => {
@@ -34,7 +48,7 @@ export function wording(d: ProductDefinition, input?: Record<string, unknown>): 
     else if (c.limitBy) limit = join([say('up to', 'সর্বোচ্চ'), join(Object.entries(c.limitBy.values).map(([k, l]) => { const o = field?.options?.find((x) => x.value === k), n = o ? both(o.label) : { en: k, bn: k }, t = tk(l); return { en: `${t.en} (${n.en})`, bn: `${t.bn} (${n.bn})` }; }), ', ')]);
     else if (c.limitFromInput) { const f = d.inputs.find((i) => i.key === c.limitFromInput), n = f ? both(f.label) : { en: c.limitFromInput, bn: c.limitFromInput }; limit = { en: `up to the ${n.en.toLowerCase()} you choose`, bn: `আপনার বেছে নেওয়া ${n.bn} পর্যন্ত` }; }
     else limit = c.limit === null || c.limit === undefined ? say('no fixed limit', 'নির্দিষ্ট সীমা নেই') : join([say('up to', 'সর্বোচ্চ'), tk(c.limit)]);
-    const per = d.line === 'LIFE' ? say('', '') : d.line === 'HEALTH' && d.health.segment === 'GROUP' ? say('for each employee in a policy year', 'প্রতি কর্মীর জন্য এক পলিসি বছরে') : say('in a policy year', 'এক পলিসি বছরে');
+    const per = d.line === 'LIFE' ? say('', '') : d.line === 'CLIMATE' ? say('for one event', 'একটি ঘটনায়') : d.line === 'HEALTH' && d.health.segment === 'GROUP' ? say('for each employee in a policy year', 'প্রতি কর্মীর জন্য এক পলিসি বছরে') : say('in a policy year', 'এক পলিসি বছরে');
     const out: Clause[] = [{ ref: c.code, text: { en: `${name.en}${c.optional ? ' (optional)' : ''}: ${[limit.en, per.en].filter(Boolean).join(' ')}.`, bn: `${name.bn}${c.optional ? ' (ঐচ্ছিক)' : ''}: ${[per.bn, limit.bn].filter(Boolean).join(' ')}।` } }];
     if (c.waitingDays) { const n = num(c.waitingDays); out.push({ ref: `${c.code}.WAITING`, text: say(`${name.en} starts ${n.en} days after your cover begins. If you raise your limit later, the extra part has its own ${n.en} days.`, `${name.bn} আপনার কভার শুরুর ${n.bn} দিন পর থেকে কার্যকর। পরে সীমা বাড়ালে বাড়তি অংশের জন্যও ${n.bn} দিন অপেক্ষা করতে হবে।`) }); }
     if (c.deductible) { const x = tk(c.deductible); out.push({ ref: `${c.code}.DEDUCTIBLE`, text: say(`You pay the first ${x.en} of each claim under ${name.en}.`, `${name.bn} এর প্রতিটি দাবিতে প্রথম ${x.bn} আপনি দেবেন।`) }); }
@@ -63,7 +77,7 @@ export function wording(d: ProductDefinition, input?: Record<string, unknown>): 
       { ref: 'DECREASE', text: say('Less cover first lowers your later instalments; the rest is refunded. This is not possible after a claim in the same year.', 'কভার কমালে আগে পরের কিস্তি কমে; বাকি টাকা ফেরত দেওয়া হয়। একই বছরে দাবি করলে এটি সম্ভব নয়।') },
     ] }] : []),
     { id: 'CLAIMS', title: say('Making a claim', 'দাবি করা'), clauses: [
-      { ref: 'DAY_OF_LOSS', text: say('We use the cover you had on the day it happened.', 'যেদিন ঘটনা ঘটেছে সেদিনের কভার অনুযায়ী হিসাব হয়।') },
+      ...(d.line === 'CLIMATE' ? climateClauses(d) : [{ ref: 'DAY_OF_LOSS', text: say('We use the cover you had on the day it happened.', 'যেদিন ঘটনা ঘটেছে সেদিনের কভার অনুযায়ী হিসাব হয়।') },]),
       ...(d.documents.claim.length ? [{ ref: 'DOCUMENTS', text: say(`We may ask for: ${docs.en}.`, `আমরা চাইতে পারি: ${docs.bn}।`) }] : []),
     ] },
     { id: 'RIGHTS', title: say('Your rights', 'আপনার অধিকার'), clauses: [

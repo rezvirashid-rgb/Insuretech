@@ -4,6 +4,7 @@ import { instalments, premiumSplit, type Frequency } from '@rokkhok/kernel';
 import { ClockService } from '../../platform/clock/clock.service';
 import { PrismaService } from '../../platform/prisma/prisma.service';
 
+import { ClimateService } from '../climate/climate.service';
 const QUOTE_TTL_MS = 30 * 24 * 3600 * 1000;
 
 /**
@@ -12,7 +13,7 @@ const QUOTE_TTL_MS = 30 * 24 * 3600 * 1000;
  */
 @Injectable()
 export class CatalogService {
-  constructor(private readonly prisma: PrismaService, private readonly clock: ClockService) {}
+  constructor(private readonly prisma: PrismaService, private readonly clock: ClockService, private readonly climate: ClimateService) {}
 
   private async liveVersions(line?: string) {
     return this.prisma.withSystem('catalog read', (tx) =>
@@ -35,7 +36,7 @@ export class CatalogService {
   async inputs(line: string) {
     const rows = await this.liveVersions(line);
     const byKey = new Map<string, InputField>();
-    for (const v of rows) for (const f of (v.definition as unknown as ProductDefinition).inputs) if (!byKey.has(f.key)) byKey.set(f.key, f);
+    for (const v of rows) for (const f of (v.definition as unknown as ProductDefinition).inputs) if (!f.hidden && !byKey.has(f.key)) byKey.set(f.key, f);
     return [...byKey.values()];
   }
 
@@ -56,6 +57,7 @@ export class CatalogService {
     const r = quote(q.definition, q.input);
     const split = r.premium ? premiumSplit({ ...r.premium.parts, total: r.premium.total }) : null;
     return {
+      climate: q.definition.line === 'CLIMATE' ? await this.climate.offer(q.tenantId, q.definition, q.input, now) : undefined,
       id: q.id, line: q.line, name: q.definition.name, totalPaisa: q.totalPaisa, expired: q.expiresAt < now, freeLookDays: q.definition.lifecycle.freeLookDays, graceDays: q.definition.lifecycle.graceDays,
       payments: split ? q.definition.lifecycle.paymentFrequencies.map((f) => { const x = instalments(split, f as Frequency, now); return { frequency: f, count: x.length, firstPaisa: x[0].split.total }; }) : [],
     };
@@ -75,13 +77,14 @@ export class CatalogService {
   async quote(line: string, input: Record<string, unknown>, userId?: string) {
     const rows = await this.liveVersions(line);
     const now = await this.clock.now();
+    if (line === 'CLIMATE') await this.climate.refresh(now);
     const results: unknown[] = [];
     for (const v of rows) {
       const parsed = validateDefinition(v.definition);
       if (!parsed.ok) continue;
       const def = parsed.definition;
       // Only pass the inputs this product declares; extra fields are ignored rather than rejected.
-      const own = Object.fromEntries(def.inputs.map((f) => [f.key, input[f.key]]).filter(([, x]) => x !== undefined));
+      const own = Object.fromEntries(def.inputs.filter((f) => !f.hidden).map((f) => [f.key, input[f.key]]).filter(([, x]) => x !== undefined));
       const r = quote(def, own);
       const stored = await this.prisma.withSystem('quote persist', (tx) => tx.quote.create({
         data: { tenantId: v.tenantId, productVersionId: v.id, line: v.product.line, input: own as never, result: r as never, totalPaisa: r.premium ? BigInt(r.premium.total) : null, expiresAt: new Date(now.getTime() + QUOTE_TTL_MS) },
@@ -91,6 +94,7 @@ export class CatalogService {
         insurer: v.product.tenant, status: r.status, inputErrors: r.inputErrors, violations: r.violations,
         premium: r.premium, underwriting: r.underwriting, coverages: r.coverages,
         exclusions: def.exclusions, expiresAt: stored.expiresAt,
+        climate: def.line === 'CLIMATE' && r.status === 'OK' ? await this.climate.offer(v.tenantId, def, own, now) : undefined,
       });
     }
     void userId;

@@ -16,7 +16,7 @@ export const STATEMENT: { key: keyof Result; label: string; accounts: string; su
   { key: 'commission', label: 'Commission to sellers', accounts: '5100,5110' }, { key: 'reinsurerCommission', label: 'Commission from reinsurers', accounts: '4200,4210' }, { key: 'costs', label: 'Office and bank costs', accounts: '5300,5310,5320,5390' },
   { key: 'result', label: 'Result from insurance', accounts: '4000,4010,4050,4100,4110,4200,4210,5000,5010,5100,5110,5200,5210,5300,5310,5320,5390', sum: true },
 ];
-export const LINES: Record<string, string> = { HEALTH: 'Health', MOTOR: 'Motor', LIFE: 'Life', COMPANY: 'Whole company' };
+export const LINES: Record<string, string> = { HEALTH: 'Health', MOTOR: 'Motor', LIFE: 'Life', CLIMATE: 'Climate', COMPANY: 'Whole company' };
 export const pct = (bps: number | null | undefined) => (bps === null || bps === undefined ? '—' : `${(bps / 100).toFixed(1)}%`);
 export const change = (bps: number | null) => (bps === null ? '—' : `${bps > 0 ? '+' : ''}${(bps / 100).toFixed(1)}%`);
 /** Short amounts for axes: lakh and crore, the way people here read them. */
@@ -27,6 +27,7 @@ const NOTE: Record<string, (n: Note) => string> = {
   EARLIER_MONTH_OPEN: (n) => `Close ${n.items?.join(', ')} first`, MONTH_NOT_OVER: () => 'The month is not over yet', REINSURANCE_MISSING: (n) => `${many(n.count, 'entry has', 'entries have')} no reinsurer’s part yet`, CHECKS_FAIL: (n) => `The books and the daily work differ: ${n.items?.join(', ') ?? n.count}`,
   BANK_LINES_OPEN: (n) => `${many(n.count, 'bank line that nobody has', 'bank lines that nobody has')} explained`, NO_BANK_STATEMENT: () => 'No bank statement covers the last day of the month', SUSPENSE_NOT_EMPTY: (n) => `${formatTaka(n.paisa ?? 0)} still sits on “bank items still being checked”`, JOURNALS_WAITING: (n) => `${many(n.count, 'journal waits', 'journals wait')} for a second signature`,
   BELOW_DRAFT_MINIMUM: (n) => `The reserve is ${formatTaka(n.paisa ?? 0)} below the minimum in a reported draft rule (${n.items?.map((x) => LINES[x] ?? x).join(', ')}). To be confirmed with IDRA`, NO_LIFE_RESERVE: () => 'Life has no reserve in these figures. It needs an actuary', UNREPORTED_IS_PLACEHOLDER: () => 'Claims not yet reported are a placeholder percentage until an actuary sets it',
+  RIVERS_SILENT: (n) => `${many(n.count, 'measuring point sends', 'measuring points send')} nothing, and families are covered there`,
   PAYOUTS_STUCK: (n) => `${many(n.count, 'payout is', 'payouts are')} stuck on the way to a customer`,
   NOT_AT_BANK: (n) => `${many(n.count, 'payment in our books is', 'payments in our books are')} missing from the bank statement`, COMPLIANCE_OPEN: (n) => many(n.count, 'compliance finding', 'compliance findings'), RULES_WAITING: (n) => `${many(n.count, 'finance rule waits', 'finance rules wait')} for a decision`, CHALLENGER_DISAGREES: (n) => `${many(n.count, 'time', 'times')} the second AI checker disagreed with an AI worker`,
 };

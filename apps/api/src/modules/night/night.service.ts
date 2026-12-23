@@ -1,3 +1,4 @@
+import { ClimateService } from '../climate/climate.service';
 import { ConflictException, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { dayOf } from '@rokkhok/kernel';
@@ -26,7 +27,7 @@ export interface NightException { code: string; count: number; link: string; tex
 export class NightService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger('Night');
   private timer?: NodeJS.Timeout;
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly clock: ClockService, private readonly billing: BillingService, private readonly bank: BankService, private readonly cessions: CessionService, private readonly ledger: LedgerService, private readonly checks: ChecksService, private readonly seals: FingerprintService, private readonly close: CloseService, private readonly challenger: ChallengerService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly clock: ClockService, private readonly billing: BillingService, private readonly bank: BankService, private readonly cessions: CessionService, private readonly ledger: LedgerService, private readonly checks: ChecksService, private readonly seals: FingerprintService, private readonly close: CloseService, private readonly challenger: ChallengerService, private readonly climate: ClimateService) {}
 
   onModuleInit() {
     if (process.env.OUTBOX_POLL === 'off') return;
@@ -68,6 +69,7 @@ export class NightService implements OnModuleInit, OnModuleDestroy {
 
   private jobs(tenantId: string, cid: string, userId?: string): [string, () => Promise<unknown>][] {
     return [
+      ['MEASUREMENTS', async () => this.climate.refresh(await this.clock.now(tenantId))],
       ['BILLING', () => this.billing.run(tenantId, cid, userId)],
       ['BANK', () => this.bank.run(tenantId)],
       ['REINSURANCE', () => this.cessions.run(tenantId, cid)],
@@ -87,6 +89,7 @@ export class NightService implements OnModuleInit, OnModuleDestroy {
       put('CHECKS_FAIL', (await this.ledger.checksIn(tx)).filter((c) => !c.ok).length, '/portal/ledger');
       put('COMPLIANCE_OPEN', await tx.complianceFinding.count({ where: { resolvedAt: null } }), '/portal/returns');
       put('PAYOUTS_STUCK', await tx.payout.count({ where: { OR: [{ status: { in: ['FAILED', 'UNCLEAR'] } }, { status: 'READY', hold: { not: null } }] } }), '/portal/payouts');
+      put('RIVERS_SILENT', await this.climate.silent(tx, tenantId, await this.clock.now(tenantId)), '/portal/climate');
       put('JOURNALS_WAITING', await tx.journalRequest.count({ where: { status: 'PROPOSED' } }), '/portal/bank');
       put('RULES_WAITING', await tx.datedSetting.count({ where: { status: 'PROPOSED' } }), '/portal/close');
       put('CHALLENGER_DISAGREES', await tx.challenge.count({ where: { verdict: 'DISAGREE', reviewedAt: null } }), '/portal/agents');

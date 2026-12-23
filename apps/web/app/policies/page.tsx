@@ -1,5 +1,6 @@
 'use client';
-import { CarFront, HeartPulse, Umbrella } from 'lucide-react';
+import { CarFront, HeartPulse, Umbrella, Waves } from 'lucide-react';
+import { MyClimate, type MyCover } from '@/components/climate';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
@@ -10,9 +11,9 @@ import { Billing, type Field } from './billing';
 import { CoverQuestion } from './cover-question';
 import { River, Status, words } from '@/components/ui';
 
-interface Pol { input: Record<string, unknown>; changeable: Field[]; id: string; number: string | null; status: string; line: string; premiumPaisa: number; productName?: { en: string; bn?: string }; insurer?: string; insurerBn?: string | null; regulatorId?: string; ecardToken?: string; freeLookUntil?: string; endsAt?: string; uwReason?: string; payments: { id: string; status: string; receipt?: { number: string } | null }[] }
+interface Pol { climate?: MyCover; input: Record<string, unknown>; changeable: Field[]; id: string; number: string | null; status: string; line: string; premiumPaisa: number; productName?: { en: string; bn?: string }; insurer?: string; insurerBn?: string | null; regulatorId?: string; ecardToken?: string; freeLookUntil?: string; endsAt?: string; uwReason?: string; payments: { id: string; status: string; receipt?: { number: string } | null }[] }
 
-const LINE_ICON: Record<string, ReactNode> = { HEALTH: <HeartPulse className="icon" aria-hidden="true" />, MOTOR: <CarFront className="icon" aria-hidden="true" />, LIFE: <Umbrella className="icon" aria-hidden="true" /> };
+const LINE_ICON: Record<string, ReactNode> = { HEALTH: <HeartPulse className="icon" aria-hidden="true" />, MOTOR: <CarFront className="icon" aria-hidden="true" />, LIFE: <Umbrella className="icon" aria-hidden="true" />, CLIMATE: <Waves className="icon" aria-hidden="true" /> };
 
 export default function Policies() {
   const { session, ready, locale } = useApp(); const bn = locale === 'bn';
@@ -33,11 +34,12 @@ export default function Policies() {
       {rows.map((p) => (
         <article className="card policy" key={p.id} data-testid="policy">
           <header className="policy-head"><River />{LINE_ICON[p.line]}
-            <div><h2>{p.productName?.[locale] ?? p.productName?.en}</h2><p>{(bn && p.insurerBn) || p.insurer} · {formatTaka(p.premiumPaisa, locale)} {locale === 'bn' ? 'বছরে' : 'a year'}</p>
+            <div><h2>{p.productName?.[locale] ?? p.productName?.en}</h2><p>{(bn && p.insurerBn) || p.insurer} · {formatTaka(p.premiumPaisa, locale)} {p.climate?.danger === 'FLOOD' ? (bn ? 'এক মৌসুমে' : 'for the season') : bn ? 'বছরে' : 'a year'}</p>
               {p.number && <p className="no"><strong data-testid="number">{p.number}</strong></p>}</div>
             <Status v={p.status} data-testid="status" />
           </header>
           <div className="policy-body">
+          {p.climate && <MyClimate c={p.climate} bn={bn} />}
           {p.regulatorId && <div className="muted">{locale === 'bn' ? 'নিয়ন্ত্রকের আইডি' : 'Regulator ID'} {p.regulatorId}{p.ecardToken && <> · {locale === 'bn' ? 'ই-কার্ড' : 'e-card'} {p.ecardToken} · <a href={`/verify/${p.number}`}>{locale === 'bn' ? 'যাচাই করুন' : 'verify'}</a></>}</div>}
           {p.payments.filter((x) => x.receipt).map((x) => <div key={x.id} className="muted">{locale === 'bn' ? 'রসিদ' : 'Receipt'} {x.receipt!.number} ({words(x.status, locale === 'bn').toLowerCase()})</div>)}
           {p.status === 'UW_REFERRED' && <p className="muted">{bn ? 'আন্ডাররাইটার আপনার আবেদন দেখছেন।' : 'Under review by the underwriter.'}</p>}

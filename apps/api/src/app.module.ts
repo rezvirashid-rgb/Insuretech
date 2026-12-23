@@ -1,3 +1,4 @@
+import { ClimateModule } from './modules/climate/climate.module';
 import { Module } from '@nestjs/common';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AdaptersModule } from './adapters/adapters.module';
@@ -29,7 +30,7 @@ import { OutboxModule } from './platform/outbox/outbox.module';
 import { PrismaModule } from './platform/prisma/prisma.module';
 
 @Module({
-  imports: [PrismaModule, HttpPlatformModule, AuditModule, OutboxModule, ClockModule, AdaptersModule, LedgerModule, AuthModule, PayoutsModule, TenantModule, ProductsModule, PurchaseModule, ClaimsModule, AgentsModule, DistributionModule, IntegrationModule, PartnerModule, ReinsuranceModule, FinanceModule, ComplianceModule, NightModule, TwinModule, DemoModule],
+  imports: [PrismaModule, HttpPlatformModule, AuditModule, OutboxModule, ClockModule, AdaptersModule, LedgerModule, AuthModule, PayoutsModule, ClimateModule, TenantModule, ProductsModule, PurchaseModule, ClaimsModule, AgentsModule, DistributionModule, IntegrationModule, PartnerModule, ReinsuranceModule, FinanceModule, ComplianceModule, NightModule, TwinModule, DemoModule],
   controllers: [HealthController],
   providers: [
     { provide: APP_GUARD, useClass: AuthGuard },

@@ -238,7 +238,7 @@ describe('bank and night', () => {
     await up([...rows, [dayOf(today()), 'ONE-MORE', 'x', '1.00']], 'too-large.csv', 400);
   }, 30000);
   it('the night run does the routine, lists the exceptions, repeats safely and seals the books', async () => {
-    await nextMonth(); const r = await w.post(CEO, '/v1/tenant/night/run'); expect(r.steps.map((s: any) => [s.step, s.ok])).toEqual([['BILLING', true], ['BANK', true], ['REINSURANCE', true], ['CHECKS', true], ['COMPLIANCE', true], ['CHALLENGE', true], ['SEAL', true]]);
+    await nextMonth(); const r = await w.post(CEO, '/v1/tenant/night/run'); expect(r.steps.map((s: any) => [s.step, s.ok])).toEqual([['MEASUREMENTS', true], ['BILLING', true], ['BANK', true], ['REINSURANCE', true], ['CHECKS', true], ['COMPLIANCE', true], ['CHALLENGE', true], ['SEAL', true]]);
     expect(r.status).toBe('DONE'); expect(r.exceptions.map((e: any) => e.code)).toEqual(expect.arrayContaining(['BANK_LINES_OPEN', 'MONTH_READY']));
     const again = await w.post(CEO, '/v1/tenant/night/run'); expect(again.attempt).toBe(2); expect(again.steps.find((s: any) => s.step === 'SEAL').result.sealed).toBe(false);
     expect((await w.get(MAKER, '/v1/tenant/ledger/seals')).ok).toBe(true); await w.booksAgree();

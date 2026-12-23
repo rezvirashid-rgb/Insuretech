@@ -1,5 +1,6 @@
 'use client';
 import { Check } from 'lucide-react';
+import { ClimateOffer, type Offer } from '@/components/climate';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -17,9 +18,9 @@ interface Result {
   quoteId: string; productCode: string; name: L10n; description?: string; takaful: boolean; insurer: { code: string; name: string; nameBn?: string };
   status: 'OK' | 'INVALID_INPUT' | 'INELIGIBLE' | 'RATING_ERROR'; violations: { id: string; message: L10n }[];
   premium: { total: number; breakdown: { id: string; label: L10n; amount: number }[] } | null;
-  underwriting: { decision: string; reason: L10n | null } | null; coverages: Cover[]; exclusions: { code: string; text: L10n }[];
+  underwriting: { decision: string; reason: L10n | null } | null; coverages: Cover[]; exclusions: { code: string; text: L10n }[]; climate?: Offer;
 }
-const LINES = [{ v: 'HEALTH', en: 'Health', bn: 'স্বাস্থ্য' }, { v: 'MOTOR', en: 'Motor', bn: 'মোটর' }, { v: 'LIFE', en: 'Life', bn: 'জীবন' }];
+const LINES = [{ v: 'HEALTH', en: 'Health', bn: 'স্বাস্থ্য' }, { v: 'MOTOR', en: 'Motor', bn: 'মোটর' }, { v: 'LIFE', en: 'Life', bn: 'জীবন' }, { v: 'CLIMATE', en: 'Flood and earthquake', bn: 'বন্যা ও ভূমিকম্প' }];
 
 export default function Shop() {
   const { session, ready, locale } = useApp();
@@ -63,6 +64,7 @@ export default function Shop() {
         <div className="seg" role="group" aria-label={locale === 'bn' ? 'বীমার ধরন' : 'Line of business'}>
           {LINES.map((x) => <button key={x.v} className={line === x.v ? 'on' : ''} aria-pressed={line === x.v} onClick={() => setLine(x.v)}>{locale === 'bn' ? x.bn : x.en}</button>)}
         </div>
+        {line === 'CLIMATE' && <p className="muted">{locale === 'bn' ? 'যে কভার চান, শুধু তার এলাকা বেছে নিন।' : 'Choose an area only for the cover you want.'}</p>}
         <div className="grid" style={{ marginTop: '.5rem' }}>
           {fields.map((f) => (
             <div key={f.key}>
@@ -100,7 +102,8 @@ export default function Shop() {
                 <div className="price" data-testid="premium">{formatTaka(r.premium.total, locale)}</div>
                 {r.underwriting?.decision !== 'ACCEPT' && r.underwriting && <p role="note">{words(r.underwriting.decision, locale === 'bn')}: {l(r.underwriting.reason ?? undefined)}</p>}
                 <ul className="ticks" aria-label={locale === 'bn' ? 'কভারেজ' : 'Cover'}>{r.coverages.map((c) => <li key={c.code}><Check className="icon" aria-hidden="true" /><span>{l(c.name)}{c.limit ? `, ${formatTaka(c.limit, locale)}` : ''}{c.waitingDays ? <small>{locale === 'bn' ? `${c.waitingDays.toLocaleString('bn-BD')} দিন পর থেকে` : `Starts after ${c.waitingDays} days`}</small> : null}</span></li>)}</ul>
-                <div className="row" style={{ margin: '1rem 0 .75rem' }}><Link className="btn primary" href={`/buy/${r.quoteId}`} data-testid={`buy-${r.productCode}`}>{locale === 'bn' ? 'কিনুন' : 'Buy'}</Link>
+                {r.climate && <ClimateOffer o={r.climate} bn={locale === 'bn'} />}
+                <div className="row" style={{ margin: '1rem 0 .75rem' }}>{r.climate && !r.climate.open ? null : <Link className="btn primary" href={`/buy/${r.quoteId}`} data-testid={`buy-${r.productCode}`}>{locale === 'bn' ? 'কিনুন' : 'Buy'}</Link>}
                   <a href={`/wording/quote/${r.quoteId}`} data-testid={`wording-${r.productCode}`}>{locale === 'bn' ? 'পুরো শর্ত পড়ুন' : 'Read the full policy'}</a></div>
                 <details><summary>{locale === 'bn' ? 'দাম কীভাবে হলো' : 'How the price is made up'}</summary><table><tbody>{r.premium.breakdown.map((b) => <tr key={b.id}><td>{l(b.label)}</td><td className="num">{formatTaka(b.amount, locale)}</td></tr>)}</tbody></table></details>
                 <CoverQuestion quoteId={r.quoteId} token={session.accessToken} locale={locale} />

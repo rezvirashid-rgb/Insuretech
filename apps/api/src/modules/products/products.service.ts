@@ -247,7 +247,7 @@ export class ProductsService {
     return r.definition;
   }
   private mustBeDraft(v: { status: S }) { if (v.status !== 'DRAFT') throw new ConflictException(`Only a DRAFT version can be edited (this one is ${v.status})`); }
-  private makeProduct(tx: Tx, a: AuthContext, code: string, line: 'HEALTH' | 'MOTOR' | 'LIFE') {
+  private makeProduct(tx: Tx, a: AuthContext, code: string, line: 'HEALTH' | 'MOTOR' | 'LIFE' | 'CLIMATE') {
     return tx.product.create({ data: { tenantId: a.tenantId!, code, line } });
   }
   private dup = (e: unknown): never => {

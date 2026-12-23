@@ -1,3 +1,5 @@
+import { normalizeBdMobile } from '@rokkhok/shared';
+import { WALLET_COMPANIES } from '../../adapters/wallet/wallet.port';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Prisma, type Policy } from '@prisma/client';
@@ -16,6 +18,7 @@ import { LedgerService } from '../ledger/ledger.service';
 import { PolicyVersionService } from '../ledger/policy-version.service';
 import { RecordsService } from '../ledger/records.service';
 import { cohortOf } from '@rokkhok/kernel';
+import { ClimateService } from '../climate/climate.service';
 import { isMinor, kycTierFor, maskNid, mockNidCheck } from './kyc';
 
 export interface NomineeIn { name: string; relation: string; sharePct: number; dob?: string; appointeeName?: string }
@@ -37,7 +40,7 @@ export function validateNominees(line: string, nominees: NomineeIn[], now: Date)
 @Injectable()
 export class PurchaseService {
   constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly outbox: OutboxService, private readonly clock: ClockService, private readonly sms: SmsPort,
-    private readonly ledger: LedgerService, private readonly versions: PolicyVersionService, private readonly records: RecordsService, private readonly billing: BillingService) {}
+    private readonly ledger: LedgerService, private readonly versions: PolicyVersionService, private readonly records: RecordsService, private readonly billing: BillingService, private readonly climate: ClimateService) {}
 
   private view(p: any) {
     const { premiumPaisa, ...rest } = p;
@@ -58,7 +61,7 @@ export class PurchaseService {
   // ---- proposal ----
   async propose(a: AuthContext, cid: string, b: ProposalIn) {
     if (!b.consentAccepted) throw new UnprocessableEntityException('Consent is required to proceed');
-    const now = await this.clock.now();
+    const now = await this.clock.now(); await this.climate.refresh(now);
     const out = await this.prisma.withSystem('proposal', async (tx) => {
       const party = await this.party(tx, a.userId);
       const q = await tx.quote.findUnique({ where: { id: b.quoteId } });
@@ -89,6 +92,7 @@ export class PurchaseService {
         },
         include: { nominees: true },
       });
+      if (q.line === 'CLIMATE') await this.climate.hold(tx, pol, [{ memberNo: '', partyId: party.id, name: party.fullName, mobile: party.mobile }], now);
       await this.records.decide(tx, { tenantId: q.tenantId, kind: 'UNDERWRITING', subjectType: 'policy', subjectId: pol.id, outcome: decision, by: { type: 'RULE', ruleRef: `product_version:${q.productVersionId}#${result.underwriting?.ruleId ?? 'default_accept'}` }, at: now, amountPaisa: result.premium.total, reason: result.underwriting?.reason?.en });
       await tx.consent.create({ data: { partyId: party.id, tenantId: q.tenantId, purpose: 'POLICY_ISSUANCE', recipient: 'INSURER', dataCategories: json(['identity', 'contact', 'insured_details']) } });
       await this.audit.record(tx, { tenantId: q.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'policy.proposed', entityType: 'policy', entityId: pol.id, after: { status, kycTier: tier }, correlationId: cid });
@@ -123,6 +127,7 @@ export class PurchaseService {
     if (want.length !== got.length || !timingSafeEqual(want, got)) throw new ForbiddenException('Bad signature');
     const now = await this.clock.now();
     let smsJob: Sms | null = null;
+    await this.climate.refresh(now);
     const out = await this.prisma.withSystem('payment callback', async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${body.providerRef}))`;
       const pay = await tx.payment.findUnique({ where: { providerRef: body.providerRef }, include: { receipt: true } });
@@ -141,6 +146,13 @@ export class PurchaseService {
         smsJob = r.sms ?? null;
         return { idempotent: false, status: r.status, policyId: pol.id, number: pol.number };
       }
+      // Climate: is there still room, and is the river still far enough from the line? If not, the money goes straight back.
+      const season = pol.line === 'CLIMATE' ? await this.climate.start(tx, pol, now) : null;
+      if (season && 'refused' in season) {
+        await tx.policy.update({ where: { id: pol.id }, data: { status: 'DECLINED', uwReason: season.refused } });
+        const r = await this.billing.giveBack(tx, pol, pay, now, cid, season.refused); smsJob = r.sms ?? null;
+        return { idempotent: false, status: r.status, policyId: pol.id, number: null };
+      }
       const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: pay.tenantId } });
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${pay.tenantId + 'policy-no'}))`;
       const seq = (await tx.policy.count({ where: { tenantId: pay.tenantId, number: { not: null } } })) + 1;
@@ -151,10 +163,10 @@ export class PurchaseService {
       const receipt = await tx.receipt.create({ data: { tenantId: pay.tenantId, paymentId: pay.id, number: `RCT-${now.toISOString().slice(0, 10).replace(/-/g, '')}-${rnd()}`, regulatorSync: 'SYNCED' } });
       // A renewal starts when the policy it renews ends (or now, if that has already passed).
       const prior = pol.renewalOfId ? await tx.policy.findUnique({ where: { id: pol.renewalOfId }, select: { endsAt: true } }) : null;
-      const start = prior?.endsAt && prior.endsAt > now ? prior.endsAt : now;
+      const start = season ? season.from : prior?.endsAt && prior.endsAt > now ? prior.endsAt : now;
       const issued = await tx.policy.update({
         where: { id: pol.id },
-        data: { status: 'IN_FORCE', number, regulatorId: `IIMS-DEMO-${rnd()}${rnd()}`, ecardToken: randomBytes(8).toString('hex'), startsAt: start, endsAt: addYears(start, term), freeLookUntil: addDays(now, FREE_LOOK_DAYS) },
+        data: { status: 'IN_FORCE', number, regulatorId: `IIMS-DEMO-${rnd()}${rnd()}`, ecardToken: randomBytes(8).toString('hex'), startsAt: start, endsAt: season ? season.to : addYears(start, term), freeLookUntil: addDays(now, FREE_LOOK_DAYS) },
       });
       // Kernel: the decision to issue, the policy's first version, and the money, all in this transaction.
       const { fund } = await this.versions.terms(tx, pol);
@@ -193,9 +205,9 @@ export class PurchaseService {
       const party = await this.party(tx, a.userId);
       const rows = await tx.policy.findMany({ where: { partyId: party.id }, include: { nominees: true, payments: { include: { receipt: true } } }, orderBy: { createdAt: 'desc' } });
       const versions = await tx.productVersion.findMany({ where: { id: { in: rows.map((r) => r.productVersionId) } }, include: { product: { include: { tenant: true } } } });
-      const vm = new Map(versions.map((v) => [v.id, v]));
+      const vm = new Map(versions.map((v) => [v.id, v])), covers = await this.climate.mine(tx, party.id);
       const changeable = (r: Policy) => (r.line !== 'HEALTH' ? [] : ((vm.get(r.productVersionId)?.definition as any)?.inputs ?? []).filter((f: any) => ['plan', 'spouse', 'children'].includes(f.key)));
-      return rows.map((r) => ({ ...this.view(r), changeable: changeable(r), productName: (vm.get(r.productVersionId)?.definition as any)?.name, insurer: vm.get(r.productVersionId)?.product.tenant.name, insurerBn: vm.get(r.productVersionId)?.product.tenant.nameBn }));
+      return rows.map((r) => ({ ...this.view(r), climate: covers.get(r.id), changeable: changeable(r), productName: (vm.get(r.productVersionId)?.definition as any)?.name, insurer: vm.get(r.productVersionId)?.product.tenant.name, insurerBn: vm.get(r.productVersionId)?.product.tenant.nameBn }));
     });
   }
   async myPolicy(a: AuthContext, id: string) { return this.prisma.withSystem('my policy', async (tx) => this.view((await this.mine(tx, a, id)).p)); }
@@ -221,7 +233,7 @@ export class PurchaseService {
       // Everything paid so far comes back, instalments and paid changes included.
       const pays = p.payments.filter((x) => x.status === 'CAPTURED'), refunded = pays.reduce((s, x) => s + Number(x.amountPaisa), 0);
       for (const pay of pays) await tx.payment.update({ where: { id: pay.id }, data: { status: 'REFUNDED', refundedPaisa: pay.amountPaisa } });
-      await this.billing.stop(tx, id);
+      await this.billing.stop(tx, id); await this.climate.end(tx, id);
       const u = await tx.policy.update({ where: { id }, data: { status: 'CANCELLED' } });
       const d = await this.records.decide(tx, { tenantId: p.tenantId, kind: 'POLICY_CANCELLATION', subjectType: 'policy', subjectId: id, outcome: 'CANCELLED', by: { type: 'PERSON', userId: a.userId, authority: 'POLICYHOLDER' }, at: now, amountPaisa: refunded, ruleRef: 'free_look_full_refund' });
       await this.versions.record(tx, id, { reason: 'CANCELLED', effectiveFrom: now, recordedAt: now, actorUserId: a.userId, decisionId: d.id });
@@ -330,6 +342,37 @@ export class PurchaseService {
       return { ...this.view(pol), members: members.length, avgAge };
     });
   }
+  /** An organisation covers many families in one area. Everyone gets the same amount on their own wallet (ADR-024). */
+  async createFamilies(a: AuthContext, cid: string, b: { csv: string; code: string; area: string; payout: string }) {
+    const rows = b.csv.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => l.split(',').map((x) => x.trim()));
+    if (rows[0]?.[0]?.toLowerCase() === 'member_no') rows.shift();
+    if (!rows.length || rows.length > 5000) throw new BadRequestException('A list has between 1 and 5,000 families');
+    const errors: string[] = [], nos = new Set<string>(), accounts = new Set<string>();
+    const families = rows.map(([memberNo, name, mobileIn, company, walletIn], i) => {
+      const mobile = normalizeBdMobile(mobileIn ?? ''), account = walletIn ? normalizeBdMobile(walletIn) : mobile, provider = (company || 'BKASH').toUpperCase(), bad = (t: string) => errors.push(`Row ${i + 1}: ${t}`);
+      if (!memberNo || !name || name.length < 2 || !mobile) bad('need member_no,name,mobile'); else if (!account) bad('the wallet number is not a mobile number');
+      if (!(WALLET_COMPANIES as readonly string[]).includes(provider)) bad(`unknown wallet company ${provider}`);
+      if (nos.has(memberNo)) bad(`member_no ${memberNo} is used twice`); if (account && accounts.has(account)) bad('this wallet is already on the list; one family gets one payment');
+      nos.add(memberNo); if (account) accounts.add(account);
+      return { memberNo, name, mobile, walletProvider: provider, walletAccount: account };
+    });
+    if (errors.length) throw new UnprocessableEntityException({ message: 'The list has errors', errors: errors.slice(0, 20) });
+    const now = await this.clock.now(a.tenantId); await this.climate.refresh(now);
+    return this.prisma.withTenant(a.tenantId!, async (tx) => {
+      const pv = await tx.productVersion.findFirst({ where: { status: 'LIVE', product: { code: b.code, line: 'CLIMATE' } } }), d = pv && validateDefinition(pv.definition);
+      if (!pv || !d || !d.ok || d.definition.line !== 'CLIMATE') throw new NotFoundException('This climate product is not on sale');
+      const input = { [d.definition.climate.areaInput]: b.area, payout: b.payout, families: families.length }, r = quote(d.definition, input);
+      if (r.status !== 'OK' || !r.premium) throw new UnprocessableEntityException({ message: 'This list cannot be priced', inputErrors: r.inputErrors });
+      const pol = await tx.policy.create({ data: { tenantId: a.tenantId!, line: 'CLIMATE', productVersionId: pv.id, premiumPaisa: BigInt(r.premium.total), input: json(input), insured: json({ families: families.length }), groupOrgId: a.orgId, channel: 'CORPORATE', createdByUserId: a.userId, uwDecision: 'ACCEPT', status: 'PAYMENT_PENDING' } });
+      await this.climate.hold(tx, pol, families, now, 3 * 24 * 60);
+      await this.records.decide(tx, { tenantId: a.tenantId!, kind: 'UNDERWRITING', subjectType: 'policy', subjectId: pol.id, outcome: 'ACCEPT', by: { type: 'RULE', ruleRef: `product_version:${pv.id}#default_accept` }, at: now, amountPaisa: r.premium.total });
+      await this.audit.record(tx, { tenantId: a.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'family_policy.created', entityType: 'policy', entityId: pol.id, after: { families: families.length, area: b.area, premium: r.premium.total, familiesAgreed: true }, correlationId: cid });
+      return { ...this.view(pol), families: families.length };
+    });
+  }
+  async myFamilies(a: AuthContext) {
+    return this.prisma.withTenant(a.tenantId!, async (tx) => Promise.all((await tx.policy.findMany({ where: { groupOrgId: a.orgId, line: 'CLIMATE' }, orderBy: { createdAt: 'desc' }, take: 50 })).map(async (p) => ({ ...this.view(p), families: await tx.climateCover.findMany({ where: { policyId: p.id }, orderBy: { memberNo: 'asc' }, take: 200, select: { memberNo: true, name: true, mobile: true, walletProvider: true, walletAccount: true } }), count: await tx.climateCover.count({ where: { policyId: p.id } }) }))));
+  }
   async payGroup(a: AuthContext, cid: string, id: string, provider: string) {
     return this.prisma.withTenant(a.tenantId!, async (tx) => {
       const p = await tx.policy.findFirst({ where: { id, groupOrgId: a.orgId } });
@@ -339,7 +382,7 @@ export class PurchaseService {
     });
   }
   async myGroups(a: AuthContext) {
-    return this.prisma.withTenant(a.tenantId!, async (tx) => (await tx.policy.findMany({ where: { groupOrgId: a.orgId }, orderBy: { createdAt: 'desc' }, take: 50 })).map((p) => ({ id: p.id, number: p.number, status: p.status, premiumPaisa: Number(p.premiumPaisa), input: p.input, paymentFrequency: p.paymentFrequency, createdAt: p.createdAt })));
+    return this.prisma.withTenant(a.tenantId!, async (tx) => (await tx.policy.findMany({ where: { groupOrgId: a.orgId, line: 'HEALTH' }, orderBy: { createdAt: 'desc' }, take: 50 })).map((p) => ({ id: p.id, number: p.number, status: p.status, premiumPaisa: Number(p.premiumPaisa), input: p.input, paymentFrequency: p.paymentFrequency, createdAt: p.createdAt })));
   }
   async groupMembers(a: AuthContext, id: string) {
     return this.prisma.withTenant(a.tenantId!, async (tx) => {

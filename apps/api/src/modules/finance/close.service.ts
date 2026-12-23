@@ -159,6 +159,7 @@ export class CloseService {
     for (const m of all) if (m.code in want || (m.code === A.PREMIUM && m.line !== 'LIFE')) keys.set(keyOf(m), { line: m.line, fund: m.fund, cohort: m.cohort });
     const pct = await settingAt(tx, tenantId, 'UNREPORTED_CLAIMS', at), min = await settingAt(tx, tenantId, 'MINIMUM_RESERVE', at), treaty = await settingAt(tx, tenantId, 'TREATY', at);
     for (const [id, k] of keys) {
+      // Climate has no unreported claims: the measurement tells us about every one of them at once.
       if (k.line !== 'HEALTH' && k.line !== 'MOTOR') continue;
       const earned12 = year.filter((m) => keyOf(m) === id && (m.code === A.PREMIUM || m.code === A.UNEARNED_CHANGE)).reduce((s, m) => s + m.amount, 0) - ((want[A.UNEARNED_PREMIUM].get(id) ?? 0) - bal(A.UNEARNED_PREMIUM, id));
       const u = bpsOf(Math.max(0, earned12), pct?.value[k.line] ?? 0);

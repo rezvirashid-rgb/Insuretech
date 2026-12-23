@@ -7,7 +7,7 @@ import { Messages } from './finance';
 import { Status } from './ui';
 
 interface Night { id: string; day: string; status: string; attempt: number; steps: { step: string; ok: boolean; error?: string }[]; exceptions: (Note & { link: string; text?: string })[] }
-const STEP: Record<string, string> = { BILLING: 'Reminders, late payments and lapses', BANK: 'Bank compared with our books', REINSURANCE: 'Reinsurers’ parts booked', CHECKS: 'Books checked against the daily work', COMPLIANCE: 'Licences, deadlines and filings checked', CHALLENGE: 'A second AI checked a sample of the AI workers', SEAL: 'Books sealed' };
+const STEP: Record<string, string> = { MEASUREMENTS: 'River levels and shaking', BILLING: 'Reminders, late payments and lapses', BANK: 'Bank compared with our books', REINSURANCE: 'Reinsurers’ parts booked', CHECKS: 'Books checked against the daily work', COMPLIANCE: 'Licences, deadlines and filings checked', CHALLENGE: 'A second AI checked a sample of the AI workers', SEAL: 'Books sealed' };
 
 /** What last night’s run needs a person for. The routine itself stays out of the way. */
 export function NightPanel({ full = false }: { full?: boolean }) {

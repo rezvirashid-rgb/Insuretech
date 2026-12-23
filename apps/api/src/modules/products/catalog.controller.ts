@@ -4,7 +4,7 @@ import { Auth, AuthContext } from '../../platform/http/auth-context';
 import { ZodPipe } from '../../platform/http/zod.pipe';
 import { CatalogService } from './catalog.service';
 
-const LINES = ['HEALTH', 'MOTOR', 'LIFE'] as const;
+const LINES = ['HEALTH', 'MOTOR', 'LIFE', 'CLIMATE'] as const;
 const quoteBody = z.object({ line: z.enum(LINES), input: z.record(z.string(), z.unknown()) });
 const lineOf = (l?: string) => { if (l && !(LINES as readonly string[]).includes(l)) throw new BadRequestException('line must be HEALTH, MOTOR or LIFE'); return l; };
 

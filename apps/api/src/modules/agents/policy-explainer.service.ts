@@ -71,6 +71,8 @@ export class PolicyExplainerService {
   private compose(u: Understood, ctx: Facts, on: Date): Answer {
     const bn = u.language === 'bn', t = (en: string, b: string) => (bn ? b : en), l = (x: L10n) => (bn ? x.bn ?? x.en : x.en), tk = (p: number) => formatTaka(p, bn ? 'bn' : 'en');
     const d = (x: Date) => x.toISOString().slice(0, 10);
+    // Climate cover pays on a measurement, not on damage, so no rule about claims answers this.
+    if (ctx.definition.line === 'CLIMATE') return { verdict: 'INFORMATION', clause: null, calculation: null, answer: t('This cover does not pay for damage. It pays a fixed amount when the measurement in your area crosses the agreed line, and nothing if it stays below. You do not need to claim.', 'এই কভার ক্ষতির হিসাব করে টাকা দেয় না। আপনার এলাকার পরিমাপ নির্ধারিত সীমা পার হলে নির্দিষ্ট টাকা দেয়, সীমার নিচে থাকলে কিছুই দেয় না। আপনাকে দাবি করতে হবে না।') };
     const status = ctx.status, starts = ctx.startsAt, ends = ctx.endsAt;
     if (u.confidence < 0.5 || u.topic === 'OTHER') return this.person(u.language);
     if (ctx.quote && (u.topic === 'NOMINEE' || u.topic === 'PERIOD')) return { verdict: 'INFORMATION', clause: null, calculation: null, answer: u.topic === 'NOMINEE' ? t('You name your nominees when you buy, and you can change them later.', 'কেনার সময় আপনি নমিনি ঠিক করেন, পরে বদলানোও যায়।') : t(`Bought today, your cover would run from ${d(starts!)} to ${d(ends!)}.`, `আজ কিনলে আপনার কভার ${d(starts!)} থেকে ${d(ends!)} পর্যন্ত চলবে।`) };

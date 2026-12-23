@@ -244,6 +244,7 @@ enum ProductLine {
   HEALTH
   MOTOR
   LIFE
+  CLIMATE
 }
 
 enum ProductVersionStatus {
@@ -1638,4 +1639,65 @@ model MockTransfer {
   createdAt   DateTime @default(now()) @map("created_at")
 
   @@map("mock_transfer")
+}
+
+/// One river level, forecast, flooded area or shaking value, as received (ADR-024). Rows are only ever added; a correction is a new revision.
+model HazardReading {
+  id         String   @id @default(uuid()) @db.Uuid
+  station    String
+  metric     String
+  kind       String
+  source     String
+  value      Int
+  at         DateTime
+  revision   Int      @default(1)
+  doubtful   Boolean  @default(false)
+  receivedAt DateTime @default(now()) @map("received_at")
+
+  @@unique([source, station, metric, kind, at, revision])
+  @@index([station, at])
+  @@map("hazard_reading")
+}
+
+/// Demo only: what the pretend measuring stations say from a moment on. A null value means silence.
+model MockHazard {
+  id       String   @id @default(uuid()) @db.Uuid
+  station  String
+  metric   String
+  kind     String?
+  source   String?
+  value    Int?
+  doubtful Boolean  @default(false)
+  from     DateTime
+  seq      Int      @default(autoincrement())
+
+  @@index([station, from])
+  @@map("mock_hazard")
+}
+
+/// One family with climate cover, bought by themselves or on an organisation's list. HELD: room is kept until they pay.
+model ClimateCover {
+  id             String    @id @default(uuid()) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  policyId       String    @map("policy_id") @db.Uuid
+  memberNo       String    @default("") @map("member_no")
+  partyId        String?   @map("party_id") @db.Uuid
+  name           String
+  mobile         String?
+  danger         String
+  area           String
+  station        String
+  sumPaisa       BigInt    @map("sum_paisa")
+  status         String    @default("HELD")
+  heldUntil      DateTime  @map("held_until")
+  startsAt       DateTime  @map("starts_at")
+  endsAt         DateTime  @map("ends_at")
+  walletProvider String?   @map("wallet_provider")
+  walletAccount  String?   @map("wallet_account")
+  toldAt         DateTime? @map("told_at")
+
+  @@unique([policyId, memberNo])
+  @@index([tenantId, danger, area, status])
+  @@index([partyId])
+  @@map("climate_cover")
 }

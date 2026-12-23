@@ -9,7 +9,7 @@ const code = z.string().regex(/^[A-Z0-9_]{2,30}$/);
 export const treatySchema = z.object({
   name: z.string().min(3).max(120),
   /** Percent passed on, per line of business. A line that is not here stays with us in full. */
-  lines: z.object({ HEALTH: bps.optional(), MOTOR: bps.optional() }).strict(),
+  lines: z.object({ HEALTH: bps.optional(), MOTOR: bps.optional(), CLIMATE: bps.optional() }).strict(),
   commissionBps: bps,
   reinsurers: z.array(z.object({ code, name: z.string().min(2).max(120), shareBps: bps })).min(1).max(12),
 }).strict().superRefine((t, ctx) => {
@@ -28,7 +28,7 @@ export const layoutSchema = z.object({
     /** MOVEMENT: what happened in the quarter. BALANCE: where things stood on its last day. */
     measure: z.enum(['MOVEMENT', 'BALANCE']),
     /** CREDIT shows income and debts as positive figures, DEBIT shows costs and property as positive. */
-    side: z.enum(['CREDIT', 'DEBIT']), businessLine: z.enum(['HEALTH', 'MOTOR', 'LIFE']).optional(),
+    side: z.enum(['CREDIT', 'DEBIT']), businessLine: z.enum(['HEALTH', 'MOTOR', 'LIFE', 'CLIMATE']).optional(),
   })).min(1).max(60),
 }).strict().refine((l) => new Set(l.lines.map((x) => x.code)).size === l.lines.length, 'A line code is used twice');
 export type ReturnLayout = z.infer<typeof layoutSchema>;
@@ -36,6 +36,10 @@ export type ReturnLayout = z.infer<typeof layoutSchema>;
 const paisa = z.number().int().min(1);
 export const walletLimitsSchema = z.object({ perPaymentPaisa: paisa, perWalletDayPaisa: paisa, perDayPaisa: paisa }).strict()
   .refine((l) => l.perPaymentPaisa <= l.perWalletDayPaisa && l.perWalletDayPaisa <= l.perDayPaisa, 'One payment fits into the day of a wallet, and that into the day of the company');
+
+/** The most we can lose in one event (ADR-024). Sales stop before any of these is passed. */
+export const climateCeilingsSchema = z.object({ perAreaPaisa: paisa, perFloodPaisa: paisa, perQuakePaisa: paisa }).strict()
+  .refine((c) => c.perAreaPaisa <= c.perFloodPaisa && c.perAreaPaisa <= c.perQuakePaisa, 'One area cannot lose more than the whole event');
 
 /** Rules with a start date that need two signatures (ADR-019). Everything here can be replaced without new code. */
 export const SETTINGS = {
@@ -46,6 +50,7 @@ export const SETTINGS = {
   TREATY: treatySchema,
   RETURN_LAYOUT: layoutSchema,
   WALLET_LIMITS: walletLimitsSchema,
+  CLIMATE_CEILINGS: climateCeilingsSchema,
 } as const;
 export type SettingKey = keyof typeof SETTINGS;
 export type SettingValue<K extends SettingKey> = z.output<(typeof SETTINGS)[K]>;
@@ -57,19 +62,20 @@ export async function settingAt<K extends SettingKey>(tx: Tx, tenantId: string, 
   return s ? { id: s.id, versionNo: s.versionNo, effectiveFrom: s.effectiveFrom, value: s.value as SettingValue<K> } : null;
 }
 
-const L = (code: string, label: string, labelBn: string, accounts: string[], measure: 'MOVEMENT' | 'BALANCE', side: 'CREDIT' | 'DEBIT', businessLine?: 'HEALTH' | 'MOTOR' | 'LIFE') => ({ code, label, labelBn, accounts, measure, side, ...(businessLine ? { businessLine } : {}) });
+const L = (code: string, label: string, labelBn: string, accounts: string[], measure: 'MOVEMENT' | 'BALANCE', side: 'CREDIT' | 'DEBIT', businessLine?: 'HEALTH' | 'MOTOR' | 'LIFE' | 'CLIMATE') => ({ code, label, labelBn, accounts, measure, side, ...(businessLine ? { businessLine } : {}) });
 /** Invented starting figures for the demo. An accountant, an actuary and a reinsurance broker replace them before real use. */
 export const STARTING_SETTINGS: { [K in SettingKey]: { value: SettingValue<K>; reason: string } } = {
   UNREPORTED_CLAIMS: { value: { HEALTH: 800, MOTOR: 1000 }, reason: 'Placeholder until an actuary sets it' },
   MINIMUM_RESERVE: { value: { HEALTH: 10000, MOTOR: 4000 }, reason: 'From press reports of a draft IDRA rule; shown for comparison only, to be confirmed' },
   EXPENSE_LIMIT: { value: { bps: null }, reason: 'Empty until the limit is confirmed with IDRA' },
   NON_LIFE_COMMISSION: { value: { allowed: true }, reason: 'Unchanged until counsel confirms whether brokers and banks may still be paid' },
-  TREATY: { value: { name: 'Demo quota share 2026', lines: { HEALTH: 3000, MOTOR: 5000 }, commissionBps: 2500, reinsurers: [{ code: 'DEMO_STATE_RE', name: 'Demo State Reinsurer', shareBps: 5000 }, { code: 'DEMO_ASIA_RE', name: 'Demo Asia Re', shareBps: 5000 }] }, reason: 'Invented treaty for the demo' },
+  TREATY: { value: { name: 'Demo quota share 2026', lines: { HEALTH: 3000, MOTOR: 5000, CLIMATE: 2000 }, commissionBps: 2500, reinsurers: [{ code: 'DEMO_STATE_RE', name: 'Demo State Reinsurer', shareBps: 5000 }, { code: 'DEMO_ASIA_RE', name: 'Demo Asia Re', shareBps: 5000 }] }, reason: 'Invented treaty for the demo' },
   WALLET_LIMITS: { value: { perPaymentPaisa: 50_000_00, perWalletDayPaisa: 100_000_00, perDayPaisa: 50_000_000_00 }, reason: 'Placeholder until the wallet contracts and Bangladesh Bank limits are confirmed' },
+  CLIMATE_CEILINGS: { value: { perAreaPaisa: 60_000_000_00, perFloodPaisa: 100_000_000_00, perQuakePaisa: 100_000_000_00 }, reason: 'Placeholder until the cover above a limit is signed and the board accepts the loss we keep' },
   RETURN_LAYOUT: {
     reason: 'Our own layout. The official IDRA form was not found and must replace it',
     value: { name: 'Quarterly summary (our own layout)', lines: [
-      L('1.1', 'Premium written, health', 'লিখিত প্রিমিয়াম, স্বাস্থ্য', ['4000'], 'MOVEMENT', 'CREDIT', 'HEALTH'), L('1.2', 'Premium written, motor', 'লিখিত প্রিমিয়াম, মোটর', ['4000'], 'MOVEMENT', 'CREDIT', 'MOTOR'), L('1.3', 'Premium written, life', 'লিখিত প্রিমিয়াম, জীবন', ['4000'], 'MOVEMENT', 'CREDIT', 'LIFE'),
+      L('1.1', 'Premium written, health', 'লিখিত প্রিমিয়াম, স্বাস্থ্য', ['4000'], 'MOVEMENT', 'CREDIT', 'HEALTH'), L('1.2', 'Premium written, motor', 'লিখিত প্রিমিয়াম, মোটর', ['4000'], 'MOVEMENT', 'CREDIT', 'MOTOR'), L('1.3', 'Premium written, life', 'লিখিত প্রিমিয়াম, জীবন', ['4000'], 'MOVEMENT', 'CREDIT', 'LIFE'), L('1.4', 'Premium written, climate', 'লিখিত প্রিমিয়াম, জলবায়ু', ['4000'], 'MOVEMENT', 'CREDIT', 'CLIMATE'),
       L('2.1', 'Premium passed to reinsurers', 'পুনর্বিমাকারীকে দেওয়া প্রিমিয়াম', ['4100'], 'MOVEMENT', 'DEBIT'), L('2.2', 'Earned premium before reinsurance', 'পুনর্বিমার আগে অর্জিত প্রিমিয়াম', ['4000', '4010'], 'MOVEMENT', 'CREDIT'), L('2.3', 'Earned premium after reinsurance', 'পুনর্বিমার পরে অর্জিত প্রিমিয়াম', ['4000', '4010', '4100', '4110'], 'MOVEMENT', 'CREDIT'),
       L('3.1', 'Claims before reinsurance', 'পুনর্বিমার আগে দাবি', ['5000', '5010'], 'MOVEMENT', 'DEBIT'), L('3.2', 'Claims after reinsurance', 'পুনর্বিমার পরে দাবি', ['5000', '5010', '5200', '5210'], 'MOVEMENT', 'DEBIT'),
       L('4.1', 'Commission and running costs', 'কমিশন ও পরিচালন ব্যয়', ['5100', '5110', '5300', '5310', '5320', '5390'], 'MOVEMENT', 'DEBIT'),

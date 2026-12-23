@@ -47,3 +47,34 @@ export function ChangeBars({ rows, testid }: { rows: { label: string; bps: numbe
       <div key={r.label} title={r.title}><span>{r.label}</span><span className="track" aria-hidden="true">{v !== 0 && <i style={{ width: `${half}%`, ...(v > 0 ? { left: '50%', background: 'var(--chart-2)', borderRadius: '0 4px 4px 0' } : { right: '50%', background: 'var(--chart-1)', borderRadius: '4px 0 0 4px' }) }} />}</span><strong className="num">{change(r.bps)}</strong></div>); })}</div>
   );
 }
+
+export interface Curve { name: string; points: { at: string; value: number }[] }
+/** One measurement over time against its line. Hover or the arrow keys read a moment; the table has the same numbers. */
+export function Levels({ title, curves, line, lineName, say, testid }: { title: string; curves: Curve[]; line: number; lineName: string; say: (v: number) => string; testid?: string }) {
+  const box = useRef<HTMLDivElement>(null), id = useId(); const [w, setW] = useState(640); const [on, setOn] = useState<number | null>(null);
+  useEffect(() => { const o = new ResizeObserver(([e]) => setW(Math.max(240, e.contentRect.width))); if (box.current) o.observe(box.current); return () => o.disconnect(); }, []);
+  const times = [...new Set(curves.flatMap((c) => c.points.map((p) => Date.parse(p.at))))].sort((a, b) => a - b), maps = curves.map((c) => new Map(c.points.map((p) => [Date.parse(p.at), p.value])));
+  if (!times.length) return <p className="muted">No measurements yet.</p>;
+  const all = curves.flatMap((c) => c.points.map((p) => p.value)), t = ticks(Math.min(...all, line) * 0.9, Math.max(...all, line)), lo = t[0], hi = t[t.length - 1], left = 56;
+  const y = (v: number) => TOP + ((hi - v) / (hi - lo)) * (H - TOP - FOOT), x = (at: number) => left + 6 + ((at - times[0]) / Math.max(1, times[times.length - 1] - times[0])) * (w - left - 14);
+  const when = (at: number, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }) => new Date(at).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', ...o }), marks = [0, 0.33, 0.66, 1].map((k) => times[Math.round(k * (times.length - 1))]);
+  const near = (px: number) => { let b = 0; times.forEach((a, i) => { if (Math.abs(x(a) - px) < Math.abs(x(times[b]) - px)) b = i; }); return b; }, full = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' } as const;
+  return (
+    <figure className="chart" ref={box} data-testid={testid} style={{ marginInline: 0 }}>
+      <figcaption id={id}><strong>{title}</strong></figcaption>
+      {curves.length > 1 && <ul className="legend">{curves.map((c, i) => <li key={c.name}><i style={{ background: COLOR[i] }} />{c.name}</li>)}</ul>}
+      <div style={{ position: 'relative' }}>
+        <svg height={H} viewBox={`0 0 ${w} ${H}`} role="img" aria-labelledby={id} tabIndex={0} onMouseLeave={() => setOn(null)} onBlur={() => setOn(null)} onFocus={() => setOn(times.length - 1)} onMouseMove={(e) => setOn(near(e.clientX - e.currentTarget.getBoundingClientRect().left))}
+          onKeyDown={(e) => { if (e.key === 'ArrowLeft') setOn(Math.max(0, (on ?? times.length) - 1)); if (e.key === 'ArrowRight') setOn(Math.min(times.length - 1, (on ?? -1) + 1)); }}>
+          {t.map((v) => <g key={v}><line x1={left} x2={w} y1={y(v)} y2={y(v)} stroke="var(--line)" /><text x={left - 8} y={y(v) + 4} textAnchor="end">{say(v)}</text></g>)}
+          <line x1={left} x2={w} y1={y(line)} y2={y(line)} stroke="var(--ink)" strokeWidth={1.5} strokeDasharray="6 4" /><text x={w - 4} y={y(line) - 6} textAnchor="end" style={{ fontWeight: 600, fill: 'var(--ink)' }}>{lineName} {say(line)}</text>
+          {curves.map((c, k) => <path key={c.name} d={c.points.map((p, i) => `${i ? 'L' : 'M'}${x(Date.parse(p.at)).toFixed(1)},${y(p.value).toFixed(1)}`).join('')} fill="none" stroke={COLOR[k]} strokeWidth={2} strokeLinejoin="round" />)}
+          {marks.filter((m, i) => marks.indexOf(m) === i).map((m, i, a) => <text key={m} x={x(m)} y={H - 6} textAnchor={i === 0 ? 'start' : i === a.length - 1 ? 'end' : 'middle'}>{when(m)}</text>)}
+          {on !== null && times[on] !== undefined && <g><line x1={x(times[on])} x2={x(times[on])} y1={TOP} y2={H - FOOT} stroke="var(--line-strong)" />{maps.map((m, k) => m.has(times[on]) && <circle key={k} cx={x(times[on])} cy={y(m.get(times[on])!)} r={4.5} fill={COLOR[k]} stroke="var(--surface)" strokeWidth={2} />)}</g>}
+        </svg>
+        {on !== null && times[on] !== undefined && <div className="tip" style={x(times[on]) > w / 2 ? { right: w - x(times[on]) + 10 } : { left: x(times[on]) + 10 }}><b>{when(times[on], full)}</b>{curves.map((c, k) => maps[k].has(times[on]) && <span key={c.name}><i style={{ background: COLOR[k] }} />{c.name} {say(maps[k].get(times[on])!)}</span>)}</div>}
+      </div>
+      <details><summary>The same numbers as a table</summary><div className="scroll" style={{ maxHeight: 260 }}><table><thead><tr><th>Time</th>{curves.map((c) => <th key={c.name} className="num">{c.name}</th>)}</tr></thead><tbody>{[...times].reverse().map((a) => <tr key={a}><td>{when(a, full)}</td>{maps.map((m, k) => <td key={k} className="num">{m.has(a) ? say(m.get(a)!) : ''}</td>)}</tr>)}</tbody></table></div></details>
+    </figure>
+  );
+}

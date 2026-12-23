@@ -13,6 +13,7 @@ const nominees = z.object({ nominees: z.array(nominee).max(5) });
 const callbackBody = z.object({ providerRef: z.string(), status: z.enum(['SUCCESS', 'FAILED']), amount: z.number().int() });
 const decide = z.object({ decision: z.enum(['ACCEPT', 'DECLINE']), reason: z.string().min(3).max(300) });
 const group = z.object({ csv: z.string().min(5).max(60000), plan: z.enum(['BASIC', 'STANDARD', 'PREMIUM']).default('BASIC'), paymentFrequency: z.enum(['ANNUAL', 'QUARTERLY']).optional() });
+const families = z.object({ csv: z.string().min(5).max(600000), code: z.string().max(60), area: z.string().max(60), payout: z.string().max(20), familiesAgreed: z.literal(true) });
 const uuid = new ParseUUIDPipe();
 
 /** Customer self-service: proposal, payment, my policies, free-look cancel, nominee endorsement, consent ledger. */
@@ -70,6 +71,9 @@ export class PolicyAdminController {
   group(@Auth() a: AuthContext, @CorrelationId() c: string, @Body(new ZodPipe(group)) b: z.infer<typeof group>) { return this.svc.createGroup(a, c, b.csv, b.plan, b.paymentFrequency); }
   @Post('group-policies/:id/pay') @HttpCode(201) @Roles('CORPORATE_HR')
   groupPay(@Auth() a: AuthContext, @CorrelationId() c: string, @Param('id', uuid) id: string, @Body(new ZodPipe(pay)) b: z.infer<typeof pay>) { return this.svc.payGroup(a, c, id, b.provider); }
+  @Post('family-policies') @HttpCode(201) @Roles('CORPORATE_HR')
+  families(@Auth() a: AuthContext, @CorrelationId() c: string, @Body(new ZodPipe(families)) b: z.infer<typeof families>) { return this.svc.createFamilies(a, c, b); }
+  @Get('family-policies') @Roles('CORPORATE_HR') myFamilies(@Auth() a: AuthContext) { return this.svc.myFamilies(a); }
   @Get('group-policies') @Roles('CORPORATE_HR') groups(@Auth() a: AuthContext) { return this.svc.myGroups(a); }
   @Get('group-policies/:id/members') @Roles('CORPORATE_HR')
   members(@Auth() a: AuthContext, @Param('id', uuid) id: string) { return this.svc.groupMembers(a, id); }

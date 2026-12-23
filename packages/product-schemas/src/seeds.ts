@@ -240,6 +240,58 @@ export const termLifeSecure = (): ProductDefinitionInput => ({
 });
 
 const H = { age: 35, plan: 'SILVER' };
+interface ClimateSeed { code: string; name: { en: string; bn: string }; about: { en: string; bn: string }; areaInput: string; areaLabel: { en: string; bn: string }; areas: { code: string; en: string; bn: string; station: string; lines: Record<string, number>; floodedPct?: number; history: { years: number; crossed: number }; rateBps: number }[]; exclusion: { en: string; bn: string }; climate: Omit<Extract<ProductDefinitionInput, { line: 'CLIMATE' }>['climate'], 'areas' | 'areaInput'> }
+/** Invented places, stations, lines, histories and prices. An actuary and an official data source replace them before real use. */
+const FLOOD_CASH: ClimateSeed = {
+  code: 'FLOOD_CASH', name: { en: 'Flood Cash', bn: 'বন্যা ক্যাশ' }, about: { en: 'Pays a fixed amount when the river crosses the agreed line. No claim form, no survey.', bn: 'নদীর পানি নির্ধারিত সীমা পার হলে নির্দিষ্ট টাকা দেয়। কোনো ফর্ম বা জরিপ লাগে না।' },
+  areaInput: 'riverArea', areaLabel: { en: 'Flood: which area do you live in?', bn: 'বন্যা: আপনি কোন এলাকায় থাকেন?' },
+  areas: [
+    { code: 'NODIPUR', en: 'Nodipur', bn: 'নদীপুর', station: 'RIVER_NODIPUR', lines: { WARNING: 850, FLOOD: 850 }, floodedPct: 30, history: { years: 20, crossed: 3 }, rateBps: 800 },
+    { code: 'CHAR_SONALI', en: 'Char Sonali', bn: 'চর সোনালি', station: 'RIVER_SONALI', lines: { WARNING: 780, FLOOD: 780 }, floodedPct: 30, history: { years: 20, crossed: 5 }, rateBps: 1100 },
+  ],
+  exclusion: { en: 'Damage from rain or a flood that stays below the line. You can have damage and get nothing', bn: 'বৃষ্টি বা সীমার নিচে থাকা বন্যার ক্ষতি। আপনার ক্ষতি হলেও টাকা না পেতে পারেন' },
+  climate: { danger: 'FLOOD', waitingDays: 10, season: { from: '06-15', to: '10-15' }, minDaysLeft: 45, stopSalesWithin: 100, minSources: 1, maxAgeHours: 48, stages: [
+    { code: 'WARNING', name: { en: 'The river is forecast to cross the line', bn: 'পূর্বাভাস বলছে নদী সীমা পার হবে' }, when: 'FORECAST', sharePct: 40, release: 'TWO_PEOPLE' },
+    { code: 'FLOOD', name: { en: 'The river has crossed the line and land is under water', bn: 'নদী সীমা পার হয়েছে এবং জমি পানির নিচে' }, when: 'MEASURED', sharePct: 60, release: 'TWO_PEOPLE' } ] },
+};
+const QUAKE_CASH: ClimateSeed = {
+  code: 'DHAKA_QUAKE_CASH', name: { en: 'Dhaka Quake Cash', bn: 'ঢাকা ভূমিকম্প ক্যাশ' }, about: { en: 'Pays a fixed amount after strong shaking in your part of Dhaka. The first part comes by itself.', bn: 'ঢাকায় আপনার এলাকায় প্রবল কম্পনের পর নির্দিষ্ট টাকা দেয়। প্রথম অংশ নিজে থেকেই আসে।' },
+  areaInput: 'cityArea', areaLabel: { en: 'Earthquake: which part of Dhaka do you live in?', bn: 'ভূমিকম্প: আপনি ঢাকার কোন অংশে থাকেন?' },
+  areas: [
+    { code: 'DHAKA_NORTH', en: 'Dhaka North', bn: 'ঢাকা উত্তর', station: 'SHAKE_DHAKA_NORTH', lines: { FIRST: 70, REST: 70 }, history: { years: 50, crossed: 0 }, rateBps: 200 },
+    { code: 'DHAKA_SOUTH', en: 'Dhaka South', bn: 'ঢাকা দক্ষিণ', station: 'SHAKE_DHAKA_SOUTH', lines: { FIRST: 70, REST: 70 }, history: { years: 50, crossed: 0 }, rateBps: 220 },
+  ],
+  exclusion: { en: 'Shaking below the line. You can have damage and get nothing', bn: 'সীমার নিচের কম্পন। আপনার ক্ষতি হলেও টাকা না পেতে পারেন' },
+  climate: { danger: 'EARTHQUAKE', waitingDays: 3, season: null, stopSalesWithin: 20, minSources: 2, maxAgeHours: 72, stages: [
+    { code: 'FIRST', name: { en: 'Strong shaking, seen by two independent sources', bn: 'প্রবল কম্পন, দুটি আলাদা উৎসে ধরা পড়েছে' }, when: 'MEASURED', sharePct: 30, release: 'SIGNED_PLAN' },
+    { code: 'REST', name: { en: 'The shaking is confirmed after checking', bn: 'যাচাইয়ের পর কম্পন নিশ্চিত হয়েছে' }, when: 'MEASURED', sharePct: 70, release: 'TWO_PEOPLE' } ] },
+};
+function climate(o: ClimateSeed): ProductDefinitionInput {
+  const sums = { T5: taka(5000), T10: taka(10000), T20: taka(20000) };
+  return {
+    line: 'CLIMATE', code: o.code, name: o.name, description: o.about,
+    inputs: [
+      { key: o.areaInput, label: o.areaLabel, type: 'enum', options: o.areas.map((a) => ({ value: a.code, label: { en: a.en, bn: a.bn } })) },
+      { key: 'payout', label: { en: 'Amount you get', bn: 'আপনি যে টাকা পাবেন' }, type: 'enum', default: 'T10', options: [{ value: 'T5', label: { en: 'Tk 5,000', bn: '৳৫,০০০' } }, { value: 'T10', label: { en: 'Tk 10,000', bn: '৳১০,০০০' } }, { value: 'T20', label: { en: 'Tk 20,000', bn: '৳২০,০০০' } }] },
+      { key: 'families', label: { en: 'Families', bn: 'পরিবার' }, type: 'integer', min: 1, max: 5000, default: 1, hidden: true },
+    ],
+    coverages: [{ code: 'FIXED_CASH', name: { en: 'Fixed cash for each family', bn: 'প্রতি পরিবারের জন্য নির্দিষ্ট টাকা' }, limitBy: { input: 'payout', values: sums } }],
+    exclusions: [{ code: 'BELOW_LINE', text: o.exclusion }],
+    tables: [
+      { id: 'sum', columns: [{ name: 'payout', type: 'exact' }], rows: Object.entries(sums).map(([k, value]) => ({ key: { payout: k }, value })) },
+      { id: 'rate', columns: [{ name: 'area', type: 'exact' }], rows: o.areas.map((a) => ({ key: { area: a.code }, value: a.rateBps })) },
+    ],
+    rating: { steps: [
+      { id: 'net', label: { en: 'Price before VAT', bn: 'ভ্যাটের আগে দাম' }, expr: mul(bps({ lookup: ['sum', v('input.payout')] }, { lookup: ['rate', v(`input.${o.areaInput}`)] }), v('input.families')), show: true, component: 'NET' },
+      { id: 'vat', label: { en: 'VAT 15%', bn: 'ভ্যাট ১৫%' }, expr: pct(v('steps.net'), 15), show: true, component: 'VAT' },
+      { id: 'total', label: { en: 'Total', bn: 'মোট' }, expr: add(v('steps.net'), v('steps.vat')), show: true },
+    ] },
+    lifecycle: { paymentFrequencies: ['ANNUAL'], freeLookDays: 15, graceDays: 0, renewable: false },
+    documents: { proposal: [], claim: [] }, distribution: { channels: ['DIRECT'] },
+    climate: { ...o.climate, areaInput: o.areaInput, areas: o.areas.map((a) => ({ code: a.code, station: a.station, lines: a.lines, history: a.history, ...(a.floodedPct ? { floodedPct: a.floodedPct } : {}) })) },
+  };
+}
+
 export const SEED_PRODUCTS: SeedProduct[] = [
   { tenantCode: 'ALPHA', definition: healthFamilyShield(), tests: [
     { name: 'Single 35, Silver', input: H, expect: { status: 'OK', total: 954500, steps: { base: 830000, vat: 124500 }, decision: 'ACCEPT' } },
@@ -263,6 +315,13 @@ export const SEED_PRODUCTS: SeedProduct[] = [
   ] },
   { tenantCode: 'ALPHA', definition: motorBike(), tests: [
     { name: 'Tk 2 lakh, 150cc, 2 yrs', input: { vehicleValue: 20000000, engineCc: 150, vehicleAgeYears: 2 }, expect: { steps: { base: 700000, net: 700000, vat: 105000 }, total: 805000 } },
+  ] },
+  { tenantCode: 'ALPHA', definition: climate(FLOOD_CASH), tests: [
+    { name: 'Tk 10,000, one family, Nodipur', input: { riverArea: 'NODIPUR', payout: 'T10', families: 1 }, expect: { steps: { net: 80000, vat: 12000 }, total: 92000 } },
+    { name: 'Tk 20,000, 100 families, Char Sonali', input: { riverArea: 'CHAR_SONALI', payout: 'T20', families: 100 }, expect: { steps: { net: 22000000 }, total: 25300000 } },
+  ] },
+  { tenantCode: 'ALPHA', definition: climate(QUAKE_CASH), tests: [
+    { name: 'Tk 20,000, one family', input: { cityArea: 'DHAKA_NORTH', payout: 'T20', families: 1 }, expect: { steps: { net: 40000, vat: 6000 }, total: 46000 } },
   ] },
   { tenantCode: 'BETA', definition: termLifeSecure(), tests: [
     { name: 'Age 30, Tk 25 lakh, 20 years', input: { age: 30, sumAssured: 250000000, termYears: 20 }, expect: { steps: { base: 450000, termAdj: 472500, net: 522500 }, total: 522500, decision: 'ACCEPT' } },

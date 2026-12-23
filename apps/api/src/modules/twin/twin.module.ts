@@ -36,7 +36,7 @@ export class TwinService implements OnModuleDestroy {
         await tx.simulation.update({ where: { id: old.id }, data: { status: 'FAILED', error: 'Interrupted', finishedAt: new Date() } });
       }
       const live = await tx.productVersion.findMany({ where: { status: 'LIVE' } }), products = live.map((v) => validateDefinition(v.definition)).flatMap((r) => (r.ok ? [r.definition] : []));
-      if (!products.some((p) => p.line !== 'LIFE')) throw new BadRequestException('No live health or motor product to simulate');
+      if (!products.some((p) => p.line === 'HEALTH' || p.line === 'MOTOR')) throw new BadRequestException('No live health or motor product to simulate');
       const treaty = (await settingAt(tx, tenantId, 'TREATY', now))?.value;
       const input: TwinInput = { ...b, products, treaty: { cedeBps: treaty?.lines ?? {}, commissionBps: treaty?.commissionBps ?? 0 } };
       const row = await tx.simulation.create({ data: { tenantId, scenario: b.scenario, seed: b.seed, params: { households: b.households, years: b.years, treaty: input.treaty, products: products.map((p) => p.code) } as Prisma.InputJsonValue, status: 'RUNNING', createdByUserId: a.userId } });
