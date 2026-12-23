@@ -29,7 +29,7 @@ export default function DemoDirector() {
       <section className="card"><h2>Business clock</h2>
         <p data-testid="clock">Business time: {clock || '…'}</p>
         <div className="row"><label htmlFor="days">Advance by days</label><input id="days" type="number" value={days} onChange={(e) => setDays(Number(e.target.value))} />
-          <button disabled={busy} onClick={() => void run('Clock advanced', () => api('/v1/demo/clock/advance', { method: 'POST', body: { tenantId: null, days } }))}>Advance</button>
+          <button disabled={busy} onClick={() => void run('Clock advanced', () => api('/v1/demo/clock/advance', { method: 'POST', body: { days } }))}>Advance</button>
           <button disabled={busy} onClick={() => void run('Clock reset', () => api('/v1/demo/clock/reset', { method: 'POST', body: {} }))}>Back to today</button></div>
       </section>
       <section className="card"><h2>Embedded partner demo</h2>

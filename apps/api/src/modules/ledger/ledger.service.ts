@@ -1,13 +1,16 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { assertBalanced, credit, debit, entry, reversal, type LedgerLineInput, type PremiumSplit } from '@rokkhok/kernel';
+import { assertBalanced, credit, dayOf, debit, entry, monthOf, reversal, shiftMonth, startOf, type LedgerLineInput, type PremiumSplit } from '@rokkhok/kernel';
 import { Prisma } from '@prisma/client';
 import { PrismaService, type Tx } from '../../platform/prisma/prisma.service';
 import { ACCOUNTS as A } from './chart';
 
 export type EntryKind = 'PREMIUM_RECEIVED' | 'PREMIUM_BILLED' | 'INSTALMENT_RECEIVED' | 'PREMIUM_WRITTEN_OFF' | 'ENDORSEMENT_CREDIT' | 'REFUND_PAID' | 'COMMISSION_ACCRUED' | 'COMMISSION_CLAWED_BACK'
-  | 'RESERVE_CHANGED' | 'CLAIM_APPROVED' | 'CLAIM_PAID' | 'REVERSAL';
+  | 'RESERVE_CHANGED' | 'CLAIM_APPROVED' | 'CLAIM_PAID' | 'REVERSAL'
+  | 'MONTH_END_PREMIUM' | 'MONTH_END_COMMISSION' | 'MONTH_END_UNREPORTED' | 'MONTH_END_REINSURANCE' | 'YEAR_END' | 'JOURNAL' | 'RI_CEDED' | 'RI_SETTLED';
+/** Entries made by the close itself. Management figures of a year leave YEAR_END out: it only moves the result to equity. */
+export type LedgerLine = LedgerLineInput & { businessLine?: string; cohort?: number | null };
 export interface PostInput {
-  tenantId: string; kind: EntryKind; at: Date; description: string; source: { type: string; id: string }; lines: LedgerLineInput[]; businessLine: string; cohort?: number | null;
+  tenantId: string; kind: EntryKind; at: Date; description: string; source: { type: string; id: string }; lines: LedgerLine[]; businessLine: string; cohort?: number | null;
   policyId?: string; claimId?: string; decisionId?: string; reversesEntryId?: string; correlationId?: string;
 }
 export type Money = { policyId: string; tenantId: string; businessLine: string; fund: string; cohort: number; at: Date; cid?: string };
@@ -27,15 +30,21 @@ export class LedgerService {
     assertBalanced(p.lines);
     // Same lock as the insurer's audit chain: one lock per insurer means the two can never deadlock each other.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${p.tenantId}))`;
+    // A closed month is final. Something that belongs to it goes into the next open month and says so (ADR-019).
+    const closed = await this.closedTo(tx, p.tenantId);
+    if (closed && monthOf(p.at) <= closed) p = { ...p, at: startOf(shiftMonth(closed, 1)), description: `${p.description} (belongs to ${dayOf(p.at)})` };
     const last = await tx.ledgerEntry.findFirst({ where: { tenantId: p.tenantId }, orderBy: { seq: 'desc' }, select: { seq: true } });
     return tx.ledgerEntry.create({
       data: {
         tenantId: p.tenantId, seq: (last?.seq ?? 0) + 1, entryDate: p.at, kind: p.kind, description: p.description, sourceType: p.source.type, sourceId: p.source.id,
         policyId: p.policyId, claimId: p.claimId, decisionId: p.decisionId, reversesEntryId: p.reversesEntryId, correlationId: p.correlationId,
-        lines: { create: p.lines.map((l, i) => ({ lineNo: i + 1, debitPaisa: BigInt(l.debit), creditPaisa: BigInt(l.credit), fund: l.fund, businessLine: p.businessLine, cohort: p.cohort, account: { connect: { tenantId_code: { tenantId: p.tenantId, code: l.account } } } })) },
+        lines: { create: p.lines.map((l, i) => ({ lineNo: i + 1, debitPaisa: BigInt(l.debit), creditPaisa: BigInt(l.credit), fund: l.fund, businessLine: l.businessLine ?? p.businessLine, cohort: l.cohort === undefined ? p.cohort : l.cohort, account: { connect: { tenantId_code: { tenantId: p.tenantId, code: l.account } } } })) },
       },
     });
   }
+
+  /** The last closed month, or null while nothing is closed. */
+  async closedTo(tx: Tx, tenantId: string) { return (await tx.accountingPeriod.findFirst({ where: { tenantId, status: 'CLOSED' }, orderBy: { month: 'desc' }, select: { month: true } }))?.month ?? null; }
 
   // ---- what happens in the business, as entries ----
   premiumReceived(tx: Tx, m: Money, s: PremiumSplit, paymentId: string, ref: string, decisionId?: string) {
@@ -131,6 +140,15 @@ export class LedgerService {
     });
   }
 
+  /** The same checks inside a transaction that is about to close a month. The trial balance itself is one of them. */
+  async checksIn(tx: Tx) {
+    const sums = await tx.$queryRaw<{ code: string; fund: string; v: bigint }[]>`SELECT account_code AS code, fund, sum(debit_paisa - credit_paisa)::bigint AS v FROM ledger_line GROUP BY 1, 2`;
+    const bal = new Map<string, number>(), funds = new Map<string, number>();
+    for (const s of sums) { bal.set(s.code, (bal.get(s.code) ?? 0) + Number(s.v)); funds.set(s.fund, (funds.get(s.fund) ?? 0) + Number(s.v)); }
+    const off = [...funds.values()].reduce((t, v) => t + Math.abs(v), 0);
+    return [{ name: 'The books balance in every fund', booksPaisa: off, operationsPaisa: 0, ok: off === 0 }, ...(await this.controls(tx, bal))];
+  }
+
   /** Do the books agree with the operational tables? A break here means some flow moved money without an entry. */
   private async controls(tx: Tx, bal: Map<string, number>) {
     const pay = await tx.payment.aggregate({ where: { status: { in: ['CAPTURED', 'REFUNDED'] } }, _sum: { amountPaisa: true, refundedPaisa: true } });
@@ -139,16 +157,23 @@ export class LedgerService {
     const res = await tx.claimReserve.aggregate({ _sum: { changePaisa: true } });
     const com = await tx.commissionAccrual.aggregate({ _sum: { amountPaisa: true } });
     const n = (v: bigint | null | undefined) => Number(v ?? 0);
+    const ceded = await tx.riCession.aggregate({ _sum: { premiumPaisa: true, commissionPaisa: true, incurredPaisa: true, paidPaisa: true } });
+    const settled = await tx.reinsurerStatement.aggregate({ where: { status: 'SETTLED' }, _sum: { premiumPaisa: true, commissionPaisa: true, claimsPaisa: true, balancePaisa: true } });
+    const journals = (await tx.journalRequest.findMany({ where: { status: 'POSTED' }, select: { lines: true } })).flatMap((j) => j.lines as unknown as { account: string; debitPaisa: number; creditPaisa: number }[]).filter((l) => l.account === A.CASH).reduce((s, l) => s + l.debitPaisa - l.creditPaisa, 0);
+    const [c, st] = [ceded._sum, settled._sum];
     const released = n(dis.find((d) => d.status === 'RELEASED')?._sum.amountPaisa), all = dis.reduce((s, d) => s + n(d._sum.amountPaisa), 0);
     const of = (kind: string, ...st: string[]) => owed.filter((o) => o.kind === kind && st.includes(o.status)).reduce((s, o) => s + n(o._sum.totalPaisa), 0);
     const row = (name: string, books: number, operations: number) => ({ name, booksPaisa: books, operationsPaisa: operations, ok: books === operations });
     return [
-      row('Cash = premiums received − refunds − claims paid', bal.get(A.CASH) ?? 0, n(pay._sum.amountPaisa) - n(pay._sum.refundedPaisa) - released - of('REFUND', 'PAID')),
+      row('Cash = premiums received − refunds − claims paid ± journals and reinsurers', bal.get(A.CASH) ?? 0, n(pay._sum.amountPaisa) - n(pay._sum.refundedPaisa) - released - of('REFUND', 'PAID') + journals - n(st.balancePaisa)),
       row('Premium receivable = instalments still due', bal.get(A.PREMIUM_RECEIVABLE) ?? 0, of('PREMIUM', 'DUE')),
       row('Refunds payable = refunds not yet released', -(bal.get(A.REFUNDS_PAYABLE) ?? 0), of('REFUND', 'DUE', 'PENDING_RELEASE')),
       row('Claims reserve = case reserves of open claims', -(bal.get(A.CLAIMS_RESERVE) ?? 0), n(res._sum.changePaisa)),
       row('Claims payable = approved payouts not yet released', -(bal.get(A.CLAIMS_PAYABLE) ?? 0), all - released),
       row('Commission payable = commission statements', -(bal.get(A.COMMISSION_PAYABLE) ?? 0), n(com._sum.amountPaisa)),
+      row('Payable to reinsurers = premium passed on − their commission, not yet settled', -(bal.get(A.RI_PAYABLE) ?? 0), n(c.premiumPaisa) - n(c.commissionPaisa) - n(st.premiumPaisa) + n(st.commissionPaisa)),
+      row('Reinsurers’ share of open claims = their part of claims not yet paid', bal.get(A.RI_CLAIMS) ?? 0, n(c.incurredPaisa) - n(c.paidPaisa)),
+      row('Due from reinsurers = their part of claims paid, not yet settled', bal.get(A.RI_RECOVERABLE) ?? 0, n(c.paidPaisa) - n(st.claimsPaisa)),
     ];
   }
 

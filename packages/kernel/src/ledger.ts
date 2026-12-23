@@ -24,7 +24,7 @@ export function assertBalanced(lines: LedgerLineInput[]): void {
 }
 
 /** Builds an entry, dropping zero lines (a life premium has no VAT line), and checks that it balances. */
-export function entry(...lines: LedgerLineInput[]): LedgerLineInput[] {
+export function entry<T extends LedgerLineInput>(...lines: T[]): T[] {
   const out = lines.filter((l) => l.debit !== 0 || l.credit !== 0);
   assertBalanced(out);
   return out;

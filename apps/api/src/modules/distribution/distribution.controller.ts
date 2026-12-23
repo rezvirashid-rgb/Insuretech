@@ -9,7 +9,7 @@ import { RenewalsService } from './renewals.service';
 
 const uuid = new ParseUUIDPipe();
 const nominee = z.object({ name: z.string().min(2).max(100), relation: z.string().min(2).max(30), sharePct: z.number().int().min(1).max(100), dob: z.string().optional(), appointeeName: z.string().max(100).optional() });
-const sale = z.object({ customerMobile: z.string().regex(/^\+8801\d{9}$/), quoteId: z.string().uuid(), nid: z.string().min(10).max(17), dob: z.string(), insured: z.record(z.unknown()).default({}), nominees: z.array(nominee).max(6).default([]), consentAccepted: z.boolean(), customerConfirmed: z.boolean() });
+const sale = z.object({ customerMobile: z.string().regex(/^\+8801\d{9}$/), quoteId: z.string().uuid(), nid: z.string().min(10).max(17), dob: z.string(), insured: z.record(z.string(), z.unknown()).default({}), nominees: z.array(nominee).max(6).default([]), consentAccepted: z.boolean(), customerConfirmed: z.boolean() });
 const pay = z.object({ provider: z.enum(['BKASH', 'NAGAD', 'SSLCOMMERZ']) });
 const status = z.object({ status: z.enum(['ACTIVE', 'SUSPENDED']) });
 const SELLERS = ['AGENT', 'BANK_RM', 'BROKER_USER'] as const;

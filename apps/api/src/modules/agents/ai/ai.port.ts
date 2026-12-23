@@ -1,4 +1,4 @@
-import type { z } from 'zod/v4';
+import type { z } from 'zod';
 
 /**
  * AiPort (ADR-014). The model only ever fills in a form: text in, one typed object out. It holds no tools and

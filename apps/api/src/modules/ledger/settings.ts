@@ -1,0 +1,74 @@
+import { checkQuotaShare } from '@rokkhok/kernel';
+import { z } from 'zod';
+import type { Tx } from '../../platform/prisma/prisma.service';
+import { CHART } from './chart';
+
+const bps = z.number().int().min(0).max(10000);
+const code = z.string().regex(/^[A-Z0-9_]{2,30}$/);
+
+export const treatySchema = z.object({
+  name: z.string().min(3).max(120),
+  /** Percent passed on, per line of business. A line that is not here stays with us in full. */
+  lines: z.object({ HEALTH: bps.optional(), MOTOR: bps.optional() }).strict(),
+  commissionBps: bps,
+  reinsurers: z.array(z.object({ code, name: z.string().min(2).max(120), shareBps: bps })).min(1).max(12),
+}).strict().superRefine((t, ctx) => {
+  const lines = Object.values(t.lines).filter((v) => v !== undefined);
+  if (!lines.length) ctx.addIssue({ code: 'custom', message: 'The treaty covers no line of business' });
+  for (const cedeBps of lines) { const e = checkQuotaShare({ cedeBps, commissionBps: t.commissionBps, reinsurers: t.reinsurers }); if (e) { ctx.addIssue({ code: 'custom', message: e }); break; } }
+});
+export type Treaty = z.infer<typeof treatySchema>;
+
+const accounts = CHART.map((c) => c.code);
+export const layoutSchema = z.object({
+  name: z.string().min(3).max(120),
+  lines: z.array(z.object({
+    code: z.string().regex(/^[A-Z0-9.]{1,10}$/), label: z.string().min(2).max(160), labelBn: z.string().min(2).max(160),
+    accounts: z.array(z.string().refine((a) => accounts.includes(a), 'Unknown account')).min(1),
+    /** MOVEMENT: what happened in the quarter. BALANCE: where things stood on its last day. */
+    measure: z.enum(['MOVEMENT', 'BALANCE']),
+    /** CREDIT shows income and debts as positive figures, DEBIT shows costs and property as positive. */
+    side: z.enum(['CREDIT', 'DEBIT']), businessLine: z.enum(['HEALTH', 'MOTOR', 'LIFE']).optional(),
+  })).min(1).max(60),
+}).strict().refine((l) => new Set(l.lines.map((x) => x.code)).size === l.lines.length, 'A line code is used twice');
+export type ReturnLayout = z.infer<typeof layoutSchema>;
+
+/** Rules with a start date that need two signatures (ADR-019). Everything here can be replaced without new code. */
+export const SETTINGS = {
+  UNREPORTED_CLAIMS: z.object({ HEALTH: bps, MOTOR: bps }).strict(),
+  MINIMUM_RESERVE: z.object({ HEALTH: bps, MOTOR: bps }).strict(),
+  EXPENSE_LIMIT: z.object({ bps: bps.nullable() }).strict(),
+  NON_LIFE_COMMISSION: z.object({ allowed: z.boolean() }).strict(),
+  TREATY: treatySchema,
+  RETURN_LAYOUT: layoutSchema,
+} as const;
+export type SettingKey = keyof typeof SETTINGS;
+export type SettingValue<K extends SettingKey> = z.output<(typeof SETTINGS)[K]>;
+export const SETTING_KEYS = Object.keys(SETTINGS) as [SettingKey, ...SettingKey[]];
+
+/** The approved version that applied on a date. Null when nobody has set one. */
+export async function settingAt<K extends SettingKey>(tx: Tx, tenantId: string, key: K, at: Date): Promise<{ id: string; versionNo: number; effectiveFrom: Date; value: SettingValue<K> } | null> {
+  const s = await tx.datedSetting.findFirst({ where: { tenantId, key, status: 'APPROVED', effectiveFrom: { lte: at } }, orderBy: [{ effectiveFrom: 'desc' }, { versionNo: 'desc' }] });
+  return s ? { id: s.id, versionNo: s.versionNo, effectiveFrom: s.effectiveFrom, value: s.value as SettingValue<K> } : null;
+}
+
+const L = (code: string, label: string, labelBn: string, accounts: string[], measure: 'MOVEMENT' | 'BALANCE', side: 'CREDIT' | 'DEBIT', businessLine?: 'HEALTH' | 'MOTOR' | 'LIFE') => ({ code, label, labelBn, accounts, measure, side, ...(businessLine ? { businessLine } : {}) });
+/** Invented starting figures for the demo. An accountant, an actuary and a reinsurance broker replace them before real use. */
+export const STARTING_SETTINGS: { [K in SettingKey]: { value: SettingValue<K>; reason: string } } = {
+  UNREPORTED_CLAIMS: { value: { HEALTH: 800, MOTOR: 1000 }, reason: 'Placeholder until an actuary sets it' },
+  MINIMUM_RESERVE: { value: { HEALTH: 10000, MOTOR: 4000 }, reason: 'From press reports of a draft IDRA rule; shown for comparison only, to be confirmed' },
+  EXPENSE_LIMIT: { value: { bps: null }, reason: 'Empty until the limit is confirmed with IDRA' },
+  NON_LIFE_COMMISSION: { value: { allowed: true }, reason: 'Unchanged until counsel confirms whether brokers and banks may still be paid' },
+  TREATY: { value: { name: 'Demo quota share 2026', lines: { HEALTH: 3000, MOTOR: 5000 }, commissionBps: 2500, reinsurers: [{ code: 'DEMO_STATE_RE', name: 'Demo State Reinsurer', shareBps: 5000 }, { code: 'DEMO_ASIA_RE', name: 'Demo Asia Re', shareBps: 5000 }] }, reason: 'Invented treaty for the demo' },
+  RETURN_LAYOUT: {
+    reason: 'Our own layout. The official IDRA form was not found and must replace it',
+    value: { name: 'Quarterly summary (our own layout)', lines: [
+      L('1.1', 'Premium written, health', 'লিখিত প্রিমিয়াম, স্বাস্থ্য', ['4000'], 'MOVEMENT', 'CREDIT', 'HEALTH'), L('1.2', 'Premium written, motor', 'লিখিত প্রিমিয়াম, মোটর', ['4000'], 'MOVEMENT', 'CREDIT', 'MOTOR'), L('1.3', 'Premium written, life', 'লিখিত প্রিমিয়াম, জীবন', ['4000'], 'MOVEMENT', 'CREDIT', 'LIFE'),
+      L('2.1', 'Premium passed to reinsurers', 'পুনর্বিমাকারীকে দেওয়া প্রিমিয়াম', ['4100'], 'MOVEMENT', 'DEBIT'), L('2.2', 'Earned premium before reinsurance', 'পুনর্বিমার আগে অর্জিত প্রিমিয়াম', ['4000', '4010'], 'MOVEMENT', 'CREDIT'), L('2.3', 'Earned premium after reinsurance', 'পুনর্বিমার পরে অর্জিত প্রিমিয়াম', ['4000', '4010', '4100', '4110'], 'MOVEMENT', 'CREDIT'),
+      L('3.1', 'Claims before reinsurance', 'পুনর্বিমার আগে দাবি', ['5000', '5010'], 'MOVEMENT', 'DEBIT'), L('3.2', 'Claims after reinsurance', 'পুনর্বিমার পরে দাবি', ['5000', '5010', '5200', '5210'], 'MOVEMENT', 'DEBIT'),
+      L('4.1', 'Commission and running costs', 'কমিশন ও পরিচালন ব্যয়', ['5100', '5110', '5300', '5310', '5320', '5390'], 'MOVEMENT', 'DEBIT'),
+      L('5.1', 'Unearned premium held', 'অনর্জিত প্রিমিয়ামের সঞ্চিতি', ['2400'], 'BALANCE', 'CREDIT'), L('5.2', 'Reserve for reported claims', 'জানানো দাবির সঞ্চিতি', ['2320', '2300'], 'BALANCE', 'CREDIT'), L('5.3', 'Reserve for claims not yet reported', 'এখনো না জানানো দাবির সঞ্চিতি', ['2330'], 'BALANCE', 'CREDIT'),
+      L('6.1', 'Cash at bank and wallets', 'ব্যাংক ও ওয়ালেটে নগদ', ['1000'], 'BALANCE', 'DEBIT'), L('6.2', 'Due from reinsurers', 'পুনর্বিমাকারীর কাছে পাওনা', ['1320'], 'BALANCE', 'DEBIT'), L('6.3', 'Payable to reinsurers', 'পুনর্বিমাকারীকে প্রদেয়', ['2500'], 'BALANCE', 'CREDIT'),
+    ] },
+  },
+};

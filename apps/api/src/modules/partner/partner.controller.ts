@@ -16,11 +16,11 @@ export class ApiKeyGuard implements CanActivate {
 const Client = createParamDecorator((_d: unknown, ctx: ExecutionContext) => ctx.switchToHttp().getRequest().apiClient as { id: string });
 const uuid = new ParseUUIDPipe();
 const nominee = z.object({ name: z.string().min(2).max(100), relation: z.string().min(2).max(30), sharePct: z.number().int().min(1).max(100), dob: z.string().optional(), appointeeName: z.string().max(100).optional() });
-const quoteIn = z.object({ line: z.enum(['HEALTH', 'MOTOR', 'LIFE']), input: z.record(z.unknown()) });
+const quoteIn = z.object({ line: z.enum(['HEALTH', 'MOTOR', 'LIFE']), input: z.record(z.string(), z.unknown()) });
 const bindIn = z.object({
   quoteId: z.string().uuid(),
   customer: z.object({ fullName: z.string().min(2).max(100), mobile: z.string().regex(/^\+8801\d{9}$/), nid: z.string().min(10).max(17), dob: z.string() }),
-  insured: z.record(z.unknown()).default({}), nominees: z.array(nominee).max(6).default([]), consentAccepted: z.boolean(), provider: z.enum(['BKASH', 'NAGAD', 'SSLCOMMERZ']).optional(),
+  insured: z.record(z.string(), z.unknown()).default({}), nominees: z.array(nominee).max(6).default([]), consentAccepted: z.boolean(), provider: z.enum(['BKASH', 'NAGAD', 'SSLCOMMERZ']).optional(),
 });
 const claimIn = z.object({ policyId: z.string().uuid(), customerMobile: z.string().regex(/^\+8801\d{9}$/), lossDate: z.string(), description: z.string().min(5).max(1000), photos: z.array(z.object({ name: z.string().max(100), sha256: z.string().regex(/^[0-9a-f]{64}$/), phash: z.string().regex(/^[0-9a-f]{16}$/).optional() })).min(1).max(12), garageOrgId: z.string().uuid().optional() });
 const clientIn = z.object({ name: z.string().min(2).max(80), webhookUrl: z.string().url().optional() });

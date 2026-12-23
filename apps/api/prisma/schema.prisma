@@ -1266,3 +1266,284 @@ model TariffItem {
   @@unique([tenantId, providerOrgId, code])
   @@map("tariff_item")
 }
+
+// ============================================================================
+// Release 3: finance, reinsurance, returns, replay, twin (ADR-019 to 022)
+// ============================================================================
+
+/// A rule with a start date that needed two signatures: treaty, reserve percentages, return layout, switches.
+model DatedSetting {
+  id               String    @id @default(uuid()) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  key              String
+  versionNo        Int       @map("version_no")
+  value            Json
+  effectiveFrom    DateTime  @map("effective_from")
+  status           String
+  reason           String
+  proposedByUserId String    @map("proposed_by_user_id") @db.Uuid
+  decidedByUserId  String?   @map("decided_by_user_id") @db.Uuid
+  decidedAt        DateTime? @map("decided_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  @@unique([tenantId, key, versionNo])
+  @@map("dated_setting")
+}
+
+/// One calendar month of the books (Dhaka time). CLOSED is final.
+model AccountingPeriod {
+  id               String    @id @default(uuid()) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  month            String
+  status           String
+  figures          Json
+  figuresHash      String    @map("figures_hash")
+  warnings         Json
+  note             String?
+  noteRunId        String?   @map("note_run_id") @db.Uuid
+  preparedByUserId String    @map("prepared_by_user_id") @db.Uuid
+  preparedAt       DateTime  @map("prepared_at")
+  closedByUserId   String?   @map("closed_by_user_id") @db.Uuid
+  closedAt         DateTime? @map("closed_at")
+  decisionId       String?   @map("decision_id") @db.Uuid
+  sealNo           Int?      @map("seal_no")
+
+  @@unique([tenantId, month])
+  @@map("accounting_period")
+}
+
+model JournalRequest {
+  id            String    @id @default(uuid()) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  forDate       DateTime  @map("for_date")
+  reason        String
+  /// [{ account, debitPaisa, creditPaisa }]
+  lines         Json
+  status        String
+  bankLineId    String?   @map("bank_line_id") @db.Uuid
+  /// Cash entries the bank line also pays for; the journal explains only the difference (a fee, for example).
+  matchEntryIds String[]  @map("match_entry_ids") @db.Uuid
+  makerUserId   String    @map("maker_user_id") @db.Uuid
+  checkerUserId String?   @map("checker_user_id") @db.Uuid
+  decidedAt     DateTime? @map("decided_at")
+  decisionId    String?   @map("decision_id") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  @@index([tenantId, status])
+  @@map("journal_request")
+}
+
+model BankStatement {
+  id               String   @id @default(uuid()) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  account          String
+  fileName         String   @map("file_name")
+  fromDate         DateTime @map("from_date")
+  toDate           DateTime @map("to_date")
+  sha256           String
+  lineCount        Int      @map("line_count")
+  importedByUserId String   @map("imported_by_user_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  lines BankLine[]
+
+  @@unique([tenantId, sha256])
+  @@map("bank_statement")
+}
+
+model BankLine {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  statementId String   @map("statement_id") @db.Uuid
+  lineNo      Int      @map("line_no")
+  bookedAt    DateTime @map("booked_at")
+  /// Positive is money in, negative is money out.
+  amountPaisa BigInt   @map("amount_paisa")
+  reference   String
+  description String
+  /// Same account, day, reference, text and amount, plus the count inside the file: a line in two overlapping files is stored once.
+  lineKey     String   @map("line_key")
+  status      String   @default("OPEN")
+  breakCode   String?  @map("break_code")
+
+  statement BankStatement @relation(fields: [statementId], references: [id])
+  matches   BankMatch[]
+
+  @@unique([tenantId, lineKey])
+  @@index([tenantId, status])
+  @@map("bank_line")
+}
+
+/// Which cash entries a bank line pays for. A cash entry can be used once.
+model BankMatch {
+  id              String   @id @default(uuid()) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  bankLineId      String   @map("bank_line_id") @db.Uuid
+  ledgerEntryId   String   @unique @map("ledger_entry_id") @db.Uuid
+  amountPaisa     BigInt   @map("amount_paisa")
+  method          String
+  decidedByUserId String?  @map("decided_by_user_id") @db.Uuid
+  runId           String?  @map("run_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  line BankLine @relation(fields: [bankLineId], references: [id])
+
+  @@index([bankLineId])
+  @@map("bank_match")
+}
+
+/// The nightly run that works through one finished day.
+model NightRun {
+  id              String    @id @default(uuid()) @db.Uuid
+  tenantId        String    @map("tenant_id") @db.Uuid
+  day             String
+  status          String
+  attempt         Int       @default(1)
+  startedByUserId String?   @map("started_by_user_id") @db.Uuid
+  steps           Json
+  exceptions      Json
+  startedAt       DateTime  @map("started_at")
+  finishedAt      DateTime? @map("finished_at")
+
+  @@unique([tenantId, day])
+  @@map("night_run")
+}
+
+/// The reinsurer's share of one ledger entry. Never changed: a reversed entry gets its own opposite row.
+model RiCession {
+  id              String   @id @default(uuid()) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  grossEntryId    String   @map("gross_entry_id") @db.Uuid
+  policyId        String   @map("policy_id") @db.Uuid
+  claimId         String?  @map("claim_id") @db.Uuid
+  treatyId        String   @map("treaty_id") @db.Uuid
+  reinsurer       String
+  businessLine    String   @map("business_line")
+  entryDate       DateTime @map("entry_date")
+  premiumPaisa    BigInt   @map("premium_paisa")
+  commissionPaisa BigInt   @map("commission_paisa")
+  incurredPaisa   BigInt   @map("incurred_paisa")
+  paidPaisa       BigInt   @map("paid_paisa")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@unique([grossEntryId, reinsurer])
+  @@index([tenantId, entryDate])
+  @@index([policyId])
+  @@map("ri_cession")
+}
+
+model ReinsurerStatement {
+  id              String    @id @default(uuid()) @db.Uuid
+  tenantId        String    @map("tenant_id") @db.Uuid
+  reinsurer       String
+  quarter         String
+  premiumPaisa    BigInt    @map("premium_paisa")
+  commissionPaisa BigInt    @map("commission_paisa")
+  claimsPaisa     BigInt    @map("claims_paisa")
+  /// Positive: we pay the reinsurer. Negative: the reinsurer pays us.
+  balancePaisa    BigInt    @map("balance_paisa")
+  status          String
+  letter          String?
+  letterRunId     String?   @map("letter_run_id") @db.Uuid
+  makerUserId     String    @map("maker_user_id") @db.Uuid
+  checkerUserId   String?   @map("checker_user_id") @db.Uuid
+  settledAt       DateTime? @map("settled_at")
+  providerRef     String?   @unique @map("provider_ref")
+  decisionId      String?   @map("decision_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@unique([tenantId, reinsurer, quarter])
+  @@map("reinsurer_statement")
+}
+
+model RegulatorReturn {
+  id               String    @id @default(uuid()) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  quarter          String
+  versionNo        Int       @map("version_no")
+  status           String
+  layoutId         String?   @map("layout_id") @db.Uuid
+  lines            Json
+  hash             String
+  notes            String?
+  notesRunId       String?   @map("notes_run_id") @db.Uuid
+  preparedByUserId String    @map("prepared_by_user_id") @db.Uuid
+  preparedAt       DateTime  @map("prepared_at")
+  signedByUserId   String?   @map("signed_by_user_id") @db.Uuid
+  signedAt         DateTime? @map("signed_at")
+  filedByUserId    String?   @map("filed_by_user_id") @db.Uuid
+  filedAt          DateTime? @map("filed_at")
+  sealNo           Int?      @map("seal_no")
+
+  @@unique([tenantId, quarter, versionNo])
+  @@map("regulator_return")
+}
+
+/// A draft product run over real past quotes, policies and claims. Publishing needs one for exactly this definition.
+model ProductReplay {
+  id               String   @id @default(uuid()) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  productVersionId String   @map("product_version_id") @db.Uuid
+  liveVersionId    String?  @map("live_version_id") @db.Uuid
+  definitionHash   String   @map("definition_hash")
+  report           Json
+  createdByUserId  String   @map("created_by_user_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  @@index([productVersionId])
+  @@map("product_replay")
+}
+
+/// Bangladesh in a box. Invented people; only totals are stored. Never evidence for a price.
+model Simulation {
+  id              String    @id @default(uuid()) @db.Uuid
+  tenantId        String    @map("tenant_id") @db.Uuid
+  scenario        String
+  seed            Int
+  params          Json
+  status          String
+  label           String    @default("INVENTED_DATA_NOT_FOR_PRICING")
+  result          Json?
+  error           String?
+  createdByUserId String    @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at")
+  finishedAt      DateTime? @map("finished_at")
+
+  @@index([tenantId, createdAt])
+  @@map("simulation")
+}
+
+model ComplianceFinding {
+  id          String    @id @default(uuid()) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  code        String
+  subjectKey  String    @map("subject_key")
+  severity    String
+  detail      Json
+  explanation String?
+  runId       String?   @map("run_id") @db.Uuid
+  firstSeenAt DateTime  @map("first_seen_at")
+  lastSeenAt  DateTime  @map("last_seen_at")
+  resolvedAt  DateTime? @map("resolved_at")
+
+  @@unique([tenantId, code, subjectKey])
+  @@map("compliance_finding")
+}
+
+/// The Challenger's second opinion on another agent's work.
+model Challenge {
+  id               String    @id @default(uuid()) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  originalRunId    String    @unique @map("original_run_id") @db.Uuid
+  agentCode        String    @map("agent_code")
+  challengerRunId  String?   @map("challenger_run_id") @db.Uuid
+  verdict          String
+  detail           Json
+  reviewedByUserId String?   @map("reviewed_by_user_id") @db.Uuid
+  reviewedAt       DateTime? @map("reviewed_at")
+  reviewNote       String?   @map("review_note")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  @@index([tenantId, verdict])
+  @@map("challenge")
+}

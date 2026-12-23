@@ -7,13 +7,13 @@ import { ProductsService, TRANSITION_NAMES } from './products.service';
 const L10n = z.object({ en: z.string().min(1), bn: z.string().optional() });
 const createBody = z.object({ definition: z.unknown() });
 const cloneBody = z.object({ code: z.string().regex(/^[A-Z0-9_]{3,40}$/), name: L10n.optional() });
-const overridesBody = z.object({ overrides: z.record(z.unknown()), changeNote: z.string().max(300).optional() });
+const overridesBody = z.object({ overrides: z.record(z.string(), z.unknown()), changeNote: z.string().max(300).optional() });
 const definitionBody = z.object({ definition: z.unknown() });
 const testBody = z.object({
-  name: z.string().min(1).max(120), input: z.record(z.unknown()),
-  expect: z.object({ status: z.enum(['OK', 'INVALID_INPUT', 'INELIGIBLE', 'RATING_ERROR']).optional(), total: z.number().int().optional(), steps: z.record(z.number().int()).optional(), decision: z.enum(['ACCEPT', 'REFER', 'DECLINE']).optional(), violations: z.array(z.string()).optional() }),
+  name: z.string().min(1).max(120), input: z.record(z.string(), z.unknown()),
+  expect: z.object({ status: z.enum(['OK', 'INVALID_INPUT', 'INELIGIBLE', 'RATING_ERROR']).optional(), total: z.number().int().optional(), steps: z.record(z.string(), z.number().int()).optional(), decision: z.enum(['ACCEPT', 'REFER', 'DECLINE']).optional(), violations: z.array(z.string()).optional() }),
 });
-const quoteBody = z.object({ input: z.record(z.unknown()) });
+const quoteBody = z.object({ input: z.record(z.string(), z.unknown()) });
 const transitionBody = z.object({ note: z.string().max(500).optional(), regulatoryApprovalRef: z.string().min(3).max(80).optional() }).default({});
 const MAKERS = ['PRODUCT_MANAGER', 'INSURER_ADMIN'] as const;
 const READERS = ['PRODUCT_MANAGER', 'INSURER_ADMIN', 'HEAD_OF_UNDERWRITING', 'UNDERWRITER', 'COMPLIANCE', 'EXECUTIVE'] as const;

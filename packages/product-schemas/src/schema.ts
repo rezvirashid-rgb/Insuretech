@@ -27,7 +27,7 @@ export const Coverage = z.object({
   name: L10n,
   limit: Paisa.nullable().optional(),
   /** limit varies with an enum input, e.g. plan => sum insured */
-  limitBy: z.object({ input: Key, values: z.record(Paisa) }).optional(),
+  limitBy: z.object({ input: Key, values: z.record(z.string(), Paisa) }).optional(),
   /** limit equals an input (e.g. life sum assured) */
   limitFromInput: Key.optional(),
   subLimits: z.array(z.object({ code: Code, name: L10n, limit: Paisa })).default([]),
@@ -47,7 +47,7 @@ export const RatingTable = z.object({
   id: Key,
   columns: z.array(z.object({ name: Key, type: z.enum(['exact', 'range']) })).min(1),
   rows: z.array(z.object({
-    key: z.record(z.union([z.string(), z.number(), z.boolean(), z.tuple([z.number(), z.number().nullable()])])),
+    key: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.tuple([z.number(), z.number().nullable()])])),
     value: z.number(),
   })).min(1),
   default: z.number().optional(),

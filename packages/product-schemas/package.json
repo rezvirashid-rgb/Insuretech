@@ -4,6 +4,6 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": { "build": "tsc -p tsconfig.json", "typecheck": "tsc --noEmit", "test": "vitest run", "lint": "echo ok" },
-  "dependencies": { "@rokkhok/rules": "workspace:*", "zod": "^3.24.0" },
+  "dependencies": { "@rokkhok/rules": "workspace:*", "zod": "^4.6.7" },
   "devDependencies": { "typescript": "^5.7.0", "vitest": "^2.1.0" }
 }

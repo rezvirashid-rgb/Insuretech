@@ -1,3 +1,4 @@
+import { settingAt } from '../ledger/settings';
 import type { Tx } from '../../platform/prisma/prisma.service';
 
 /** Commission in basis points on a base, rounded down to the paisa. Pure so it can be unit-tested. */
@@ -12,8 +13,10 @@ export async function ruleFor(tx: Tx, tenantId: string, line: string, type: stri
 }
 
 /** Accrues commission on the net premium (never on VAT or stamp duty) when a payment is captured. Blocked combinations (e.g. an individual non-life agent) accrue nothing. */
-export async function accrueCommission(tx: Tx, pol: { id: string; tenantId: string; line: string; intermediaryId: string | null; renewalOfId: string | null }, pay: { id: string }, netPaisa: number) {
+export async function accrueCommission(tx: Tx, pol: { id: string; tenantId: string; line: string; intermediaryId: string | null; renewalOfId: string | null }, pay: { id: string }, netPaisa: number, now: Date) {
   if (!pol.intermediaryId) return null;
+  // One switch for all non-life commission, in case the regulator ends it (licensing question 23).
+  if (pol.line !== 'LIFE' && (await settingAt(tx, pol.tenantId, 'NON_LIFE_COMMISSION', now))?.value.allowed === false) return null;
   const inter = await tx.intermediary.findUnique({ where: { id: pol.intermediaryId } });
   if (!inter || inter.status !== 'ACTIVE') return null;
   const rule = await ruleFor(tx, pol.tenantId, pol.line, inter.type);

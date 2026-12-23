@@ -91,7 +91,7 @@ export class BillingService {
       await this.ledger.premiumReceived(tx, m, s, pay.id, receipt.number, d.id);
       await this.changes.apply(tx, p, e, now, d.id, cid);
     } else await this.ledger.instalmentReceived(tx, m, s.total, pay.id, receipt.number);
-    const accrual = await accrueCommission(tx, p, pay, s.net);
+    const accrual = await accrueCommission(tx, p, pay, s.net, now);
     if (accrual) {
       await this.ledger.commissionAccrued(tx, m, n(accrual.amountPaisa), accrual.id);
       await this.audit.record(tx, { tenantId: p.tenantId, action: 'commission.accrued', entityType: 'commission_accrual', entityId: accrual.id, after: { amount: n(accrual.amountPaisa), rateBps: accrual.rateBps }, correlationId: cid });

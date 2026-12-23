@@ -165,7 +165,7 @@ export class PurchaseService {
       const money = { policyId: pol.id, tenantId: pay.tenantId, businessLine: pol.line, fund, cohort: cohortOf(start), at: now, cid };
       await this.ledger.premiumReceived(tx, money, paid, pay.id, receipt.number, issue.id);
       await this.ledger.premiumBilled(tx, money, later, issue.id);
-      const accrual = await accrueCommission(tx, pol, pay, paid.net);
+      const accrual = await accrueCommission(tx, pol, pay, paid.net, now);
       if (accrual) await this.ledger.commissionAccrued(tx, money, Number(accrual.amountPaisa), accrual.id);
       if (accrual) await this.audit.record(tx, { tenantId: pay.tenantId, action: 'commission.accrued', entityType: 'commission_accrual', entityId: accrual.id, after: { amount: Number(accrual.amountPaisa), rateBps: accrual.rateBps }, correlationId: cid });
       await this.audit.record(tx, { tenantId: pay.tenantId, action: 'payment.captured', entityType: 'payment', entityId: pay.id, after: { receipt: receipt.number }, correlationId: cid });

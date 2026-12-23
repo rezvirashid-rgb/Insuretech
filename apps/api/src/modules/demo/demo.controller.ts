@@ -11,7 +11,8 @@ import { PartnerService } from '../partner/partner.service';
 import { AuthService } from '../auth/auth.service';
 
 const loginAs = z.object({ userId: z.string().uuid(), membershipId: z.string().uuid().optional() });
-const advance = z.object({ tenantId: z.string().uuid().nullable().default(null), days: z.number().int().min(-3650).max(3650) });
+/** One clock for everyone: two insurers on different days would give one policyholder two different todays. */
+const advance = z.object({ days: z.number().int().min(-3650).max(3650) });
 
 /** Demo Director endpoints. Disabled (404) unless DEMO_MODE=true. Never enable in production. */
 @Controller('v1/demo')
@@ -62,8 +63,8 @@ export class DemoController {
   @Public() @Post('clock/advance') @HttpCode(200)
   async advanceClock(@Body(new ZodPipe(advance)) b: z.infer<typeof advance>) {
     this.guard();
-    await this.clock.advance(b.tenantId, b.days * 86400);
-    return { now: (await this.clock.now(b.tenantId)).toISOString() };
+    await this.clock.advance(null, b.days * 86400);
+    return { now: (await this.clock.now()).toISOString() };
   }
 
   @Public() @Post('clock/reset') @HttpCode(200)

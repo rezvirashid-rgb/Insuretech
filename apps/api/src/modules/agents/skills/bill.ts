@@ -1,4 +1,4 @@
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { toPaisa } from '@rokkhok/shared';
 import type { AiPort, AiReply, AiRequest } from '../ai/ai.port';
 

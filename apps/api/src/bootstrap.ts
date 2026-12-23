@@ -12,9 +12,9 @@ export async function createApp(): Promise<INestApplication> {
   const app = await NestFactory.create(AppModule, { logger: process.env.NODE_ENV === 'test' && !process.env.TEST_LOG ? false : ['log', 'warn', 'error'] });
   (app.getHttpAdapter().getInstance() as { disable(k: string): void }).disable('x-powered-by');
   app.use(correlationMiddleware);
-  // Only photo uploads may be larger than the normal 100 kB. Not named jsonParser, or Nest would skip its own parser.
-  const photo = json({ limit: '2.2mb' });
-  app.use('/v1/me/captures', function photoBody(req: Request, res: Response, next: NextFunction) { photo(req, res, next); });
+  // Only photos and bank statements may be larger than the normal 100 kB. Not named jsonParser, or Nest would skip its own parser.
+  const large = json({ limit: '2.2mb' });
+  app.use(['/v1/me/captures', '/v1/tenant/finance/bank/statements'], function largeBody(req: Request, res: Response, next: NextFunction) { large(req, res, next); });
   app.use('/v1/auth', rateLimit({ windowMs: 60_000, max: 60 }));
   app.use('/partner', rateLimit({ windowMs: 60_000, max: 300 }));
   app.use('/v1/public/books', rateLimit({ windowMs: 60_000, max: 30 })); // re-checks every seal, so it is not cheap

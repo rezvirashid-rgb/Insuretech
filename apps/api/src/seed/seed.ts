@@ -2,6 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import { AGENT_ROSTER } from '../modules/agents/roster';
 import { DEFAULT_BANDS } from '../modules/claims/rules';
 import { CHART } from '../modules/ledger/chart';
+import { STARTING_SETTINGS } from '../modules/ledger/settings';
 import { SEED_PRODUCTS, validateDefinition } from '@rokkhok/product-schemas';
 
 /** Stable ids so tests, docs and the web app can refer to seeded entities. */
@@ -138,6 +139,11 @@ export async function seedDemo(prisma: PrismaClient) {
     // Approval limits: proposed by one person, approved by the CEO, like every later change.
     for (const [tenantId, proposer, ceo] of [[IDS.tenantAlpha, 6, 9], [IDS.tenantBeta, 22, 23]] as const)
       await tx.authorityMatrix.createMany({ skipDuplicates: true, data: await Promise.all((['CLAIM', 'PREAUTH'] as const).map(async (scope) => ({ tenantId, scope, versionNo: 1, bands: DEFAULT_BANDS[scope] as never, status: 'ACTIVE', reason: 'Starting limits', proposedByUserId: await userByN(proposer), decidedByUserId: await userByN(ceo), decidedAt: new Date('2026-01-01T00:00:00Z') }))) });
+    // Finance rules with a start date (ADR-019), also with two signatures.
+    for (const [tenantId, proposer, ceo] of [[IDS.tenantAlpha, 7, 9], [IDS.tenantBeta, 22, 23]] as const) {
+      const [by, ok] = [await userByN(proposer), await userByN(ceo)];
+      await tx.datedSetting.createMany({ skipDuplicates: true, data: Object.entries(STARTING_SETTINGS).map(([key, s]) => ({ tenantId, key, versionNo: 1, value: s.value as never, effectiveFrom: new Date('2025-12-31T18:00:00Z'), status: 'APPROVED', reason: s.reason, proposedByUserId: by, decidedByUserId: ok, decidedAt: new Date('2025-12-31T18:00:00Z') })) });
+    }
     // Prices agreed with the demo hospital (invented figures).
     await tx.tariffItem.createMany({ skipDuplicates: true, data: TARIFF.map(([code, name, nameBn, unit, taka]) => ({ tenantId: IDS.tenantAlpha, providerOrgId: IDS.orgHospital, code, name, nameBn, unit, maxPaisa: BigInt(taka * 100) })) });
     const approvers: Record<string, { maker: number; checker: number }> = { ALPHA: { maker: 3, checker: 4 }, BETA: { maker: 11, checker: 11 } };

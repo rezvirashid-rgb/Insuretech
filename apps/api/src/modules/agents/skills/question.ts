@@ -1,4 +1,4 @@
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import type { AiPort, AiReply, AiRequest } from '../ai/ai.port';
 import { parseTaka } from './bill';
 

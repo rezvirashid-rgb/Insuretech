@@ -7,7 +7,7 @@ import { PROVIDERS } from './providers';
 import { PurchaseService, sign } from './purchase.service';
 
 const nominee = z.object({ name: z.string().min(2).max(100), relation: z.string().min(2).max(40), sharePct: z.number().int().min(1).max(100), dob: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), appointeeName: z.string().max(100).optional() });
-const proposal = z.object({ quoteId: z.string().uuid(), nid: z.string(), dob: z.string(), insured: z.record(z.unknown()).default({}), nominees: z.array(nominee).max(5).default([]), consentAccepted: z.boolean(), paymentFrequency: z.enum(['ANNUAL', 'SEMI_ANNUAL', 'QUARTERLY', 'MONTHLY']).optional() });
+const proposal = z.object({ quoteId: z.string().uuid(), nid: z.string(), dob: z.string(), insured: z.record(z.string(), z.unknown()).default({}), nominees: z.array(nominee).max(5).default([]), consentAccepted: z.boolean(), paymentFrequency: z.enum(['ANNUAL', 'SEMI_ANNUAL', 'QUARTERLY', 'MONTHLY']).optional() });
 const pay = z.object({ provider: z.enum(PROVIDERS) });
 const nominees = z.object({ nominees: z.array(nominee).max(5) });
 const callbackBody = z.object({ providerRef: z.string(), status: z.enum(['SUCCESS', 'FAILED']), amount: z.number().int() });

@@ -9,3 +9,8 @@ onlyBuiltDependencies:
   - sharp
   - "@nestjs/core"
   - "@swc/core"
+# Patched versions of packages that only arrive through Next.js and Prisma. Remove a line once its parent ships the fix.
+overrides:
+  "next>postcss": 8.5.35
+  "@prisma/config>effect": ^3.22.1
+  "@prisma/config>deepmerge-ts": ^8.0.0
