@@ -25,7 +25,8 @@ const SIGNERS = ['CLAIMS_OFFICER', 'CLAIMS_MANAGER', 'EXECUTIVE', 'FINANCE_CHECK
 @Controller('v1/tenant/climate')
 @RequireTenant()
 export class ClimateEventController {
-  constructor(private readonly svc: ClimateEventService) {}
+  constructor(private readonly svc: ClimateEventService, private readonly climate: ClimateService) {}
+  @Get('stress') @Roles('FINANCE_MAKER', 'FINANCE_CHECKER', 'EXECUTIVE', 'COMPLIANCE') stress(@Auth() a: AuthContext) { return this.climate.stress(a.tenantId!); }
   @Get('events') @Roles('INSURER_ADMIN', 'PRODUCT_MANAGER', 'UNDERWRITER', 'HEAD_OF_UNDERWRITING', 'CLAIMS_OFFICER', 'CLAIMS_MANAGER', 'FINANCE_MAKER', 'FINANCE_CHECKER', 'COMPLIANCE', 'EXECUTIVE')
   list(@Auth() a: AuthContext) { return this.svc.list(a); }
   @Post('events/:id/confirm') @HttpCode(200) @Roles('CLAIMS_OFFICER', 'CLAIMS_MANAGER', 'EXECUTIVE') confirm(@Auth() a: AuthContext, @CorrelationId() c: string, @Param('id', ParseUUIDPipe) id: string) { return this.svc.confirm(a, c, id); }

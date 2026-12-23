@@ -38,6 +38,12 @@ export const walletLimitsSchema = z.object({ perPaymentPaisa: paisa, perWalletDa
   .refine((l) => l.perPaymentPaisa <= l.perWalletDayPaisa && l.perWalletDayPaisa <= l.perDayPaisa, 'One payment fits into the day of a wallet, and that into the day of the company');
 
 /** The most we can lose in one event (ADR-024). Sales stop before any of these is passed. */
+/** Cover above a limit, per flood or earthquake (ADR-026). `acceptPaisa` is the loss we are prepared to keep: sales stop before an event could leave us with more. */
+export const eventCoverSchema = z.object({
+  name: z.string().min(3).max(120), retentionPaisa: paisa, limitPaisa: paisa, monthlyPremiumPaisa: paisa, acceptPaisa: paisa,
+  reinsurers: z.array(z.object({ code, name: z.string().min(2).max(120), shareBps: bps })).min(1).max(12),
+}).strict().refine((c) => c.reinsurers.reduce((s, r) => s + r.shareBps, 0) === 10000, 'The reinsurers’ shares must add up to 100%');
+
 export const climateCeilingsSchema = z.object({ perAreaPaisa: paisa, perFloodPaisa: paisa, perQuakePaisa: paisa }).strict()
   .refine((c) => c.perAreaPaisa <= c.perFloodPaisa && c.perAreaPaisa <= c.perQuakePaisa, 'One area cannot lose more than the whole event');
 
@@ -57,6 +63,7 @@ export const SETTINGS = {
   RETURN_LAYOUT: layoutSchema,
   WALLET_LIMITS: walletLimitsSchema,
   CLIMATE_CEILINGS: climateCeilingsSchema,
+  EVENT_COVER: eventCoverSchema,
   QUAKE_PLAN: quakePlanSchema,
   HELP_FUND: helpFundSchema,
 } as const;
@@ -80,6 +87,7 @@ export const STARTING_SETTINGS: { [K in SettingKey]: { value: SettingValue<K>; r
   TREATY: { value: { name: 'Demo quota share 2026', lines: { HEALTH: 3000, MOTOR: 5000, CLIMATE: 2000 }, commissionBps: 2500, reinsurers: [{ code: 'DEMO_STATE_RE', name: 'Demo State Reinsurer', shareBps: 5000 }, { code: 'DEMO_ASIA_RE', name: 'Demo Asia Re', shareBps: 5000 }] }, reason: 'Invented treaty for the demo' },
   WALLET_LIMITS: { value: { perPaymentPaisa: 50_000_00, perWalletDayPaisa: 100_000_00, perDayPaisa: 50_000_000_00 }, reason: 'Placeholder until the wallet contracts and Bangladesh Bank limits are confirmed' },
   CLIMATE_CEILINGS: { value: { perAreaPaisa: 60_000_000_00, perFloodPaisa: 100_000_000_00, perQuakePaisa: 100_000_000_00 }, reason: 'Placeholder until the cover above a limit is signed and the board accepts the loss we keep' },
+  EVENT_COVER: { value: { name: 'Demo flood and quake cover above a limit', retentionPaisa: 2_00_00_000_00, limitPaisa: 8_00_00_000_00, monthlyPremiumPaisa: 1_00_000_00, acceptPaisa: 2_00_00_000_00, reinsurers: [{ code: 'DEMO_EVENT_RE', name: 'Demo Catastrophe Reinsurer', shareBps: 10000 }] }, reason: 'Placeholder until a reinsurance broker places the cover' },
   QUAKE_PLAN: { value: { capPaisa: 1_00_00_000_00, until: '2028-12-31' }, reason: 'Placeholder until the board sets what may be paid before anyone looks' },
   HELP_FUND: { value: { perYearPaisa: 10_00_000_00, perFamilyPaisa: 3_000_00 }, reason: 'Placeholder until the board sets the yearly budget' },
   RETURN_LAYOUT: {

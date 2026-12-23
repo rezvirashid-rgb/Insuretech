@@ -32,7 +32,7 @@ export class StatementService {
   async overview(tenantId: string) {
     const now = await this.clock.now(tenantId);
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const treaty = await settingAt(tx, tenantId, 'TREATY', now), closed = await this.ledger.closedTo(tx, tenantId), settings = await tx.datedSetting.findMany({ where: { key: 'TREATY' } });
+      const treaty = await settingAt(tx, tenantId, 'TREATY', now), closed = await this.ledger.closedTo(tx, tenantId), settings = await tx.datedSetting.findMany({ where: { key: { in: ['TREATY', 'EVENT_COVER'] } } });
       const names = new Map(settings.flatMap((s) => (s.value as Treaty).reinsurers.map((r) => [r.code, r.name])));
       const by = await tx.$queryRaw<{ reinsurer: string; month: string; p: bigint; c: bigint; i: bigint; k: bigint }[]>`SELECT reinsurer, to_char(entry_date + interval '6 hours', 'YYYY-MM') AS month, sum(premium_paisa)::bigint AS p, sum(commission_paisa)::bigint AS c, sum(incurred_paisa)::bigint AS i, sum(paid_paisa)::bigint AS k FROM ri_cession GROUP BY 1, 2 ORDER BY 1, 2`;
       const quarters = new Map<string, { reinsurer: string; name: string; quarter: string; premiumPaisa: number; commissionPaisa: number; incurredPaisa: number; claimsPaisa: number; ready: boolean }>();

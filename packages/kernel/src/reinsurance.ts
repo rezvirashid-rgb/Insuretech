@@ -42,3 +42,20 @@ export function cede(entries: GrossEntry[], t: QuotaShare): Cession[] {
   }
   return out;
 }
+
+/** Cover above a limit (ADR-026): of one event's loss, the reinsurer pays what lies above `retention`, up to `limit`. */
+export interface EventCover { retentionPaisa: Paisa; limitPaisa: Paisa }
+export const aboveLimit = (kept: Paisa, c: EventCover): Paisa => Math.min(Math.max(kept - c.retentionPaisa, 0), c.limitPaisa);
+
+/** What we keep of an event's gross loss: first the fixed share goes, then the cover above a limit takes its part. */
+export function keptOf(gross: Paisa, cedeBps: number, cover: EventCover | null) {
+  const share = bpsOf(gross, cedeBps), above = cover ? aboveLimit(gross - share, cover) : 0;
+  return { sharePaisa: share, abovePaisa: above, keptPaisa: gross - share - above };
+}
+
+/** The largest gross loss of one event that leaves us with no more than `accept`. */
+export function capacity(accept: Paisa, cedeBps: number, cover: EventCover | null): Paisa {
+  if (cedeBps >= 10000) return Number.MAX_SAFE_INTEGER;
+  const before = cover && accept >= cover.retentionPaisa ? accept + cover.limitPaisa : accept;
+  return Number((BigInt(before) * 10000n) / BigInt(10000 - cedeBps));
+}

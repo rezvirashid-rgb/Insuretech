@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ClimateEventService } from '../src/modules/climate/event.service';
 import { PayoutService } from '../src/modules/payouts/payout.service';
+import { CessionService } from '../src/modules/reinsurance/cession.service';
 import { resetWorld } from '../src/seed/reset';
 import { IDS } from '../src/seed/seed';
 import { openWorld, P, type World } from './world';
@@ -152,5 +153,52 @@ describe('people the event touched', () => {
   it('a family that was paid cannot also ask for help', async () => {
     const c = await db((tx) => tx.climatePayment.findFirst()), cover = await db((tx) => tx.climateCover.findUnique({ where: { id: c.coverId } }));
     await expect(w.post(HR, '/v1/tenant/family-help', { policyId: cover.policyId, memberNo: cover.memberNo, story: 'Our house was under water for four days' })).rejects.toThrow(/been paid|not started/);
+  });
+});
+
+describe('cover above a limit', () => {
+  const run = () => w.app.get(CessionService).run(T);
+  const rows = (where: object) => db((tx) => tx.riCession.findMany({ where: { tenantId: T, ...where } }));
+  const RETAIN = 10_000_00, LIMIT = 30_000_00;
+  beforeAll(async () => {
+    await setting('EVENT_COVER', { name: 'Test cover', retentionPaisa: RETAIN, limitPaisa: LIMIT, monthlyPremiumPaisa: 1_000_01, acceptPaisa: 10_000_00, reinsurers: [{ code: 'CAT_A', name: 'Cat A', shareBps: 6000 }, { code: 'CAT_B', name: 'Cat B', shareBps: 4000 }] }, 2);
+    await run();
+  }, 60_000);
+
+  it('the reinsurer takes what lies above the limit on what the fixed share left with us', async () => {
+    const events_ = await db((tx) => tx.climateEvent.findMany({ where: { tenantId: T } }));
+    let reached = 0;
+    for (const e of events_) {
+      const claims = (await db((tx) => tx.climatePayment.findMany({ where: { eventId: e.id } }))).map((p: any) => p.claimId);
+      if (!claims.length) continue;
+      const gross = (await db((tx) => tx.claim.findMany({ where: { id: { in: claims } } }))).reduce((s: number, c: any) => s + Number(c.approvedPaisa), 0);
+      const fixed = (await rows({ claimId: { in: claims }, eventId: null })).reduce((s: number, r: any) => s + Number(r.incurredPaisa), 0);
+      const above = (await rows({ eventId: e.id })).reduce((s: number, r: any) => s + Number(r.incurredPaisa), 0);
+      expect(above).toBe(Math.min(Math.max(gross - fixed - RETAIN, 0), LIMIT));
+      if (above) reached++;
+    }
+    expect(reached).toBeGreaterThan(0);
+    await w.booksAgree();
+  });
+
+  it('charges its price once a month, and a second run adds nothing', async () => {
+    const premiums = await rows({ premiumMonth: { not: null } });
+    const months = new Set(premiums.map((r: any) => r.premiumMonth));
+    expect(months.size).toBeGreaterThan(1);
+    expect(premiums.reduce((s: number, r: any) => s + Number(r.premiumPaisa), 0)).toBe(months.size * 1_000_01);
+    const before = (await rows({})).length;
+    await run();
+    expect((await rows({})).length).toBe(before);
+  });
+
+  it('stops sales before an event could leave us with more than we accept, and shows a bad year', async () => {
+    const o = await w.get(MAKER, '/v1/tenant/climate/stress');
+    const full = o.rows.find((r: any) => r.name === 'One flood with sales full to the ceiling');
+    // 20% goes by the fixed share: 10,000 kept plus 30,000 above the limit is a gross of 50,000.
+    expect(full.grossPaisa).toBe(50_000_00);
+    expect(full.keptPaisa).toBeLessThanOrEqual(10_000_00);
+    for (const r of o.rows) expect(r.sharePaisa + r.abovePaisa + r.keptPaisa).toBe(r.grossPaisa);
+    expect(o.rows.find((r: any) => r.name.includes('just below')).missed).toBeGreaterThan(0);
+    await expect(w.get(KARIM, '/v1/tenant/climate/stress')).rejects.toThrow(/403/);
   });
 });

@@ -5,6 +5,7 @@ import { useDesk } from '@/lib/desk';
 import { LINES, pct, type Drafted } from '@/lib/finance';
 import { DraftedWords, Messages, Sign } from '@/components/finance';
 import { Rules } from '@/components/rules';
+import { Stress } from '@/components/stress';
 import { Status } from '@/components/ui';
 
 interface Treaty { value: { name: string; lines: Record<string, number>; commissionBps: number; reinsurers: { code: string; name: string; shareBps: number }[] } }
@@ -21,7 +22,7 @@ export default function ReinsurancePage() {
   const act = (f: () => Promise<unknown>, done: string) => run(async () => { await f(); await load(); }, done), t = o?.treaty?.value;
   return (
     <>
-      <section className="card"><h1>Reinsurance</h1><p className="muted">Reinsurers take a fixed part of premium and claims. A policy keeps the treaty of its first day.</p><Messages d={d} />
+      <section className="card"><h1>Reinsurance</h1><p className="muted">Reinsurers take a fixed part of premium and claims. A policy keeps the treaty of its first day. For floods and earthquakes a second reinsurance pays what lies above a limit.</p><Messages d={d} />
         {o && !t && <p>No treaty is in force. We carry everything ourselves.</p>}
         {t && <div data-testid="treaty"><h2>{t.name}</h2><table><thead><tr><th>Line</th><th className="num">Passed on</th><th className="num">We keep</th></tr></thead><tbody>{Object.entries(t.lines).map(([l, b]) => <tr key={l}><td>{LINES[l] ?? l}</td><td className="num">{pct(b)}</td><td className="num">{pct(10000 - b)}</td></tr>)}</tbody></table><p>The reinsurers pay us {pct(t.commissionBps)} commission. They share the risk like this: {t.reinsurers.map((r) => `${r.name} ${pct(r.shareBps)}`).join(', ')}.</p></div>}</section>
       <section className="card"><h2>Per quarter</h2><p className="muted">These amounts are booked by themselves with every sale and claim.</p>{o?.quarters.length === 0 && <p className="muted">Nothing has been passed on yet.</p>}
@@ -30,7 +31,8 @@ export default function ReinsurancePage() {
         <table><tbody><tr><td>Premium passed on</td><td className="num">{formatTaka(s.premiumPaisa)}</td></tr><tr><td>Less commission to us</td><td className="num">{formatTaka(-s.commissionPaisa)}</td></tr><tr><td>Less their part of the claims we paid</td><td className="num">{formatTaka(-s.claimsPaisa)}</td></tr><tr className="sum"><td>{due(s.balancePaisa).replace(/ ৳.*/, '')}</td><td className="num">{formatTaka(Math.abs(s.balancePaisa))}</td></tr></tbody></table>
         <DraftedWords label="Letter" text={s.letter} byAi={!!s.letterRunId} canEdit={finance && s.status === 'DRAFT'} busy={busy} testid="ri-letter" save={(text) => act(() => post(`${R}/statements/${s.id}/letter`, { text }), 'Letter saved')} draft={() => act(async () => { const r = await post<Drafted>(`${R}/statements/${s.id}/draft-letter`); if (r.status !== 'DRAFTED') throw new Error(r.blockReason ?? 'The AI worker could not do this'); }, 'The AI worker wrote a draft. Please check it.')} />
         {s.status === 'DRAFT' && (can('FINANCE_CHECKER') && s.makerUserId !== session.user.id ? <><h3>Settle</h3><p className="muted">Books the payment. In this version no real money moves.</p><Sign label="Settle" busy={busy} testid="ri-settle" onSign={(note) => act(() => post(`${R}/statements/${s.id}/settle`, { note }), 'Settled and booked.')} /></> : <p className="muted">A second person from finance must settle it.</p>)}</section>)}
-      <Rules keys={['TREATY']} onChange={() => void load()} />
+      <Stress />
+      <Rules keys={['TREATY', 'EVENT_COVER']} onChange={() => void load()} />
     </>
   );
 }

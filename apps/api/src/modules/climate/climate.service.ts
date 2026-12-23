@@ -1,5 +1,5 @@
 import { ConflictException, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
-import { checkTrigger, coverPeriod, newest } from '@rokkhok/kernel';
+import { checkTrigger, coverPeriod, newest, capacity, keptOf } from '@rokkhok/kernel';
 import { validateDefinition } from '@rokkhok/product-schemas';
 import type { Policy } from '@prisma/client';
 import { HazardPort, type Danger, type NewReading, type Station } from '../../adapters/hazard/hazard.port';
@@ -20,6 +20,9 @@ export type ClosedWhy = keyof typeof CLOSED;
 export interface FamilyIn { memberNo: string; partyId?: string; name: string; mobile: string | null; walletProvider?: string; walletAccount?: string | null }
 
 /** Selling climate cover (ADR-024): measurements, how much we may promise, and who is covered from when until when. */
+/** Invented: the share of covered families still flooded when the river stops just short of the line. */
+const MISSED_SHARE = 0.15;
+
 @Injectable()
 export class ClimateService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger('Climate');
@@ -81,10 +84,38 @@ export class ClimateService implements OnModuleInit, OnModuleDestroy {
       AND (status = 'ACTIVE' OR (status = 'HELD' AND held_until > ${now})) AND starts_at < ${p.to} AND ends_at > ${p.from} AND (${but}::uuid IS NULL OR policy_id <> ${but}::uuid) GROUP BY area`;
     return { byArea: new Map(rows.map((r) => [r.area, { paisa: Number(r.v), families: Number(r.n) }])), paisa: rows.reduce((s, r) => s + Number(r.v), 0), families: rows.reduce((s, r) => s + Number(r.n), 0) };
   }
+  /** The most one event may cost before reinsurance: the board's ceiling, or less if reinsurance would leave us with more than we accept. */
+  async perEvent(tx: Tx, tenantId: string, board: number, now: Date): Promise<number> {
+    const { cedeBps, cover } = await this.reinsurance(tx, tenantId, now);
+    return cover ? Math.min(board, capacity(cover.acceptPaisa, cedeBps, cover)) : board;
+  }
+  private async reinsurance(tx: Tx, tenantId: string, now: Date) {
+    return { cedeBps: (await settingAt(tx, tenantId, 'TREATY', now))?.value.lines.CLIMATE ?? 0, cover: (await settingAt(tx, tenantId, 'EVENT_COVER', now))?.value ?? null };
+  }
+
+  /** Bad years on today's book, and on a book sold to the ceiling. Invented assumptions; no forecast. */
+  async stress(tenantId: string) {
+    const now = await this.clock.now(tenantId);
+    return this.prisma.withTenant(tenantId, async (tx) => {
+      const { cedeBps, cover } = await this.reinsurance(tx, tenantId, now), ceiling = (await settingAt(tx, tenantId, 'CLIMATE_CEILINGS', now))?.value;
+      const covers = await tx.$queryRaw<{ area: string; danger: string; v: bigint; n: bigint }[]>`SELECT area, danger, sum(sum_paisa)::bigint AS v, count(*) AS n FROM climate_cover WHERE tenant_id = ${tenantId}::uuid AND status = 'ACTIVE' AND ends_at > ${now} GROUP BY area, danger`;
+      const names = new Map((await this.products(tx, tenantId)).flatMap((p) => p.def.climate.areas.map((a) => [a.code, termsOf(p.def, { [p.def.climate.areaInput]: a.code, payout: 'T5' }).areaName.en] as const)));
+      const row = (name: string, families: number, grossPaisa: number, missed: number) => ({ name, families, grossPaisa, missed, ...keptOf(grossPaisa, cedeBps, cover), keptWithoutPaisa: keptOf(grossPaisa, cedeBps, null).keptPaisa });
+      const of = (danger: string) => covers.filter((c) => c.danger === danger), sum = (rows: typeof covers) => [rows.reduce((s, c) => s + Number(c.n), 0), rows.reduce((s, c) => s + Number(c.v), 0)] as const;
+      const floods = of('FLOOD'), rows = [
+        ...floods.map((c) => row(`Full flood in ${names.get(c.area) ?? c.area}`, ...sum([c]), 0)),
+        row('Full flood in every area at once', ...sum(floods), 0),
+        row('River stops just below the line everywhere', 0, 0, Math.round(sum(floods)[0] * MISSED_SHARE)),
+        row('Strong earthquake in Dhaka', ...sum(of('EARTHQUAKE')), 0),
+        ...(ceiling ? [row('One flood with sales full to the ceiling', 0, await this.perEvent(tx, tenantId, ceiling.perFloodPaisa, now), 0)] : []),
+      ];
+      return { coverName: cover?.name ?? null, missedSharePct: MISSED_SHARE * 100, rows };
+    });
+  }
   async state(tx: Tx, tenantId: string, d: ClimateProduct, input: Record<string, unknown>, now: Date, but: string | null = null): Promise<{ why: ClosedWhy | null; roomPaisa: number; period: { from: Date; to: Date } }> {
     const t = termsOf(d, input), period = coverPeriod(t, now), ceiling = (await settingAt(tx, tenantId, 'CLIMATE_CEILINGS', now))?.value;
     const p = await this.promised(tx, tenantId, t.danger, period, now, but);
-    const roomPaisa = ceiling ? Math.max(0, Math.min(ceiling.perAreaPaisa - (p.byArea.get(t.area)?.paisa ?? 0), (t.danger === 'FLOOD' ? ceiling.perFloodPaisa : ceiling.perQuakePaisa) - p.paisa)) : 0;
+    const roomPaisa = ceiling ? Math.max(0, Math.min(ceiling.perAreaPaisa - (p.byArea.get(t.area)?.paisa ?? 0), await this.perEvent(tx, tenantId, t.danger === 'FLOOD' ? ceiling.perFloodPaisa : ceiling.perQuakePaisa, now) - p.paisa)) : 0;
     const main = newest((await this.readings(tx, [t.station], now)).map(asReading)).filter((r) => r.metric === metricOf(t.danger)), fresh = main.filter((r) => now.getTime() - r.at.getTime() <= 24 * HOUR);
     const why: ClosedWhy | null = !fresh.some((r) => r.kind === 'MEASURED' && !r.doubtful) ? 'NO_MEASUREMENT' : (t.danger === 'EARTHQUAKE' ? main.filter((r) => now.getTime() - r.at.getTime() <= 3 * DAY) : fresh).some((r) => r.value >= t.line - t.stopSalesWithin) ? 'RIVER_NEAR_LINE' : t.sumPaisa * t.families > roomPaisa ? 'AREA_FULL' : null;
     return { why, roomPaisa, period };
@@ -140,7 +171,7 @@ export class ClimateService implements OnModuleInit, OnModuleDestroy {
       const ceiling = (await settingAt(tx, tenantId, 'CLIMATE_CEILINGS', now))?.value ?? null, products = await this.products(tx, tenantId), all = await this.readings(tx, products.flatMap((p) => p.def.climate.areas.map((a) => a.station)), now, 30);
       return { now, ceiling, silent: await this.silent(tx, tenantId, now), products: await Promise.all(products.map(async ({ def: d }) => {
         const p = await this.promised(tx, tenantId, d.climate.danger, coverPeriod(d.climate, now), now, null);
-        return { code: d.code, name: d.name, danger: d.climate.danger, areaInput: d.climate.areaInput, payouts: d.inputs.find((i) => i.key === 'payout')?.options ?? [], paisa: p.paisa, families: p.families, ceilingPaisa: ceiling ? (d.climate.danger === 'FLOOD' ? ceiling.perFloodPaisa : ceiling.perQuakePaisa) : 0, areas: await Promise.all(d.climate.areas.map(async (a) => {
+        return { code: d.code, name: d.name, danger: d.climate.danger, areaInput: d.climate.areaInput, payouts: d.inputs.find((i) => i.key === 'payout')?.options ?? [], paisa: p.paisa, families: p.families, ceilingPaisa: ceiling ? await this.perEvent(tx, tenantId, d.climate.danger === 'FLOOD' ? ceiling.perFloodPaisa : ceiling.perQuakePaisa, now) : 0, areas: await Promise.all(d.climate.areas.map(async (a) => {
           const input = { [d.climate.areaInput]: a.code, payout: 'T5' }, t = termsOf(d, input), s = await this.state(tx, tenantId, d, input, now), rs = newest(all.filter((r) => r.station === a.station).map(asReading)), main = rs.filter((r) => r.metric === metricOf(t.danger));
           return { code: a.code, name: t.areaName, station: a.station, line: t.line, floodedPct: t.floodedPct, startsAt: s.period.from, endsAt: s.period.to, closed: s.why, paisa: p.byArea.get(a.code)?.paisa ?? 0, families: p.byArea.get(a.code)?.families ?? 0, roomPaisa: s.roomPaisa,
             stages: d.climate.stages.map((x) => ({ code: x.code, name: x.name, sharePct: x.sharePct, release: x.release, ...checkTrigger(ruleOf(d, a.code, x.code), rs, now), used: undefined })),

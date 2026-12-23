@@ -19,7 +19,7 @@ const list = (n: number, from: number) => Array.from({ length: n }, (_, i) => `F
 const cover = (o: { n: number; from: number; code?: string; area?: string; payout?: string }, status?: number) => w.post(HR, '/v1/tenant/family-policies', { csv: list(o.n, o.from), code: o.code ?? 'FLOOD_CASH', area: o.area ?? 'CHAR_SONALI', payout: o.payout ?? 'T10', familiesAgreed: true }, status);
 const pay = async (id: string) => w.complete((await w.post(HR, `/v1/tenant/group-policies/${id}/pay`, { provider: 'SSLCOMMERZ' })).providerRef);
 let nth = 1;
-const ceiling = (value: object) => db(async (tx) => tx.datedSetting.create({ data: { tenantId: T, key: 'CLIMATE_CEILINGS', versionNo: ++nth, value, effectiveFrom: new Date(Date.UTC(2026, 0, nth)), status: 'APPROVED', reason: 'test', proposedByUserId: (await tx.user.findFirst()).id, decidedByUserId: (await tx.user.findFirst({ skip: 1 })).id, decidedAt: new Date() } }));
+const ceiling = (value: object) => db(async (tx) => tx.datedSetting.create({ data: { tenantId: T, key: 'CLIMATE_CEILINGS', versionNo: ((await tx.datedSetting.aggregate({ where: { tenantId: T, key: 'CLIMATE_CEILINGS' }, _max: { versionNo: true } }))._max.versionNo ?? 0) + 1, value, effectiveFrom: new Date(Date.UTC(2026, 0, ++nth)), status: 'APPROVED', reason: 'test', proposedByUserId: (await tx.user.findFirst()).id, decidedByUserId: (await tx.user.findFirst({ skip: 1 })).id, decidedAt: new Date() } }));
 
 describe('buying', () => {
   it('shows the line, its history and the days of cover, and never lets a buyer price other families', async () => {
