@@ -4,9 +4,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { formatTaka } from '@rokkhok/shared';
 import { api, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/session';
+import { Billing, type Field } from './billing';
 import { CoverQuestion } from './cover-question';
 
-interface Pol { id: string; number: string | null; status: string; line: string; premiumPaisa: number; productName?: { en: string; bn?: string }; insurer?: string; regulatorId?: string; ecardToken?: string; freeLookUntil?: string; endsAt?: string; uwReason?: string; payments: { id: string; status: string; receipt?: { number: string } | null }[] }
+interface Pol { input: Record<string, unknown>; changeable: Field[]; id: string; number: string | null; status: string; line: string; premiumPaisa: number; productName?: { en: string; bn?: string }; insurer?: string; regulatorId?: string; ecardToken?: string; freeLookUntil?: string; endsAt?: string; uwReason?: string; payments: { id: string; status: string; receipt?: { number: string } | null }[] }
 
 export default function Policies() {
   const { session, ready, locale } = useApp();
@@ -36,6 +37,9 @@ export default function Policies() {
             {p.status === 'PAYMENT_PENDING' && <button className="primary" onClick={() => void pay(p.id)}>Pay now</button>}
             {p.status === 'IN_FORCE' && p.freeLookUntil && new Date(p.freeLookUntil) > new Date() && <button onClick={() => void cancel(p.id)}>Cancel (free-look refund)</button>}
           </div>
+          {p.number && <p><a href={`/wording/policy/${p.id}`} data-testid="wording-link">{locale === 'bn' ? 'আমার পলিসির শর্ত পড়ুন' : 'Read my policy'}</a></p>}
+          {p.status === 'LAPSED' && <p className="err">{locale === 'bn' ? 'কিস্তি না দেওয়ায় এই পলিসি শেষ হয়ে গেছে। আবার কভার চাইলে নতুন পলিসি কিনুন।' : 'This policy ended because an instalment was not paid. To be covered again, please buy a new policy.'}</p>}
+          {p.number && <Billing key={`${p.id}-${JSON.stringify(p.input)}`} policyId={p.id} input={p.input} fields={p.changeable} onChange={() => void load()} />}
           {p.status === 'IN_FORCE' && <CoverQuestion policyId={p.id} token={token} locale={locale} />}
         </article>
       ))}

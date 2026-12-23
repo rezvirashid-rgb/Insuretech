@@ -194,7 +194,8 @@ export class PurchaseService {
       const rows = await tx.policy.findMany({ where: { partyId: party.id }, include: { nominees: true, payments: { include: { receipt: true } } }, orderBy: { createdAt: 'desc' } });
       const versions = await tx.productVersion.findMany({ where: { id: { in: rows.map((r) => r.productVersionId) } }, include: { product: { include: { tenant: true } } } });
       const vm = new Map(versions.map((v) => [v.id, v]));
-      return rows.map((r) => ({ ...this.view(r), productName: (vm.get(r.productVersionId)?.definition as any)?.name, insurer: vm.get(r.productVersionId)?.product.tenant.name }));
+      const changeable = (r: Policy) => (r.line !== 'HEALTH' ? [] : ((vm.get(r.productVersionId)?.definition as any)?.inputs ?? []).filter((f: any) => ['plan', 'spouse', 'children'].includes(f.key)));
+      return rows.map((r) => ({ ...this.view(r), changeable: changeable(r), productName: (vm.get(r.productVersionId)?.definition as any)?.name, insurer: vm.get(r.productVersionId)?.product.tenant.name }));
     });
   }
   async myPolicy(a: AuthContext, id: string) { return this.prisma.withSystem('my policy', async (tx) => this.view((await this.mine(tx, a, id)).p)); }
@@ -336,6 +337,9 @@ export class PurchaseService {
       if (p.status !== 'PAYMENT_PENDING') throw new ConflictException(`Policy is ${p.status}`);
       return this.makeIntent(tx, p, provider, a, cid);
     });
+  }
+  async myGroups(a: AuthContext) {
+    return this.prisma.withTenant(a.tenantId!, async (tx) => (await tx.policy.findMany({ where: { groupOrgId: a.orgId }, orderBy: { createdAt: 'desc' }, take: 50 })).map((p) => ({ id: p.id, number: p.number, status: p.status, premiumPaisa: Number(p.premiumPaisa), input: p.input, paymentFrequency: p.paymentFrequency, createdAt: p.createdAt })));
   }
   async groupMembers(a: AuthContext, id: string) {
     return this.prisma.withTenant(a.tenantId!, async (tx) => {

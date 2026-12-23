@@ -17,6 +17,7 @@ export class CatalogController {
   @Get('inputs') inputs(@Query('line') line?: string) { return this.svc.inputs(lineOf(line) ?? 'HEALTH'); }
 
   @Get('products/:versionId/wording') wording(@Param('versionId', new ParseUUIDPipe()) id: string) { return this.svc.productWording(id); }
+  @Get('quotes/:id') summary(@Param('id', new ParseUUIDPipe()) id: string) { return this.svc.summary(id); }
   @Get('quotes/:id/wording') quoteWording(@Param('id', new ParseUUIDPipe()) id: string) { return this.svc.quoteWording(id); }
 
   @Post('quotes') @HttpCode(200)

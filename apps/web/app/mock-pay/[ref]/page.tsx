@@ -2,14 +2,16 @@
 import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api, ApiError } from '@/lib/api';
+import { useApp } from '@/lib/session';
 
 /** Stands in for bKash/Nagad/SSLCOMMERZ hosted pages. Demo mode only: the API refuses this outside DEMO_MODE. */
 export default function MockPay() {
   const { ref } = useParams<{ ref: string }>();
-  const router = useRouter();
+  const router = useRouter(); const { session } = useApp();
+  const back = session?.memberships.find((m) => m.id === session.activeMembershipId)?.portal === 'corporate' ? '/portal/group' : '/policies';
   const [err, setErr] = useState('');
   const finish = async (status: 'SUCCESS' | 'FAILED') => {
-    try { await api(`/v1/demo/payments/${ref}/complete`, { body: { status } }); router.push('/policies'); }
+    try { await api(`/v1/demo/payments/${ref}/complete`, { body: { status } }); router.push(back); }
     catch (e) { setErr(e instanceof ApiError ? e.message : 'Network error'); }
   };
   return (

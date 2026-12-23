@@ -70,6 +70,7 @@ export class PolicyAdminController {
   group(@Auth() a: AuthContext, @CorrelationId() c: string, @Body(new ZodPipe(group)) b: z.infer<typeof group>) { return this.svc.createGroup(a, c, b.csv, b.plan, b.paymentFrequency); }
   @Post('group-policies/:id/pay') @HttpCode(201) @Roles('CORPORATE_HR')
   groupPay(@Auth() a: AuthContext, @CorrelationId() c: string, @Param('id', uuid) id: string, @Body(new ZodPipe(pay)) b: z.infer<typeof pay>) { return this.svc.payGroup(a, c, id, b.provider); }
+  @Get('group-policies') @Roles('CORPORATE_HR') groups(@Auth() a: AuthContext) { return this.svc.myGroups(a); }
   @Get('group-policies/:id/members') @Roles('CORPORATE_HR')
   members(@Auth() a: AuthContext, @Param('id', uuid) id: string) { return this.svc.groupMembers(a, id); }
 }

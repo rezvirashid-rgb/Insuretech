@@ -42,7 +42,7 @@ export function wording(d: ProductDefinition, input?: Record<string, unknown>): 
     for (const s of c.subLimits) { const x = tk(s.limit), n = both(s.name); out.push({ ref: `${c.code}.${s.code}`, text: { en: `Within this, ${n.en.charAt(0).toLowerCase()}${n.en.slice(1)}: up to ${x.en}.`, bn: `এর মধ্যে ${n.bn}: সর্বোচ্চ ${x.bn}।` } }); }
     return out;
   });
-  const l = d.lifecycle, grace = num(l.graceDays), look = num(l.freeLookDays), often = join(l.paymentFrequencies.map((f) => FREQ[f]), ', ');
+  const l = d.lifecycle, grace = num(l.graceDays), look = num(l.freeLookDays), often = { en: l.paymentFrequencies.map((f) => FREQ[f].en).join(' or '), bn: l.paymentFrequencies.map((f) => FREQ[f].bn).join(' বা ') };
   const instalments = l.paymentFrequencies.some((f) => !['ANNUAL', 'SINGLE'].includes(f));
   const docs = join(d.documents.claim.map(doc), ', ');
   const sections: Section[] = [

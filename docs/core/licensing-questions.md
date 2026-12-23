@@ -28,6 +28,13 @@ Everything marked "reported" comes from search summaries of secondary sources (D
 17. Must customers be told that AI prepared part of a decision that a person made?
 18. Can a customer's own AI assistant agree to a policy for them? (idea 9)
 
+## Health cover and billing (added in R2)
+A. Is a 30-day grace period with lapse and no revival allowed for health cover? Is a notice by SMS enough?
+B. May instalments carry no extra charge, and when are VAT and stamp due on them?
+C. May a hospital tell us about an admission before the patient has answered? Which consent must the policy or e-card carry?
+D. May an insurer's own adviser, or its AI, show other insurers' products?
+E. Which policy wording must IDRA approve, and is wording generated from rules acceptable if a lawyer signs each version?
+
 ## New products
 19. Which approval does a payout without loss assessment need, for flood or earthquake? The microinsurance framework is reported to be a draft.
 20. Whose river, rain and shaking data counts as official for a payout?

@@ -1,49 +1,52 @@
 'use client';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { api, ApiError } from '@/lib/api';
-import { useApp } from '@/lib/session';
+import { formatTaka } from '@rokkhok/shared';
+import { useDesk } from '@/lib/desk';
+
+interface Summary { line: string; name: { en: string; bn?: string }; totalPaisa: number | null; expired: boolean; freeLookDays: number; graceDays: number; payments: { frequency: string; count: number; firstPaisa: number }[] }
+const EVERY: Record<string, [string, string]> = { SINGLE: ['Once', 'একবারে'], ANNUAL: ['Whole year at once', 'পুরো বছর একবারে'], SEMI_ANNUAL: ['Every 6 months', 'প্রতি ৬ মাসে'], QUARTERLY: ['Every 3 months', 'প্রতি ৩ মাসে'], MONTHLY: ['Every month', 'প্রতি মাসে'] };
 
 export default function Buy() {
-  const { quoteId } = useParams<{ quoteId: string }>();
-  const { session, ready, locale } = useApp();
-  const router = useRouter();
-  const [nid, setNid] = useState(''); const [dob, setDob] = useState('1990-05-01');
+  const { quoteId } = useParams<{ quoteId: string }>(); const { session, get, post, run, router, err, busy, bn, t, locale } = useDesk();
+  const [q, setQ] = useState<Summary | null>(null); const [often, setOften] = useState('ANNUAL');
+  const [nid, setNid] = useState(''); const [dob, setDob] = useState('1990-05-01'); const [car, setCar] = useState({ registration: '', chassis: '' });
   const [nom, setNom] = useState({ name: '', relation: 'SPOUSE', dob: '', appointeeName: '' });
   const [consent, setConsent] = useState(false); const [provider, setProvider] = useState('BKASH');
-  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
-  useEffect(() => { if (ready && !session) router.replace('/login'); }, [ready, session, router]);
+  useEffect(() => { if (session) void run(async () => { const s = await get<Summary>(`/v1/catalog/quotes/${quoteId}`); setQ(s); setOften(s.payments.some((p) => p.frequency === 'ANNUAL') ? 'ANNUAL' : s.payments[0]?.frequency ?? 'ANNUAL'); }); }, [session, quoteId, get, run]);
   if (!session) return null;
-  const bn = locale === 'bn';
-  const go = async () => {
-    setErr(''); setBusy(true);
-    try {
-      const nominees = nom.name ? [{ name: nom.name, relation: nom.relation, sharePct: 100, ...(nom.dob ? { dob: nom.dob } : {}), ...(nom.appointeeName ? { appointeeName: nom.appointeeName } : {}) }] : [];
-      const p = await api<{ id: string; status: string }>('/v1/me/proposals', { body: { quoteId, nid, dob, insured: {}, nominees, consentAccepted: consent }, token: session.accessToken });
-      if (p.status !== 'PAYMENT_PENDING') { router.push('/policies'); return; }
-      const i = await api<{ redirectUrl: string }>(`/v1/me/policies/${p.id}/pay`, { body: { provider }, token: session.accessToken });
-      router.push(i.redirectUrl);
-    } catch (e) { setErr(e instanceof ApiError ? e.message : 'Network error'); } finally { setBusy(false); }
-  };
+  const go = () => run(async () => {
+    const nominees = nom.name ? [{ name: nom.name, relation: nom.relation, sharePct: 100, ...(nom.dob ? { dob: nom.dob } : {}), ...(nom.appointeeName ? { appointeeName: nom.appointeeName } : {}) }] : [];
+    const p = await post<{ id: string; status: string }>('/v1/me/proposals', { quoteId, nid, dob, insured: q?.line === 'MOTOR' ? car : {}, nominees, consentAccepted: consent, paymentFrequency: often });
+    if (p.status !== 'PAYMENT_PENDING') { router.push('/policies'); return; }
+    router.push((await post<{ redirectUrl: string }>(`/v1/me/policies/${p.id}/pay`, { provider })).redirectUrl);
+  });
+  const pick = q?.payments.find((p) => p.frequency === often);
   return (
     <section className="card">
-      <h1>{bn ? 'আবেদন ও পেমেন্ট' : 'Proposal and payment'}</h1>
+      <h1>{t('Proposal and payment', 'আবেদন ও পেমেন্ট')}</h1>
+      {q && <div data-testid="buy-summary"><p><strong>{(bn && q.name.bn) || q.name.en}</strong>{q.totalPaisa !== null && <> · {formatTaka(q.totalPaisa, locale)} {t('a year', 'বছরে')}</>} · <a href={`/wording/quote/${quoteId}`}>{t('Read the full policy', 'পুরো শর্ত পড়ুন')}</a></p>
+        {q.expired && <p className="err">{t('This quote has expired. Please get a new one.', 'এই কোটের মেয়াদ শেষ। নতুন কোট নিন।')}</p>}
+        {q.payments.length > 1 && <><label htmlFor="often">{t('How do you want to pay?', 'কীভাবে দিতে চান?')}</label>
+          <select id="often" value={often} onChange={(e) => setOften(e.target.value)}>{q.payments.map((p) => <option key={p.frequency} value={p.frequency}>{EVERY[p.frequency]?.[bn ? 1 : 0] ?? p.frequency}: {p.count > 1 ? `${p.count} × ${formatTaka(p.firstPaisa, locale)}` : formatTaka(p.firstPaisa, locale)}</option>)}</select>
+          <p className="muted" data-testid="pay-note">{pick && pick.count > 1 ? t(`No extra charge. If you miss a payment, your cover goes on for ${q.graceDays} days and then ends.`, `বাড়তি খরচ নেই। কিস্তি বাদ পড়লে কভার আরও ${q.graceDays} দিন চলে, তারপর শেষ হয়।`) : t(`You can cancel within ${q.freeLookDays} days for a full refund.`, `${q.freeLookDays} দিনের মধ্যে বাতিল করলে পুরো টাকা ফেরত।`)}</p></>}</div>}
       <label htmlFor="nid">NID (10/13/17 digits)</label><input id="nid" value={nid} onChange={(e) => setNid(e.target.value)} inputMode="numeric" />
-      <label htmlFor="dob">Date of birth</label><input id="dob" type="date" value={dob} onChange={(e) => setDob(e.target.value)} />
-      <h2 style={{ marginTop: '1rem' }}>Nominee (optional for health/motor, required for life)</h2>
+      <label htmlFor="dob">{t('Date of birth', 'জন্ম তারিখ')}</label><input id="dob" type="date" value={dob} onChange={(e) => setDob(e.target.value)} />
+      {q?.line === 'MOTOR' && <div className="grid"><div><label htmlFor="reg">{t('Registration number', 'রেজিস্ট্রেশন নম্বর')}</label><input id="reg" value={car.registration} onChange={(e) => setCar({ ...car, registration: e.target.value })} /></div><div><label htmlFor="chs">{t('Chassis number', 'চেসিস নম্বর')}</label><input id="chs" value={car.chassis} onChange={(e) => setCar({ ...car, chassis: e.target.value })} /></div></div>}
+      <h2 style={{ marginTop: '1rem' }}>{t('Nominee (optional for health and motor, required for life)', 'নমিনি (স্বাস্থ্য ও মোটরে ঐচ্ছিক, জীবন বীমায় আবশ্যক)')}</h2>
       <div className="grid">
-        <div><label htmlFor="nn">Name</label><input id="nn" value={nom.name} onChange={(e) => setNom({ ...nom, name: e.target.value })} /></div>
-        <div><label htmlFor="nd">Date of birth</label><input id="nd" type="date" value={nom.dob} onChange={(e) => setNom({ ...nom, dob: e.target.value })} /></div>
-        <div><label htmlFor="na">Appointee (if minor)</label><input id="na" value={nom.appointeeName} onChange={(e) => setNom({ ...nom, appointeeName: e.target.value })} /></div>
+        <div><label htmlFor="nn">{t('Name', 'নাম')}</label><input id="nn" value={nom.name} onChange={(e) => setNom({ ...nom, name: e.target.value })} /></div>
+        <div><label htmlFor="nd">{t('Date of birth', 'জন্ম তারিখ')}</label><input id="nd" type="date" value={nom.dob} onChange={(e) => setNom({ ...nom, dob: e.target.value })} /></div>
+        <div><label htmlFor="na">{t('Appointee (if minor)', 'অভিভাবক (নাবালক হলে)')}</label><input id="na" value={nom.appointeeName} onChange={(e) => setNom({ ...nom, appointeeName: e.target.value })} /></div>
       </div>
-      <label htmlFor="prov">Pay with</label>
+      <label htmlFor="prov">{t('Pay with', 'পেমেন্ট মাধ্যম')}</label>
       <select id="prov" value={provider} onChange={(e) => setProvider(e.target.value)}><option>BKASH</option><option>NAGAD</option><option>SSLCOMMERZ</option></select>
       <label style={{ display: 'flex', gap: '.5rem', alignItems: 'center', marginTop: '.8rem' }}>
         <input type="checkbox" style={{ width: 'auto' }} checked={consent} onChange={(e) => setConsent(e.target.checked)} id="consent" />
-        {bn ? 'আমি পলিসি ইস্যুর জন্য আমার তথ্য বীমা কোম্পানিকে দেওয়ায় সম্মত।' : 'I consent to sharing my details with the insurer to issue this policy.'}
+        {t('I consent to sharing my details with the insurer to issue this policy.', 'আমি পলিসি ইস্যুর জন্য আমার তথ্য বীমা কোম্পানিকে দেওয়ায় সম্মত।')}
       </label>
       {err && <p className="err" role="alert">{err}</p>}
-      <div className="row" style={{ marginTop: '.8rem' }}><button className="primary" disabled={busy} onClick={() => void go()}>{bn ? 'এগিয়ে যান' : 'Continue to payment'}</button></div>
+      <div className="row" style={{ marginTop: '.8rem' }}><button className="primary" disabled={busy} onClick={() => void go()}>{t('Continue to payment', 'এগিয়ে যান')}</button></div>
       <p className="muted">Sandbox: NID ending 0000 simulates an e-KYC mismatch. No real money moves.</p>
     </section>
   );

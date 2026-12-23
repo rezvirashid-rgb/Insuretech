@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { formatTaka } from '@rokkhok/shared';
 import { api, ApiError } from '@/lib/api';
+import { Talk } from '@/components/Talk';
+import { CoverQuestion } from '../policies/cover-question';
 import { useApp } from '@/lib/session';
 
 interface L10n { en: string; bn?: string }
@@ -25,7 +27,6 @@ export default function Shop() {
   const [values, setValues] = useState<Record<string, string | boolean>>({});
   const [results, setResults] = useState<Result[] | null>(null);
   const [error, setError] = useState('');
-  const [chat, setChat] = useState(''); const [chatOut, setChatOut] = useState<{ reply: string; quotes: { quoteId: string }[] } | null>(null);
   const l = (x?: L10n) => (x ? (locale === 'bn' && x.bn ? x.bn : x.en) : '');
 
   useEffect(() => { if (ready && !session) router.replace('/login'); }, [ready, session, router]);
@@ -50,7 +51,6 @@ export default function Shop() {
     try { setResults(await api<Result[]>('/v1/catalog/quotes', { body: { line, input }, token: session.accessToken })); }
     catch (e) { setError(e instanceof ApiError ? e.message : 'Network error'); }
   };
-  const ask = async () => { try { setChatOut(await api('/v1/assistant/chat', { body: { message: chat }, token: session.accessToken })); } catch (e) { setError(e instanceof ApiError ? e.message : 'Network error'); } };
   const shown = (results ?? []).filter((r) => r.status !== 'INVALID_INPUT');
   const hidden = (results ?? []).length - shown.length;
 
@@ -85,12 +85,8 @@ export default function Shop() {
         <p className="muted">{locale === 'bn' ? 'দৃষ্টান্তমূলক হার — প্রকৃত এক্চুয়ারিয়াল হার নয়।' : 'Illustrative rates only — not actuarial. Synthetic insurers.'}</p>
       </section>
 
-      <section className="card">
-        <h2>{locale === 'bn' ? 'এআই সহকারী' : 'AI assistant'}</h2>
-        <div className="row"><input aria-label="Ask the assistant" style={{ flex: 1 }} value={chat} placeholder={locale === 'bn' ? 'যেমন: স্বাস্থ্য বীমা ৩৫ বছর' : 'e.g. health insurance, 35 years old'} onChange={(e) => setChat(e.target.value)} /><button onClick={() => void ask()}>{locale === 'bn' ? 'পাঠান' : 'Ask'}</button></div>
-        {chatOut && <pre data-testid="assistant-reply" style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit' }}>{chatOut.reply}</pre>}
-        <p className="muted">Answers come only from the live catalogue. A human adviser makes underwriting decisions.</p>
-      </section>
+      <Talk agent="adviser" token={session.accessToken} bn={locale === 'bn'} title={locale === 'bn' ? 'এআই সহকারী' : 'AI assistant'} label="Ask the assistant" hint={locale === 'bn' ? 'যেমন: স্বাস্থ্য বীমা ৩৫ বছর' : 'e.g. health insurance, 35 years old'}
+        extra={(m) => Array.isArray(m.data.quotes) && m.data.quotes.length > 0 && <div className="row" style={{ marginTop: '.4rem' }}>{(m.data.quotes as { quoteId: string; productName: string }[]).map((q, i) => <Link key={q.quoteId} className="chip" href={`/buy/${q.quoteId}`}>{locale === 'bn' ? 'কিনুন' : 'Buy'} {i + 1}: {q.productName}</Link>)}</div>} />
       {results && shown.length === 0 && <p className="muted" role="status">{locale === 'bn' ? 'কোনো পণ্য পাওয়া যায়নি।' : 'No matching products.'}</p>}
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(300px,1fr))' }}>
         {shown.map((r) => (
@@ -105,6 +101,8 @@ export default function Shop() {
                 <h3 style={{ fontSize: '.9rem' }}>{locale === 'bn' ? 'কভারেজ' : 'Cover'}</h3>
                 <ul>{r.coverages.map((c) => <li key={c.code}>{l(c.name)}{c.limit ? ` — ${formatTaka(c.limit, locale)}` : ''}{c.waitingDays ? ` (${c.waitingDays}d wait)` : ''}</li>)}</ul>
                 <Link className="navlink" href={`/buy/${r.quoteId}`} data-testid={`buy-${r.productCode}`} style={{ display: 'inline-block', margin: '.5rem 0', padding: '.45rem .9rem', background: 'var(--brand)', color: '#fff', borderRadius: 8, textDecoration: 'none' }}>{locale === 'bn' ? 'কিনুন' : 'Buy'}</Link>
+                <a href={`/wording/quote/${r.quoteId}`} data-testid={`wording-${r.productCode}`} style={{ marginLeft: '.75rem' }}>{locale === 'bn' ? 'পুরো শর্ত পড়ুন' : 'Read the full policy'}</a>
+                <CoverQuestion quoteId={r.quoteId} token={session.accessToken} locale={locale} />
                 {r.exclusions.length > 0 && <details><summary>{locale === 'bn' ? 'বহির্ভূত' : 'Exclusions'}</summary><ul>{r.exclusions.map((x) => <li key={x.code}>{l(x.text)}</li>)}</ul></details>}
               </>
             ) : (

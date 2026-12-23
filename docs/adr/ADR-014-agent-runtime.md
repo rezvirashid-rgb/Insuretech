@@ -13,7 +13,7 @@ Status: Accepted (core release 1). Extends ADR-007 (ports) and ADR-008 (human in
 8. **Privacy.** Phone, NID and account numbers are masked before the model sees the text. Runs keep a hash of the input, not the text. The audit log drops bill text and questions.
 
 ## Honest limits
-- **R1 agents follow fixed steps.** The loop in which a model picks its own next tool comes in R2 and will pass through the same two doors.
+- **R1 agents follow fixed steps.** Since R2, agents that talk use the loop in ADR-017, through the same two doors.
 - **The Claude adapter has been tested only against a stand-in**, never against the live API. The 40-case score so far belongs to the mock and says nothing about a real model. A mock score cannot raise a level on the paid model. The paid run prints its score but does not save it yet, so no agent can be promoted on the paid model until that is added.
 - Masking covers numbers, not names. Drafts keep the diagnosis and item names, which is health data.
 - Spotting orders in a document uses a word list and will miss clever wording. Safety does not depend on it: it rests on the printed-amount check, the limits, the person who confirms and the missing money tools.

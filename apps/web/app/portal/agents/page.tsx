@@ -6,9 +6,11 @@ import { api, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/session';
 
 interface Card { id: string; code: string; name: string; nameBn: string; department: string; job: string; release: string; status: string; level: number; maxLevel: number; limitPaisa: number; supervisorRole: string; dailyBudgetMicroUsd: number; spentTodayMicroUsd: number; licenceExpiresAt: string | null; licenceExpired: boolean; signedBy: string | null; suspendedBy: string | null; suspendedReason: string | null; toolList: { name: string; description: string }[]; lastEval: { passed: number; total: number; provider: string } | null; record: { runs: number; failed: number; blocked: number; waitingApproval: number; checkedByPeople: number; unchangedByPeople: number; totalCostMicroUsd: number } }
-interface Action { id: string; agentCode: string; tool: string; status: string; blockReason: string | null; amountPaisa: number | null; subjectLabel: string; input: { message?: string }; approverRoles: string[]; createdAt: string }
+interface Action { id: string; agentCode: string; tool: string; status: string; blockReason: string | null; amountPaisa: number | null; subjectLabel: string; input: Record<string, any>; approverRoles: string[]; createdAt: string }
 interface Run { id: string; agentCode: string; status: string; blockReason: string | null; confidence: number | null; costMicroUsd: number; provider: string; createdAt: string }
 const LEVEL = ['Watches only', 'Drafts, a person submits', 'Acts after a person approves', 'Acts alone within its limit'];
+/** What the agent wants to do, in words. Everything shown here comes from the stored request. */
+const wants = (a: Action) => a.input.message ?? [a.input.what, a.input.hospital, a.input.lossDate && `on ${a.input.lossDate}`, a.input.visitDate && `visit on ${a.input.visitDate}`, Array.isArray(a.input.cuts) && `${a.input.cuts.length} line(s) above the agreed price`, a.amountPaisa !== null && formatTaka(a.amountPaisa)].filter(Boolean).join(', ');
 const usd = (micro: number) => `US$ ${(micro / 1e6).toFixed(2)}`;
 
 export default function Agents() {
@@ -33,7 +35,7 @@ export default function Agents() {
       <label htmlFor="reason">Reason (needed to approve, suspend or resume)</label><input id="reason" value={reason} onChange={(e) => setReason(e.target.value)} />
       <section className="card"><h2>Waiting for approval ({inbox.length})</h2>
         {inbox.length === 0 && <p className="muted">Nothing is waiting.</p>}
-        {inbox.map((a) => <div key={a.id} data-testid="approval"><p><strong>{a.agentCode}</strong> asks to use <code>{a.tool}</code> on {a.subjectLabel}: {a.input.message}</p>
+        {inbox.map((a) => <div key={a.id} data-testid="approval"><p><strong>{a.agentCode}</strong> asks to use <code>{a.tool}</code> on {a.subjectLabel}: {wants(a)}</p>
           {can(...a.approverRoles) ? <div className="row"><button className="primary" disabled={!why} data-testid="approve" onClick={() => void act(`actions/${a.id}/approve`, { note: reason }, 'Approved and carried out')}>Approve</button><button disabled={!why} onClick={() => void act(`actions/${a.id}/reject`, { note: reason }, 'Rejected')}>Reject</button></div> : <p className="muted">Needs one of: {a.approverRoles.join(', ')}</p>}</div>)}
       </section>
       {live.map((c) => <section className="card" key={c.id} data-testid={`agent-${c.code}`}>

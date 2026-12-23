@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { quote, resolveCoverages, validateDefinition, wording, type InputField, type ProductDefinition } from '@rokkhok/product-schemas';
+import { instalments, premiumSplit, type Frequency } from '@rokkhok/kernel';
 import { ClockService } from '../../platform/clock/clock.service';
 import { PrismaService } from '../../platform/prisma/prisma.service';
 
@@ -47,6 +48,17 @@ export class CatalogService {
       if (!q || !d || !d.ok) return null;
       return { id: q.id, tenantId: q.tenantId, line: q.line, input: q.input as Record<string, unknown>, totalPaisa: q.totalPaisa === null ? null : Number(q.totalPaisa), expiresAt: q.expiresAt, definition: d.definition, coverages: resolveCoverages(d.definition.coverages, q.input as Record<string, unknown>) };
     });
+  }
+
+  /** What the customer sees before buying: the product, the price, and each way to pay it. */
+  async summary(quoteId: string) {
+    const q = await this.quoted(quoteId), now = await this.clock.now(); if (!q) throw new NotFoundException('Quote not found');
+    const r = quote(q.definition, q.input);
+    const split = r.premium ? premiumSplit({ ...r.premium.parts, total: r.premium.total }) : null;
+    return {
+      id: q.id, line: q.line, name: q.definition.name, totalPaisa: q.totalPaisa, expired: q.expiresAt < now, freeLookDays: q.definition.lifecycle.freeLookDays, graceDays: q.definition.lifecycle.graceDays,
+      payments: split ? q.definition.lifecycle.paymentFrequencies.map((f) => { const x = instalments(split, f as Frequency, now); return { frequency: f, count: x.length, firstPaisa: x[0].split.total }; }) : [],
+    };
   }
 
   /** Policy wording for exactly what was quoted (ADR-018). */

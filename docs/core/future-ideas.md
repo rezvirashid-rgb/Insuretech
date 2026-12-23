@@ -4,20 +4,20 @@ Each idea has a **sandbox version** (built on synthetic data, fully in our contr
 
 **About the sources.** They come from search summaries of secondary sources in December 2026. The original articles could not be opened from the build environment. Check them before quoting them to anyone. "Our idea" means we found no outside evidence, for or against.
 
-## Built, or partly built, in R1
+## Built, or partly built, in R1 and R2
 
 | # | Idea | What works now | Gate for real use | Evidence |
 |---|---|---|---|---|
 | 1 | **Glass insurer.** Daily seals over the books that anyone can check | Automatic daily seals, public check page, offline script, changed row detected in tests | Go-live gate only. Needs an outsider who saves hashes | Regulator order against insurers' "double servers", 2026: [BSS](https://www.bssnews.net/business/418886) |
-| 10 | **AI staff with a licence card.** Level, limit, supervisor, record, off switch | 15 cards, 2 working agents, approvals, budgets, suspend | Go-live gate only | [BCG on an agentic core](https://www.bcg.com/publications/2026/unified-agentic-core-insurance); EIOPA (Feb 2026) reportedly finds most autonomous agents still at proof of concept |
-| 3 | **"Would I be paid?"** The rules engine answers before a purchase or claim | Works on policies already held, with clause and date. Asking **before buying** is R2 | Go-live gate only | An AI model that turned policy wording into code gave correct claim decisions 44% of the time: [2502.17638](https://arxiv.org/pdf/2502.17638). So our rules come first and the wording is generated from them |
+| 10 | **AI staff with a licence card.** Level, limit, supervisor, record, off switch | 15 cards, 6 working agents, approvals, budgets, suspend | Go-live gate only | [BCG on an agentic core](https://www.bcg.com/publications/2026/unified-agentic-core-insurance); EIOPA (Feb 2026) reportedly finds most autonomous agents still at proof of concept |
+| 3 | **"Would I be paid?"** The rules engine answers before a purchase or claim | Works on policies already held and **before buying**. The policy wording is generated from the same rules | Go-live gate only | An AI model that turned policy wording into code gave correct claim decisions 44% of the time: [2502.17638](https://arxiv.org/pdf/2502.17638). So our rules come first and the wording is generated from them |
+| 5 | **Proof at capture.** Photos signed with time and place in our app | Works in the browser: one-time request, signature, server check, unsigned photos marked. It does not prove the scene is real | Go-live gate only. Stronger proof needs a native app | Insurers report AI-made claim photos: [SAS, May 2026](https://www.sas.com/en_za/news/press-releases/2026/may/synthetic-images-ai-insurance-fraud.html) |
+| 7 | **Claims that find you.** We open the claim, the customer confirms | Hospital part: an admission opens the claim and the customer taps "Yes, that is me". The flood part is R4 | Hospital agreements, consent, official flood data | Our idea |
 
 ## Planned
 
 | # | Idea | Release | Sandbox version | Gate for real use | Evidence |
 |---|---|---|---|---|---|
-| 5 | **Proof at capture.** Photos signed with time and place in our app | R2 | Signed capture in the web app, unsigned photos marked | Go-live gate only | Insurers report AI-made claim photos: [SAS, May 2026](https://www.sas.com/en_za/news/press-releases/2026/may/synthetic-images-ai-insurance-fraud.html) |
-| 7 | **Claims that find you.** We open the claim, the customer confirms | R2 hospital, R4 flood | Mock admission message, synthetic flood map | Hospital agreements, consent, official flood data | Our idea |
 | 2 | **Replay before launch.** Run a new price or rule over all history first | R3 | Replay over seeded policies and claims | None beyond go-live | Our idea; normal practice in software testing |
 | 15 | **Bangladesh in a box.** Simulated people, floods and illness for stress tests | R3 | Seeded population, fixed random seed | Never the only basis for a price | Our idea |
 | 18 | **Self-closing insurer.** Books close every night, people see exceptions | R3 | Nightly close on the sandbox ledger | None beyond go-live | Our idea |

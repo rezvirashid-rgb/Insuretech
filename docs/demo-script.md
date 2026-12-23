@@ -17,6 +17,13 @@ All people, insurers, hospitals and garages are fictional; all data is synthetic
 | 9 | 16–18 | **Insurer B on its own legacy core.** Same purchase and claim; open Core sync: shadow policy mapped to a legacy number; stop the legacy core and watch retries; reconcile. Then the **embedded wallet app** sells a policy through the partner API. | Beta admin (11), Beta life agent (26) | `/portal/legacy`, `/partner-demo` | Two operating models, embedded API |
 | 10 | 18–20 | **CEO dashboard and regulatory export.** Settlement ratio, TAT, complaints, lapse risk; export CSV; regulator portal. Close with the claims-ratio message. | CEO (09), Regulator (21) | `/portal/dashboard`, `/portal/regulator` | Compliance by default |
 
+**Core release 2 extras.** Pick any of these if time allows:
+- **Ask before buying:** Karim (20), `/shop`, "Would I be paid?" and "Read the full policy" under a quote.
+- **A living policy:** buy with monthly payment, then `/policies`, "Change my cover". Advance the clock 35 days and open `/portal/billing` as Finance maker (07).
+- **A claim without a form:** Hospital (12) presses "Tell the insurer: patient admitted". Karim taps "Yes, that is me" on `/claims` and adds a signed photo.
+- **AI checks a bill, people decide:** Claims officer (05), `/portal/claims`, "Compare with agreed prices".
+- **Who may approve how much:** Claims manager (06) proposes, CEO (09) approves on `/portal/authority`.
+
 **Fallbacks.** If a payment page stalls: `POST /v1/demo/payments/{ref}/complete`. If the legacy core is down on purpose: Sync now, then Retry failed. Reset takes under a second.
 
-**Verification.** `scripts/demo-verify.sh 5` resets the world and runs every UI journey (phases 1–7) five times in a row. `pnpm test` runs the 103 API tests (cross-tenant, authority and partner-scope suites included). `node scripts/loadtest.cjs` checks latency budgets.
+**Verification.** `scripts/demo-verify.sh 5` resets the world and runs every UI journey (phases 1–7 and core releases 1 and 2) five times in a row. `pnpm test` runs all tests (cross-tenant, authority and partner-scope suites included). `node scripts/loadtest.cjs` checks latency budgets.

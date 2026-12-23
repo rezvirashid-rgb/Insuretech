@@ -167,7 +167,10 @@ export class ClaimsService {
   // ------------ hospital portal (scoped by the hospital's own org id; never trusts the body) ------------
   async findByCard(tx: Tx, token: string) {
     const direct = await tx.policy.findUnique({ where: { ecardToken: token } });
-    if (direct) return { policy: direct, memberId: null as string | null, memberName: ((direct.insured as any)?.members?.[0]?.name as string | undefined) ?? 'Policyholder' };
+    if (direct) {
+      const holder = direct.partyId ? await tx.party.findUnique({ where: { id: direct.partyId }, select: { fullName: true } }) : null;
+      return { policy: direct, memberId: null as string | null, memberName: ((direct.insured as any)?.members?.[0]?.name as string | undefined) ?? holder?.fullName ?? 'Policyholder' };
+    }
     const gm = await tx.groupMember.findUnique({ where: { ecardToken: token } });
     if (!gm) throw new NotFoundException('Unknown e-card');
     return { policy: await tx.policy.findUniqueOrThrow({ where: { id: gm.policyId } }), memberId: gm.id as string | null, memberName: gm.name };

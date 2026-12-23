@@ -23,8 +23,8 @@ Each idea first ships as a sandbox version on synthetic data. It goes live only 
 | Release | Core work | Agents | Ideas | Status |
 |---|---|---|---|---|
 | **R1** | Kernel, ledger, decisions, evidence, agent platform | 2, 6 | 1, 10, first part of 3 | **Built** |
-| **R2** | Health in depth: endorsements, instalments, lapse, case reserves, authority limits as settings | 1, 4, 8, 10 | 3, 5, 7 (hospital) | Waiting for go-ahead |
-| **R3** | Month close, earned premium, reinsurance, regulator returns | 11, 12, 13, 14, 15 | 2, 15, 18 | Planned |
+| **R2** | Health in depth: endorsements, instalments, lapse, case reserves, authority limits as settings | 1, 4, 8, 10 | 3, 5, 7 (hospital) | **Built** |
+| **R3** | Month close, earned premium, reinsurance, regulator returns | 11, 12, 13, 14, 15 | 2, 15, 18 | Waiting for go-ahead |
 | **R4** | Climate line, mobile wallet payouts, Bangla voice | 3 | 4, 6, 7 (flood), 11, 16 | Planned |
 | **R5** | Motor in depth, recoveries, open insurance | 5, 7, 9 | 8, 9, 14 | Planned |
 | **R6** | Life company, community and capital products | — | 12, 13, 17 | Planned |
@@ -36,7 +36,14 @@ Each idea first ships as a sandbox version on synthetic data. It goes live only 
 - Screens: `/portal/ledger`, `/portal/agents`, "Read bill with AI" on the hospital desk, "Would I be covered?" on My policies, and the public `/books/ALPHA`.
 - One business change: commission is calculated on net premium.
 
-"Obligation" has no table of its own yet. Payments, disbursements and commission accruals play that part. Instalments in R2 will need the real one.
+## What R2 contains
+- **A health policy for its whole year:** monthly payment, grace days and lapse, upgrades and downgrades, refunds with two signatures, employees joining and leaving. ADR [015](../adr/ADR-015-obligations-and-changes.md).
+- **Claims:** cover as it was on the day of loss, limits per employee, case reserves, approval limits as a setting. ADR [016](../adr/ADR-016-reserves-and-authority.md).
+- **Four more agents** that hold a conversation, and a staff inbox where people take over. ADR [017](../adr/ADR-017-agent-conversations.md).
+- **Ideas:** ask before you buy, wording made from the rules, signed photos, a hospital admission that opens the claim. ADR [018](../adr/ADR-018-signed-photos-and-wording.md).
+- New screens: `/portal/billing`, `/portal/inbox`, `/portal/authority`, `/portal/underwriting` and the policy wording page. Changed: shop, buy, policies, claims, hospital, garage, group and the claims desk.
+
+Not in R2: automatic collection, revival of lapsed policies, photo storage outside the database, real hospital or payment connections.
 
 ### How to check it
 ```bash
@@ -52,6 +59,7 @@ The second command needs the API and the web app running, with `DEMO_MODE=true`,
 - Encrypt NID and health data. Move timers to a real queue. Test backup and restore.
 - Fix the open dependency warnings and pass an outside penetration test.
 - Create version 1 and opening balances for every migrated policy.
+- Move photos out of the database, start the daily billing job from a real timer, and keep waiting periods across renewals.
 - Run in shadow: recompute a partner insurer's past book until every difference is explained.
 
 ## Company track, in parallel

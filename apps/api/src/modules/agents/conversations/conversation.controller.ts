@@ -14,7 +14,7 @@ const start = z.object({ agent: z.enum(['adviser', 'claim_concierge', 'partner_d
 const say = z.object({ message: text });
 const reply = z.object({ text: z.string().trim().min(1).max(1000) });
 const why = z.object({ reason: z.string().min(3).max(300) });
-const admit = z.object({ ecardToken: z.string().min(8).max(64), externalRef: z.string().trim().min(1).max(60), reason: z.string().trim().min(2).max(200), admittedAt: z.string().refine((s) => !Number.isNaN(Date.parse(s)), 'Not a date').transform((s) => new Date(s)) });
+const admit = z.object({ ecardToken: z.string().min(8).max(64), externalRef: z.string().trim().min(1).max(60), reason: z.string().trim().min(2).max(200), admittedAt: z.string().refine((s) => !Number.isNaN(Date.parse(s)), 'Not a date').transform((s) => new Date(s)).optional() });
 
 @Controller('v1/assistant')
 export class AssistantController {

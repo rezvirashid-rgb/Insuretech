@@ -31,3 +31,9 @@ nav.side span { padding:.35rem .7rem; border:1px dashed var(--line); border-radi
 nav.side a.navlink { padding:.35rem .7rem; border:1px solid var(--brand); border-radius:8px; color:var(--brand); font-size:.85rem; text-decoration:none; }
 select, textarea { padding:.6rem .7rem; border:1px solid var(--line); border-radius:8px; font-size:1rem; background:#fff; max-width:100%; }
 h3 { font-size:.95rem; margin:.9rem 0 .3rem; }
+.talk { display:flex; flex-direction:column; gap:.5rem; max-height:26rem; overflow:auto; margin-bottom:.75rem; padding:.1rem; }
+.bubble { max-width:85%; padding:.55rem .8rem; border-radius:12px; border:1px solid var(--line); background:var(--bg); align-self:flex-start; white-space:pre-wrap; overflow-wrap:anywhere; }
+.bubble small { display:block; color:var(--muted); font-size:.75rem; } .bubble.user { align-self:flex-end; background:#e6f2ed; border-color:#cfe5db; } .bubble.person { background:var(--warn); }
+.scroll { overflow-x:auto; } .num { text-align:right; font-variant-numeric:tabular-nums; } .photo { max-width:100%; max-height:22rem; border-radius:8px; border:1px solid var(--line); }
+.doc section { margin-bottom:1rem; } .doc li { margin:.25rem 0; }
+@media print { .top, .sandbox, .noprint { display:none !important; } body { background:#fff; } .card { border:0; padding:0; } }

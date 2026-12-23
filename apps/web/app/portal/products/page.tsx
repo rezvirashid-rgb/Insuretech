@@ -97,6 +97,7 @@ export default function Products() {
             </div>
           </>)}
 
+          <p><a href={`/wording/draft/${sel.id}`} data-testid="draft-wording">Read the policy wording these rules produce</a></p>
           <h3>Coverage</h3>
           <ul>{sel.definition.coverages.map((c) => <li key={c.code}>{c.name.en}{c.limit ? ` — ${formatTaka(c.limit)}` : ''}</li>)}</ul>
 

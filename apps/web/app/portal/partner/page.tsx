@@ -3,6 +3,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { formatTaka } from '@rokkhok/shared';
 import { api, ApiError } from '@/lib/api';
+import { Talk } from '@/components/Talk';
 import { useApp } from '@/lib/session';
 
 interface Asg { id: string; status: string; claimNo?: string; description?: string }
@@ -11,7 +12,7 @@ const hash = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.
 
 /** Surveyor and garage work-queues; the page shows whichever the signed-in organisation can use. */
 export default function Partner() {
-  const { session, ready } = useApp();
+  const { session, ready, locale } = useApp();
   const router = useRouter();
   const roles = session?.memberships.find((m) => m.id === session.activeMembershipId)?.roles ?? session?.memberships[0]?.roles ?? [];
   const surveyor = roles.includes('SURVEYOR'), garage = roles.includes('GARAGE_USER');
@@ -36,6 +37,7 @@ export default function Partner() {
       {garage && <section className="card"><h2>Repair jobs</h2>
         <div className="row"><label htmlFor="pa">Parts (Tk)</label><input id="pa" value={parts} onChange={(e) => setParts(e.target.value)} style={{ width: '8rem' }} /><label htmlFor="la">Labour (Tk)</label><input id="la" value={labour} onChange={(e) => setLabour(e.target.value)} style={{ width: '8rem' }} /></div>
         <table><tbody>{gc.map((c) => <tr key={c.id} data-testid="garage-claim"><td>{c.claimNo}</td><td>{c.vehicle}</td><td><span className="chip">{c.status}</span></td><td>{c.estimateSubmitted ? <span className="muted">Estimate sent{c.approvedPaisa ? ` · approved ${formatTaka(c.approvedPaisa)}` : ''}</span> : <button className="primary" data-testid="estimate" onClick={() => estimate(c.id)}>Submit estimate</button>}</td><td>{c.paymentStatus ?? ''}</td></tr>)}</tbody></table></section>}
+      {garage && <Talk agent="partner_desk" token={t} bn={locale === 'bn'} title={locale === 'bn' ? 'পার্টনার ডেস্ক' : 'Partner desk'} label="Ask the partner desk" hint={locale === 'bn' ? 'যেমন: CLM-… এর জন্য সার্ভেয়ার পাঠান' : 'e.g. Please send a surveyor for CLM-… tomorrow'} />}
     </>
   );
 }

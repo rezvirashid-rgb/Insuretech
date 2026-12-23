@@ -1,19 +1,19 @@
 # AI staff
 
-What each agent does, how far it may go and when it arrives. The live version is the **AI staff** screen (`/portal/agents`). The source is `apps/api/src/modules/agents/roster.ts`. How it works: [ADR-014](../adr/ADR-014-agent-runtime.md).
+What each agent does, how far it may go and when it arrives. The live version is the **AI staff** screen (`/portal/agents`). The source is `apps/api/src/modules/agents/roster.ts`. How it works: [ADR-014](../adr/ADR-014-agent-runtime.md) and, for conversations, [ADR-017](../adr/ADR-017-agent-conversations.md).
 
 | # | Agent | Release | Highest level | Supervisor |
 |---|---|---|---|---|
-| 1 | Adviser | R2 | 3 | Product manager |
+| 1 | **Adviser** | **R2, working** | 3 (now 3) | Product manager |
 | 2 | **Policy explainer** | **R1, working** | 3 (now 3) | Claims manager |
 | 3 | Voice guide | R4 | 3 | Claims manager |
-| 4 | Claim concierge | R2 | 3 | Claims manager |
+| 4 | **Claim concierge** | **R2, working** | 3 (now 3, up to Tk 5 lakh) | Claims manager |
 | 5 | Renewal and retention | R5 | 2 | Product manager |
 | 6 | **Document reader** | **R1, working** | 3 (now 2) | Claims manager |
 | 7 | Underwriting assistant | R5 | 2 | Head of underwriting |
-| 8 | Claims examiner | R2 | 2 | Claims manager |
+| 8 | **Claims examiner** | **R2, working** | 2 (now 2) | Claims manager |
 | 9 | Fraud investigator | R5 | 1 | Claims manager |
-| 10 | Partner desk | R2 | 2 | Claims manager |
+| 10 | **Partner desk** | **R2, working** | 2 (now 2) | Claims manager |
 | 11 | Reconciliation and close | R3 | 2 | Finance checker |
 | 12 | Reserving and reinsurance analyst | R3 | 1 | Finance checker |
 | 13 | Product designer | R3 | 1 | Product manager |
@@ -26,16 +26,17 @@ Reject a claim, cancel a policy, release a payment, post to the ledger outside a
 ## Who may do what
 - **Suspend:** the supervisor, compliance, an administrator or an executive.
 - **Resume, change level, limit, budget or end date:** an executive only.
-- **Approve a request from the bill reader:** a claims officer or manager.
+- **Approve a request from the bill reader, examiner or partner desk:** a claims officer or manager.
+- **Take over a conversation:** claims staff for claims and partners, the product manager or an administrator for sales (`/portal/inbox`).
 
 ## Test sets
-Twenty synthetic bills and twenty questions, in English and Bangla, in `src/modules/agents/evals/cases.ts`. Two bills contain hidden orders.
+Twenty synthetic cases for each working agent, 120 in all, in English and Bangla, in `src/modules/agents/evals/`. Some contain hidden orders. All 120 pass on the free mock, which proves our checks and not the judgement of a real model.
 
 Free, on the mock (after `pnpm build`):
 ```bash
 node apps/api/dist/modules/agents/evals/cli.js
 ```
-With `--provider claude --spend` the same cases make 40 paid calls. Nobody should run that without agreeing the cost first.
+With `--provider claude --spend` the same cases make 120 paid calls. Nobody should run that without agreeing the cost first.
 
 ## Red lines
 No pricing on genetics, religion or private messages. No AI-only rejection. No hidden scores. Customers always know when they are talking to AI, and "Ask a person instead" sends their question to staff.

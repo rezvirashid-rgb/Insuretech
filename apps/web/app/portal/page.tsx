@@ -7,13 +7,21 @@ import { useApp } from '@/lib/session';
 
 const NAV: Record<string, string[]> = {
   customer: ['My policies', 'Buy insurance', 'Claims', 'Family & nominees', 'Complaints'],
-  insurer: ['Products', 'Underwriting', 'Policies', 'Claims', 'Complaints & fraud', 'Finance', 'Ledger', 'AI staff', 'Dashboard', 'Renewals', 'Core sync'],
+  insurer: ['Products', 'Underwriting', 'Policies', 'Claims', 'Complaints & fraud', 'Finance', 'Ledger', 'Billing & refunds', 'Staff inbox', 'Approval limits', 'AI staff', 'Dashboard', 'Renewals', 'Core sync'],
   agent: ['Assisted sales', 'Commissions'],
   partner: ['Eligibility', 'Pre-authorisation', 'Claims', 'Estimates', 'Surveys'],
   corporate: ['Employees', 'Group policy', 'E-cards'],
   regulator: ['Market statistics', 'Book check'],
   admin: ['Tenants', 'Partners', 'Adapters', 'Demo Director', 'Audit'],
 };
+/** Same list as the API: other roles would only get a refusal. */
+const SEES_CUSTOMERS = ['INSURER_ADMIN', 'UNDERWRITER', 'CLAIMS_OFFICER', 'CLAIMS_MANAGER', 'COMPLIANCE', 'EXECUTIVE'];
+const HREF: Record<string, string> = {
+  'Finance': '/portal/claims', 'Pre-authorisation': '/portal/hospital', 'Eligibility': '/portal/hospital', 'Ledger': '/portal/ledger', 'AI staff': '/portal/agents', 'Book check': '/books/ALPHA', 'Products': '/portal/products', 'Employees': '/portal/group', 'Group policy': '/portal/group',
+  'My policies': '/policies', 'Complaints': '/claims', 'Complaints & fraud': '/portal/complaints', 'Estimates': '/portal/partner', 'Surveys': '/portal/partner', 'Core sync': '/portal/legacy', 'Demo Director': '/portal/demo', 'Dashboard': '/portal/dashboard', 'Renewals': '/portal/renewals',
+  'Assisted sales': '/portal/distribution', 'Commissions': '/portal/distribution', 'Market statistics': '/portal/regulator', 'Buy insurance': '/shop', 'Billing & refunds': '/portal/billing', 'Staff inbox': '/portal/inbox', 'Approval limits': '/portal/authority', 'Underwriting': '/portal/underwriting',
+};
+const hrefOf = (n: string, portal: string): string | undefined => (n === 'Claims' ? ({ insurer: '/portal/claims', customer: '/claims' } as Record<string, string>)[portal] : HREF[n]);
 interface Policyholder { id: string; insurerCustomerNo: string; ucid: string; fullName: string }
 
 export default function Portal() {
@@ -26,10 +34,10 @@ export default function Portal() {
 
   const active = session?.memberships.find((m) => m.id === session.activeMembershipId);
   const load = useCallback(async () => {
-    if (!session || !active?.tenantId || active.portal !== 'insurer') { setRows(null); return; }
+    if (!session || !active?.tenantId || active.portal !== 'insurer' || !active.roles.some((r) => SEES_CUSTOMERS.includes(r))) { setRows(null); return; }
     try { setRows(await api<Policyholder[]>('/v1/tenant/policyholders', { token: session.accessToken })); setError(''); }
     catch (e) { setRows(null); setError(e instanceof ApiError ? `${e.status}: ${e.message}` : 'Network error'); }
-  }, [session, active?.tenantId, active?.portal]);
+  }, [session, active]);
   useEffect(() => { void load(); }, [load]);
 
   if (!session || !active) return null;
@@ -61,26 +69,7 @@ export default function Portal() {
       <section className="card">
         <nav className="side" aria-label="Portal navigation">
           {(NAV[active.portal] ?? []).map((n) => (
-            n === 'Claims' && active.portal === 'insurer' ? <Link key={n} href="/portal/claims" className="navlink">{n}</Link>
-              : n === 'Finance' ? <Link key={n} href="/portal/claims" className="navlink">{n}</Link>
-              : n === 'Pre-authorisation' ? <Link key={n} href="/portal/hospital" className="navlink">{n}</Link>
-              : n === 'Ledger' ? <Link key={n} href="/portal/ledger" className="navlink">{n}</Link>
-              : n === 'AI staff' ? <Link key={n} href="/portal/agents" className="navlink">{n}</Link>
-              : n === 'Book check' ? <Link key={n} href="/books/ALPHA" className="navlink">{n}</Link>
-              : n === 'Products' ? <Link key={n} href="/portal/products" className="navlink">{n}</Link>
-              : n === 'Employees' ? <Link key={n} href="/portal/group" className="navlink">{n}</Link>
-              : n === 'My policies' ? <Link key={n} href="/policies" className="navlink">{n}</Link>
-              : n === 'Claims' && active.portal === 'customer' ? <Link key={n} href="/claims" className="navlink">{n}</Link>
-              : n === 'Complaints' && active.portal === 'customer' ? <Link key={n} href="/claims" className="navlink">{n}</Link>
-              : n === 'Complaints & fraud' ? <Link key={n} href="/portal/complaints" className="navlink">{n}</Link>
-              : (n === 'Estimates' || n === 'Surveys') ? <Link key={n} href="/portal/partner" className="navlink">{n}</Link>
-              : n === 'Core sync' ? <Link key={n} href="/portal/legacy" className="navlink">{n}</Link>
-              : n === 'Demo Director' ? <Link key={n} href="/portal/demo" className="navlink">{n}</Link>
-              : n === 'Dashboard' ? <Link key={n} href="/portal/dashboard" className="navlink">{n}</Link>
-              : n === 'Renewals' ? <Link key={n} href="/portal/renewals" className="navlink">{n}</Link>
-              : (n === 'Assisted sales' || n === 'Commissions') ? <Link key={n} href="/portal/distribution" className="navlink">{n}</Link>
-              : n === 'Market statistics' ? <Link key={n} href="/portal/regulator" className="navlink">{n}</Link>
-              : n === 'Buy insurance' ? <Link key={n} href="/shop" className="navlink">{n}</Link>
+            hrefOf(n, active.portal) ? <Link key={n} href={hrefOf(n, active.portal)!} className="navlink">{n}</Link>
               : <span key={n} title={t('comingSoon')}>{n}</span>
           ))}
         </nav>

@@ -18,18 +18,18 @@ export class AdmissionService {
   private readonly log = new Logger('Admissions');
   constructor(private readonly prisma: PrismaService, private readonly runtime: AgentRuntime, private readonly claims: ClaimsService, private readonly clock: ClockService, private readonly audit: AuditService, private readonly sms: SmsPort) {}
 
-  async admit(a: AuthContext, cid: string, b: { ecardToken: string; externalRef: string; reason: string; admittedAt: Date }) {
-    const now = await this.clock.now();
-    if (b.admittedAt.getTime() > now.getTime() + 86400000) throw new UnprocessableEntityException('The admission date is in the future');
+  async admit(a: AuthContext, cid: string, b: { ecardToken: string; externalRef: string; reason: string; admittedAt?: Date }) {
+    const now = await this.clock.now(), admittedAt = b.admittedAt ?? now;
+    if (admittedAt.getTime() > now.getTime() + 86400000) throw new UnprocessableEntityException('The admission date is in the future');
     const key = { hospitalOrgId_externalRef: { hospitalOrgId: a.orgId, externalRef: b.externalRef } };
     const first = await this.prisma.withSystem('hospital admission', async (tx) => {
       const { policy, memberId, memberName } = await this.claims.findByCard(tx, b.ecardToken);
       if (policy.line !== 'HEALTH') throw new UnprocessableEntityException('Not a health policy');
       const again = await tx.admission.findUnique({ where: key });
       if (again) return { adm: again, repeated: true, benefits: [], exclusions: [] };
-      const ctx = await this.claims.policyContext(tx, policy.id, { at: b.admittedAt, now, memberId });
-      if (ctx.status !== 'IN_FORCE' || !ctx.startsAt || ctx.startsAt > b.admittedAt || (ctx.endsAt && ctx.endsAt <= b.admittedAt)) throw new ConflictException('This card was not active on the admission date');
-      const adm = await tx.admission.create({ data: { tenantId: policy.tenantId, policyId: policy.id, memberId, memberName, hospitalOrgId: a.orgId, externalRef: b.externalRef, reason: b.reason, admittedAt: b.admittedAt, status: 'WAITING_PERSON' } });
+      const ctx = await this.claims.policyContext(tx, policy.id, { at: admittedAt, now, memberId });
+      if (ctx.status !== 'IN_FORCE' || !ctx.startsAt || ctx.startsAt > admittedAt || (ctx.endsAt && ctx.endsAt <= admittedAt)) throw new ConflictException('This card was not active on the admission date');
+      const adm = await tx.admission.create({ data: { tenantId: policy.tenantId, policyId: policy.id, memberId, memberName, hospitalOrgId: a.orgId, externalRef: b.externalRef, reason: b.reason, admittedAt, status: 'WAITING_PERSON' } });
       await this.audit.record(tx, { tenantId: policy.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'admission.received', entityType: 'admission', entityId: adm.id, after: { externalRef: b.externalRef }, correlationId: cid });
       return { adm, repeated: false, benefits: ctx.coverages.map((c) => ({ code: c.code, name: c.name.en })), exclusions: ctx.definition.exclusions.map((x) => ({ code: x.code, name: x.text.en })) };
     }).catch(async (e) => {

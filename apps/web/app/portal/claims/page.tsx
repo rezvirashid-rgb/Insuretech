@@ -4,9 +4,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { formatTaka } from '@rokkhok/shared';
 import { api, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/session';
+import { ClaimTools, type ClaimExtras } from './claim-tools';
 
 interface PA { id: string; status: string; diagnosis: string; memberName: string; estimatePaisa: number; request: { recommendedPaisa: number } }
-interface Claim { id: string; claimNo: string; status: string; kind: string; claimedPaisa: number; eligiblePaisa: number; approvedPaisa: number; slaDueAt: string; findings: { code: string; message: string; severity: string }[]; signals?: Signal[]; details?: { investigation?: string; summary?: string; extraction?: { mismatch: boolean; fields: { name: string; value: unknown; confidence: number }[] } }; lines?: { id: string; description: string; claimedPaisa: number; eligiblePaisa: number; reasonCode: string | null }[]; tasks: { level: number; requiredRole: string; status: string }[]; events?: { status: string; at: string }[]; disbursements?: { id: string; status: string; amountPaisa: number }[] }
+interface Claim extends Omit<ClaimExtras, 'details'> { id: string; claimNo: string; status: string; kind: string; claimedPaisa: number; eligiblePaisa: number; approvedPaisa: number; slaDueAt: string; findings: { code: string; message: string; severity: string }[]; signals?: Signal[]; details?: ClaimExtras['details'] & { investigation?: string; summary?: string; extraction?: { mismatch: boolean; fields: { name: string; value: unknown; confidence: number }[] } }; lines?: { id: string; description: string; claimedPaisa: number; eligiblePaisa: number; reasonCode: string | null }[]; tasks: { level: number; requiredRole: string; status: string }[]; events?: { status: string; at: string }[]; disbursements?: { id: string; status: string; amountPaisa: number }[] }
 interface Signal { id: string; code: string; severity: string; status: string; explanation: string }
 interface Metrics { total: number; byStatus: Record<string, number>; settlementRatio: number | null; avgTatHours: number | null; slaBreaches: number; openClaims: number }
 
@@ -55,6 +56,7 @@ export default function Claims() {
             {sel.kind === 'MOTOR' && sel.status === 'UNDER_REVIEW' && <button data-testid="assign-survey" onClick={() => act(post(`claims/${sel.id}/assign-survey`), 'Surveyor assigned', sel.id)}>Assign surveyor</button>}
             {sel.kind === 'DEATH' && sel.details?.investigation === 'PENDING' && <><button data-testid="inv-clear" onClick={() => act(post(`claims/${sel.id}/investigation`, { outcome: 'CLEARED', note: 'Hospital records verified' }), 'Investigation cleared', sel.id)}>Investigation: cleared</button><button onClick={() => act(post(`claims/${sel.id}/investigation`, { outcome: 'REPUDIATED', note: 'Material non-disclosure' }), 'Claim repudiated', sel.id)}>Investigation: repudiate</button></>}
           </div>
+          <ClaimTools key={sel.id} claim={sel} onChange={async () => { await load(); await open(sel.id); }} />
           <p className="muted">Approval levels: {sel.tasks.map((x) => `${x.level}. ${x.requiredRole} (${x.status})`).join(' → ')} · SLA due {sel.slaDueAt.slice(0, 16).replace('T', ' ')}</p>
           <div className="row">
             {sel.status === 'APPROVAL_PENDING' && <><button className="primary" data-testid="approve" onClick={() => act(post(`claims/${sel.id}/approve`, { note: 'Verified', ...(override ? { overrideNote: override } : {}) }), 'Approval recorded', sel.id)}>Approve</button><button onClick={() => act(post(`claims/${sel.id}/reject`, { reason: 'Rejected after review' }), 'Rejected', sel.id)}>Reject</button></>}
