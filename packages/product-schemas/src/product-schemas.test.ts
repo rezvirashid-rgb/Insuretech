@@ -94,3 +94,10 @@ describe('inheritance', () => {
     expect(kinds.has('added')).toBe(true);
   });
 });
+describe('texts for customers', () => {
+  it('every text of every product on sale exists in Bangla too', () => {
+    const missing: string[] = [], walk = (x: any): void => { if (!x || typeof x !== 'object') return; if (typeof x.en === 'string' && !x.bn) missing.push(x.en); Object.values(x).forEach(walk); };
+    for (const p of SEED_PRODUCTS) walk(p.definition);
+    expect(missing).toEqual([]);
+  });
+});

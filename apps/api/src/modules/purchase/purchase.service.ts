@@ -195,7 +195,7 @@ export class PurchaseService {
       const versions = await tx.productVersion.findMany({ where: { id: { in: rows.map((r) => r.productVersionId) } }, include: { product: { include: { tenant: true } } } });
       const vm = new Map(versions.map((v) => [v.id, v]));
       const changeable = (r: Policy) => (r.line !== 'HEALTH' ? [] : ((vm.get(r.productVersionId)?.definition as any)?.inputs ?? []).filter((f: any) => ['plan', 'spouse', 'children'].includes(f.key)));
-      return rows.map((r) => ({ ...this.view(r), changeable: changeable(r), productName: (vm.get(r.productVersionId)?.definition as any)?.name, insurer: vm.get(r.productVersionId)?.product.tenant.name }));
+      return rows.map((r) => ({ ...this.view(r), changeable: changeable(r), productName: (vm.get(r.productVersionId)?.definition as any)?.name, insurer: vm.get(r.productVersionId)?.product.tenant.name, insurerBn: vm.get(r.productVersionId)?.product.tenant.nameBn }));
     });
   }
   async myPolicy(a: AuthContext, id: string) { return this.prisma.withSystem('my policy', async (tx) => this.view((await this.mine(tx, a, id)).p)); }

@@ -19,4 +19,5 @@ export function useDesk() {
   const roles = useMemo(() => session?.memberships.find((m) => m.id === session.activeMembershipId)?.roles ?? [], [session]);
   return { session, token, router, locale, bn: locale === 'bn', t: (en: string, bn: string) => (locale === 'bn' ? bn : en), can: (...r: string[]) => r.some((x) => roles.includes(x)), err, msg, busy, get, post, run };
 }
-export const day = (s?: string | null) => (s ? s.slice(0, 10) : '—');
+/** The date in Dhaka, whatever the clock of the computer says. A plain date stays as it is. */
+export const day = (s?: string | null) => (!s ? '—' : s.length <= 10 ? s : new Date(new Date(s).getTime() + 6 * 3600000).toISOString().slice(0, 10));

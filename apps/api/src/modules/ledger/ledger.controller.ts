@@ -14,7 +14,8 @@ const uuid = new ParseUUIDPipe();
 const READERS = ['FINANCE_MAKER', 'FINANCE_CHECKER', 'EXECUTIVE', 'COMPLIANCE', 'INSURER_ADMIN'] as const;
 const date = z.string().refine((s) => !Number.isNaN(Date.parse(s)), 'Not a date').transform((s) => new Date(s));
 const tbQ = z.object({ asOf: date.optional() });
-const entQ = z.object({ account: z.string().max(10).optional(), policyId: z.string().uuid().optional(), claimId: z.string().uuid().optional(), beforeSeq: z.coerce.number().int().positive().optional(), limit: z.coerce.number().int().min(1).max(200).optional() });
+const monthQ = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/).optional();
+const entQ = z.object({ account: z.string().regex(/^\d{4}(,\d{4}){0,19}$/, 'Accounts look like 4000,4010').optional(), from: monthQ, to: monthQ, line: z.string().max(20).optional(), policyId: z.string().uuid().optional(), claimId: z.string().uuid().optional(), beforeSeq: z.coerce.number().int().positive().optional(), limit: z.coerce.number().int().min(1).max(200).optional() });
 const asOfQ = z.object({ effectiveAt: date.optional(), knownAt: date.optional() });
 
 @Controller('v1/tenant')

@@ -24,7 +24,7 @@ Each idea first ships as a sandbox version on synthetic data. It goes live only 
 |---|---|---|---|---|
 | **R1** | Kernel, ledger, decisions, evidence, agent platform | 2, 6 | 1, 10, first part of 3 | **Built** |
 | **R2** | Health in depth: endorsements, instalments, lapse, case reserves, authority limits as settings | 1, 4, 8, 10 | 3, 5, 7 (hospital) | **Built** |
-| **R3** | Month close, earned premium, reinsurance, regulator returns | 11, 12, 13, 14, 15 | 2, 15, 18 | Waiting for go-ahead |
+| **R3** | Month close, earned premium, reinsurance, regulator returns | 11, 12, 13, 14, 15 | 2, 15, 18 | **Built** |
 | **R4** | Climate line, mobile wallet payouts, Bangla voice | 3 | 4, 6, 7 (flood), 11, 16 | Planned |
 | **R5** | Motor in depth, recoveries, open insurance | 5, 7, 9 | 8, 9, 14 | Planned |
 | **R6** | Life company, community and capital products | — | 12, 13, 17 | Planned |
@@ -45,6 +45,17 @@ Each idea first ships as a sandbox version on synthetic data. It goes live only 
 
 Not in R2: automatic collection, revival of lapsed policies, photo storage outside the database, real hospital or payment connections.
 
+## What R3 contains
+- **Books that close:** premium earned day by day, a month closed by two people and locked by the database, bank matching, journals, profit and balance sheet. ADR [019](../adr/ADR-019-earning-and-closing.md).
+- **Reinsurance:** the reinsurers' part of every premium and claim, quarterly statements, settlement. ADR [020](../adr/ADR-020-reinsurance.md).
+- **Test a price** on our own past customers before publishing, and a **stress test** in an invented country. ADR [021](../adr/ADR-021-replay-and-stress-test.md).
+- **Returns and checks:** signed, filed, traceable to the ledger, visible to the regulator. ADR [022](../adr/ADR-022-returns-and-checks.md).
+- **Five more agents** for finance, reserves, products, compliance and second opinions. See [`agents.md`](agents.md).
+- New screens: `/portal/close`, `/portal/bank`, `/portal/accounts`, `/portal/reinsurance`, `/portal/returns`, `/portal/replay`, `/portal/stress`, `/portal/night`. Changed: dashboard, products, claims desk, AI staff, regulator. The menu shows the finance, product and control pages only to people who may open them.
+- The customer pages are now fully in Bangla. Error messages from the server are still in English, and so are the staff pages.
+
+Not in R3: real bank, reinsurer or IDRA connections, other kinds of treaty, life reserves, full IFRS 17, tax, payroll and investments. **An insurance accountant, an actuary and a reinsurance broker must confirm the rules before real use.**
+
 ### How to check it
 ```bash
 pnpm test
@@ -59,7 +70,8 @@ The second command needs the API and the web app running, with `DEMO_MODE=true`,
 - Encrypt NID and health data. Move timers to a real queue. Test backup and restore.
 - Fix the open dependency warnings and pass an outside penetration test.
 - Create version 1 and opening balances for every migrated policy.
-- Move photos out of the database, start the daily billing job from a real timer, and keep waiting periods across renewals.
+- Move photos out of the database, and keep waiting periods across renewals.
+- Replace the invented percentages, treaty, deadlines and return layout with confirmed ones (see questions 23 to 26).
 - Run in shadow: recompute a partner insurer's past book until every difference is explained.
 
 ## Company track, in parallel

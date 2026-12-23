@@ -31,4 +31,5 @@ pnpm test        # needs Postgres roles/DBs from infra/init-db.sql
 - Phase 6 (distribution, commissions, renewals, dashboard, regulatory export): done, see `docs/phase-6.md`.
 - Phase 7 (legacy-core system of engagement, partner API, Demo Director, hardening, demo script v1): done, see `docs/phase-7.md` and `docs/demo-script.md`. Run `scripts/demo-verify.sh 5` for the clean-reset check.
 - **Core release 1** (policy versions, ledger with funds, decisions and evidence, AI staff, public book check): done, see `docs/core/core-plan.md`.
-- **Core release 2** (instalments, mid-term changes, refunds, reserves, approval limits, four more AI workers, signed photos, wording from rules, claims opened by a hospital admission): done, see `docs/core/core-plan.md`. Release 3 waits for a go-ahead.
+- **Core release 2** (instalments, mid-term changes, refunds, reserves, approval limits, four more AI workers, signed photos, wording from rules, claims opened by a hospital admission): done, see `docs/core/core-plan.md`.
+- **Core release 3** (month close, bank matching, reinsurance, regulator returns, price test on past customers, stress test, five more AI workers): done, see `docs/core/core-plan.md`. Release 4 waits for a go-ahead.

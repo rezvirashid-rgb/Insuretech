@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type Session } from '@/lib/api';
-import { NAV } from '@/lib/nav';
+import { homeOf } from '@/lib/nav';
 import { useApp } from '@/lib/session';
 import { River, Status, words } from '@/components/ui';
 
@@ -49,7 +49,7 @@ export default function Portal() {
 
       <section className="card">
         <nav className="side" aria-label={bn ? 'পোর্টাল' : 'Portal navigation'}>
-          {(NAV[active.portal] ?? []).flatMap((g) => g.items).sort((a, b) => Number(!a.href) - Number(!b.href)).map(({ icon: Icon, ...n }) => (
+          {homeOf(active.portal, active.roles).flatMap((g) => g.items).sort((a, b) => Number(!a.href) - Number(!b.href)).map(({ icon: Icon, ...n }) => (
             n.href ? <Link key={n.en} href={n.href}><Icon className="icon" aria-hidden="true" />{bn ? n.bn : n.en}</Link>
               : <span key={n.en} className="soon" title={t('comingSoon')}><Icon className="icon" aria-hidden="true" /><span>{bn ? n.bn : n.en}<small style={{ display: 'block', fontWeight: 400 }}>{t('comingSoon')}</small></span></span>
           ))}

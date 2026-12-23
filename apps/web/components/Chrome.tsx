@@ -2,7 +2,7 @@
 import { LogOut } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { menuOf } from '@/lib/nav';
 import { useApp } from '@/lib/session';
@@ -22,7 +22,10 @@ export function LocaleToggle() {
 export function Shell({ children }: { children: ReactNode }) {
   const { session, setSession, t, locale } = useApp(); const path = usePathname(), router = useRouter(), bn = locale === 'bn';
   const active = session?.memberships.find((m) => m.id === session.activeMembershipId);
-  const groups = active ? menuOf(active.portal) : [], customer = active?.portal === 'customer';
+  const groups = active ? menuOf(active.portal, active.roles) : [], customer = active?.portal === 'customer';
+  /* On a phone the menu is one long row: bring the open page into view without moving the page itself. */
+  const rail = useRef<HTMLElement>(null), menu = groups.length;
+  useEffect(() => { const r = rail.current, on = r?.querySelector<HTMLElement>('[aria-current]'); if (r && on && r.scrollWidth > r.clientWidth) r.scrollLeft = on.offsetLeft - r.offsetLeft - 16; }, [path, menu]);
   const logout = async () => { try { await api('/v1/auth/logout', { method: 'POST', body: {}, token: session!.accessToken }); } finally { setSession(null); router.replace('/login'); } };
   const links = (g: (typeof groups)[number]) => g.items.map(({ icon: Icon, ...x }) => <Link key={x.en} href={x.href!} aria-current={path === x.href ? 'page' : undefined}><Icon className="icon" aria-hidden="true" />{bn ? x.bn : x.en}</Link>);
   return (
@@ -40,7 +43,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <div className={`frame ${groups.length && !customer ? 'staff' : ''}`}>
-        {groups.length > 0 && !customer && <nav className="rail" aria-label={bn ? 'মেনু' : 'Menu'}>{groups.map((g) => [<p key={`${g.en}-title`}>{bn ? g.bn : g.en}</p>, ...links(g)])}</nav>}
+        {groups.length > 0 && !customer && <nav ref={rail} className="rail" aria-label={bn ? 'মেনু' : 'Menu'}>{groups.map((g) => [<p key={`${g.en}-title`}>{bn ? g.bn : g.en}</p>, ...links(g)])}</nav>}
         <main>{children}</main>
       </div>
     </div>

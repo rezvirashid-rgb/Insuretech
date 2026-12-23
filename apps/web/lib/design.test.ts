@@ -15,5 +15,6 @@ describe('design tokens are readable (WCAG AA)', () => {
     ['ink', 'bg'], ['muted', 'bg'], ['muted', 'sunken'], ['muted', 'card'], ['teal-600', 'card'], ['teal-600', 'bg'], ['brand-ink', 'teal-600'], ['brand-ink', 'teal-700'], ['teal-800', 'teal-100'],
     ['teal-100', 'teal-800'], ['teal-100', 'teal-700'], ['teal-100', 'teal-600'], ['teal-100', 'teal-950'], ['ok', 'ok-bg'], ['warn', 'warn-bg'], ['warn', 'sun-100'], ['danger', 'danger-bg'], ['danger', 'card'], ['info', 'info-bg'],
   ])('%s text on %s', (text, surface) => { expect(contrast(v[text], v[surface])).toBeGreaterThanOrEqual(4.5); });
+  it.each(['chart-1', 'chart-2', 'chart-3'])('%s can be seen on a card', (c) => { expect(contrast(v[c], v.card)).toBeGreaterThanOrEqual(3); });
   it('field borders can be seen', () => { expect(contrast(v['line-strong'], v.card)).toBeGreaterThanOrEqual(3); });
 });

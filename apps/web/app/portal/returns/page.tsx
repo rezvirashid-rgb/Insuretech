@@ -1,0 +1,48 @@
+'use client';
+import { useCallback, useEffect, useState } from 'react';
+import { formatTaka } from '@rokkhok/shared';
+import { API_URL } from '@/lib/api';
+import { day, useDesk } from '@/lib/desk';
+import { FINDING, monthName, type Drafted } from '@/lib/finance';
+import { DraftedWords, Messages, Sign } from '@/components/finance';
+import { Status } from '@/components/ui';
+
+interface RLine { code: string; label: string; paisa: number; accounts: string[]; measure: string }
+interface Ret { id: string; quarter: string; versionNo: number; status: string; lines: RLine[]; hash: string; notes: string | null; notesRunId: string | null; preparedBy: string; signedBy: string | null; filedBy: string | null; filedAt: string | null; sealNo: number | null }
+interface Finding { id: string; code: string; severity: string; detail: Record<string, unknown>; explanation: string | null; firstSeenAt: string; resolvedAt: string | null }
+interface Circular { id: string; at: string; title: string; duties: { duty: string; topic: string; quote: string; due: string | null }[]; unread: string[]; warnings: string[] }
+interface Trace { line: RLine; count: number; sumPaisa: number; entries: { seq: number; date: string; description: string; paisa: number }[] }
+const T = '/v1/tenant', WARN: Record<string, string> = { DOC_HAS_INSTRUCTIONS: 'The text tries to give orders to an AI. They were ignored; read it yourself.', QUOTE_NOT_FOUND: 'The AI named a duty that is not in the text. It was thrown away.', SENTENCES_NOT_USED: 'Some sentences sound like duties but are not in the list. Read them below.', NOTHING_FOUND: 'No duty was found.' };
+
+/** What we must send to the regulator, and what our own fixed checks found. */
+export default function ReturnsPage() {
+  const d = useDesk(), { session, token, get, post, run, can, busy } = d; const [o, setO] = useState<{ closedTo: string | null; ready: string[]; returns: Ret[] } | null>(null); const [f, setF] = useState<{ open: Finding[]; resolved: Finding[] } | null>(null); const [circ, setCirc] = useState<Circular[]>([]); const [trace, setTrace] = useState<(Trace & { id: string }) | null>(null); const [doc, setDoc] = useState({ title: '', text: '' });
+  const comp = can('COMPLIANCE'), readsDocs = can('COMPLIANCE', 'EXECUTIVE', 'INSURER_ADMIN');
+  const load = useCallback(async () => { setO(await get(`${T}/returns`)); setF(await get(`${T}/compliance/findings`)); if (readsDocs) setCirc(await get(`${T}/compliance/circulars`)); }, [get, readsDocs]);
+  useEffect(() => { if (session) void run(load); }, [session, load, run]);
+  if (!session) return null;
+  const act = (fn: () => Promise<unknown>, done: string) => run(async () => { await fn(); await load(); }, done), ai = async (path: string, body?: object) => { const r = await post<Drafted>(path, body); if (r.status === 'BLOCKED') throw new Error(r.blockReason ?? 'The AI worker could not do this'); };
+  const csv = (r: Ret) => run(async () => { const x = await fetch(`${API_URL}${T}/returns/${r.id}/csv`, { headers: { authorization: `Bearer ${token}` } }); if (!x.ok) throw new Error('The file could not be made'); const url = URL.createObjectURL(await x.blob()), a = document.createElement('a'); a.href = url; a.download = `return-${r.quarter}.csv`; a.click(); URL.revokeObjectURL(url); });
+  const missing = o?.ready.filter((q) => !o.returns.some((r) => r.quarter === q)) ?? [];
+  return (
+    <>
+      <section className="card"><h1>Returns and checks</h1><p role="note">This layout is ours. The official IDRA form was not found and must replace it before real use.</p><Messages d={d} />
+        {o && <p>{o.closedTo ? `The books are closed up to ${monthName(o.closedTo)}.` : 'No month is closed yet.'} A return is made only from three closed months.</p>}
+        {comp && missing.map((q) => <button key={q} className="primary" disabled={busy} data-testid="return-prepare" onClick={() => void act(() => post(`${T}/returns`, { quarter: q }), `The return for ${q} is ready to read.`)}>Prepare the return for {q}</button>)}</section>
+      {o?.returns.map((r) => <section className="card" key={r.id} data-testid="return"><div className="row between"><h2 style={{ margin: 0 }}>{r.quarter}{r.versionNo > 1 && `, version ${r.versionNo}`} <Status v={r.status} data-testid="return-state" /></h2><div className="row"><button className="small" onClick={() => void csv(r)}>Download CSV</button><button className="small" disabled={busy} data-testid="return-verify" onClick={() => void run(async () => { const v = await get<{ matchesLedger: boolean }>(`${T}/returns/${r.id}/verify`); if (!v.matchesLedger) throw new Error('The figures no longer match the ledger'); }, 'Worked out again from the ledger: every figure is the same.')}>Check against the ledger</button></div></div>
+        <div className="scroll"><table><tbody>{r.lines.map((l) => <tr key={l.code}><td>{l.code}</td><td>{l.label}</td><td className="num"><button className="figure" data-testid={`return-line-${l.code}`} onClick={() => void run(async () => setTrace({ id: r.id, ...(await get<Trace>(`${T}/returns/${r.id}/lines/${l.code}`)) }))}>{formatTaka(l.paisa)}</button></td></tr>)}</tbody></table></div>
+        {trace?.id === r.id && <div className="said" data-testid="return-trace"><strong>{trace.line.label}: {trace.count} entries, together {formatTaka(trace.sumPaisa)}</strong><div className="scroll"><table><tbody>{trace.entries.slice(0, 50).map((e, i) => <tr key={i}><td>{e.seq}</td><td className="nw">{day(e.date)}</td><td>{e.description}</td><td className="num">{formatTaka(e.paisa)}</td></tr>)}</tbody></table></div></div>}
+        <DraftedWords label="Notes" text={r.notes} byAi={!!r.notesRunId} canEdit={comp && r.status === 'DRAFT'} busy={busy} testid="return-notes" save={(notes) => act(() => post(`${T}/returns/${r.id}/notes`, { notes }), 'Notes saved')} draft={() => act(() => ai(`${T}/returns/${r.id}/draft-notes`), 'The AI worker wrote a draft. Please check it.')} />
+        <p className="muted" style={{ overflowWrap: 'anywhere' }}>Prepared by {r.preparedBy}{r.signedBy && `, signed by ${r.signedBy}`}{r.filedBy && `, filed by ${r.filedBy} on ${day(r.filedAt)}, seal ${r.sealNo}`}. Fingerprint: <code>{r.hash}</code></p>
+        {r.status === 'DRAFT' && (comp ? <Sign label="Sign for compliance" busy={busy} testid="return-sign" onSign={(note) => act(() => post(`${T}/returns/${r.id}/sign`, { note }), 'Signed. An executive must file it.')} /> : <p className="muted">Waits for compliance to sign.</p>)}
+        {r.status === 'SIGNED' && (can('EXECUTIVE') ? <Sign label="File the return" busy={busy} testid="return-file" onSign={(note) => act(() => post(`${T}/returns/${r.id}/file`, { note }), 'Filed. It can no longer be changed.')} /> : <p className="muted">Waits for an executive to file it.</p>)}</section>)}
+      <section className="card" data-testid="findings"><div className="row between"><h2 style={{ margin: 0 }}>What the checks found</h2>{comp && <div className="row"><button className="small" disabled={busy} data-testid="checks-run" onClick={() => void act(() => post(`${T}/compliance/run`), 'All checks have run.')}>Check now</button>{!!f?.open.some((x) => !x.explanation) && <button className="small" disabled={busy} data-testid="checks-explain" onClick={() => void act(() => ai(`${T}/compliance/explain`), 'The AI worker explained the findings.')}>Ask the AI worker to explain</button>}</div>}</div><p className="muted">Fixed rules decide what is wrong. The AI only explains; it cannot add, remove or play down anything.</p>
+        {f?.open.length === 0 && <p>Nothing is open.</p>}{f?.open.map((x) => <div key={x.id} data-testid="finding" style={{ borderTop: '1px solid var(--line)', padding: '.7rem 0' }}><Status v={x.severity} /> <strong>{FINDING[x.code] ?? x.code}</strong> <span className="muted">since {day(x.firstSeenAt)}{!x.explanation && `: ${Object.values(x.detail).join(', ')}`}</span>{x.explanation && <p style={{ margin: '.3rem 0 0' }}>{x.explanation}</p>}</div>)}
+        {!!f?.resolved.length && <details><summary>Solved</summary><ul>{f.resolved.map((x) => <li key={x.id}>{FINDING[x.code] ?? x.code}, solved {day(x.resolvedAt)}</li>)}</ul></details>}</section>
+      {readsDocs && <section className="card" data-testid="circulars"><h2>Read a circular</h2>
+        {comp && <><p className="muted">Paste the text. The AI worker lists the duties, each with the sentence it comes from. The text itself is not kept.</p><label htmlFor="ct">Title</label><input id="ct" value={doc.title} onChange={(e) => setDoc({ ...doc, title: e.target.value })} /><label htmlFor="cx">Text</label><textarea id="cx" rows={5} style={{ width: '100%' }} value={doc.text} onChange={(e) => setDoc({ ...doc, text: e.target.value })} /><p><button className="primary" disabled={busy || doc.title.trim().length < 3 || doc.text.trim().length < 20} data-testid="circular-go" onClick={() => void (async () => { if (await act(() => ai(`${T}/compliance/circulars`, doc), 'Read. Compare the list with the original.')) setDoc({ title: '', text: '' }); })()}>List the duties</button></p></>}
+        {circ.length === 0 && <p className="muted">No circular has been read yet.</p>}
+        {circ.map((c, i) => <details key={c.id} open={i === 0} data-testid="circular"><summary>{c.title}, read {day(c.at)}: {c.duties.length} {c.duties.length === 1 ? 'duty' : 'duties'}</summary>{c.warnings.map((w) => <p key={w} role="note">{WARN[w] ?? w}</p>)}<ul>{c.duties.map((x, k) => <li key={k} data-testid="duty"><strong>{x.duty}</strong>{x.due && ` by ${x.due}`} <span className="muted">“{x.quote}”</span></li>)}</ul>{c.unread.length > 0 && <><h4>Not in the list</h4><ul>{c.unread.map((x, k) => <li key={k}>{x}</li>)}</ul></>}</details>)}</section>}
+    </>
+  );
+}

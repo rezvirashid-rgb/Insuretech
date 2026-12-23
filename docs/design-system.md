@@ -26,8 +26,9 @@ Anek Bangla for both languages (open licence, served from our own app). Weights:
 3. Money and counts that matter go in `<Stat>`, not in chips.
 4. Every text colour has at least 4.5:1 contrast. `lib/design.test.ts` checks it.
 5. Staff get a side menu. Customers get links at the top, and a bar at the bottom on phones.
-6. Write every customer text in English and Bangla. Some older customer texts are still English only.
+6. Write every customer text in English and Bangla. A test checks this for product texts.
 7. Use a token, never a new colour code.
+8. Charts use `components/chart.tsx`: one axis, at most three series in the fixed order `--chart-1` teal, `--chart-2` amber, `--chart-3` violet. The order was checked for colour-blind readers. Every chart also offers its numbers as a table.
 
 ## Not done
 Dark mode; Bangla for the older customer texts (parts of claims, policies and payment) and for staff screens (only their menu is translated); printed letters and e-cards in the new look.

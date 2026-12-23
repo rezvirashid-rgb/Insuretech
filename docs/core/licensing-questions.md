@@ -40,3 +40,13 @@ E. Which policy wording must IDRA approve, and is wording generated from rules a
 20. Whose river, rain and shaking data counts as official for a payout?
 21. Are rewards for prevention allowed, or do they count as rebates?
 22. Are community pools and diaspora flood bonds insurance, securities or something else?
+
+## Closing, reinsurance and returns (added in R3)
+All four are reported in the press. None is confirmed.
+
+23. **Commission on health and motor.** Individual agent licences in non-life are reported to have ended on 1 January 2026 (see also question 8). May brokers and banks still be paid? Our switch is set to "allowed" until counsel answers. Turning it off stops new commission from the chosen date.
+24. **Minimum reserve.** A draft IDRA rule was reported with 40% of premium for motor and 100% for health ([TBS](https://www.tbsnews.net/economy/stocks/general-insurers-have-keep-40-100-reserve-against-risk-idra-613378)). Was it adopted, and does it replace day-by-day earning? We show both figures side by side and book the day-by-day one.
+25. **State reinsurer.** Half of non-life reinsurance reportedly must go to Sadharan Bima, with a proposal to end this ([Daily Star](https://online91.thedailystar.net/business/economy/news/govt-proposes-scrapping-sadharan-bimas-exclusive-reinsurance-right-4030196)). We found nothing saying it passed. What applies on our start date?
+26. **Limit on costs.** IDRA reportedly proposed lower limits on management expenses ([Daily Star](https://tds-images.thedailystar.net/business/economy/news/regulator-proposes-steep-cuts-insurers-management-costs-4003566)). Which percentage applies to us, and what counts as an expense? Our limit is empty until this is confirmed.
+
+Also needed: the **official return form**, its deadlines, and whether it may be filed electronically.

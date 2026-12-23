@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { assertBalanced, credit, dayOf, debit, entry, monthOf, reversal, shiftMonth, startOf, type LedgerLineInput, type PremiumSplit } from '@rokkhok/kernel';
+import { assertBalanced, credit, dayOf, debit, endOf, entry, monthOf, reversal, shiftMonth, startOf, type LedgerLineInput, type PremiumSplit } from '@rokkhok/kernel';
 import { Prisma } from '@prisma/client';
 import { PrismaService, type Tx } from '../../platform/prisma/prisma.service';
 import { ACCOUNTS as A } from './chart';
@@ -177,9 +177,10 @@ export class LedgerService {
     ];
   }
 
-  async entries(tenantId: string, f: { account?: string; policyId?: string; claimId?: string; beforeSeq?: number; limit?: number }) {
+  /** `account` may be a list: one figure on a statement is often the sum of several accounts. */
+  async entries(tenantId: string, f: { account?: string; from?: string; to?: string; line?: string; policyId?: string; claimId?: string; beforeSeq?: number; limit?: number }) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const where: Prisma.LedgerEntryWhereInput = { policyId: f.policyId, claimId: f.claimId, ...(f.beforeSeq ? { seq: { lt: f.beforeSeq } } : {}), ...(f.account ? { lines: { some: { accountCode: f.account } } } : {}) };
+      const where: Prisma.LedgerEntryWhereInput = { policyId: f.policyId, claimId: f.claimId, ...(f.beforeSeq ? { seq: { lt: f.beforeSeq } } : {}), ...(f.account || f.line ? { lines: { some: { ...(f.account ? { accountCode: { in: f.account.split(',') } } : {}), businessLine: f.line } } } : {}), ...(f.from || f.to ? { entryDate: { gte: f.from ? startOf(f.from) : undefined, lt: f.to ? endOf(f.to) : undefined } } : {}) };
       const rows = await tx.ledgerEntry.findMany({ where, include: { lines: { orderBy: { lineNo: 'asc' } } }, orderBy: { seq: 'desc' }, take: Math.min(f.limit ?? 50, 200) });
       return rows.map(({ txId: _t, lines, ...e }) => ({ ...e, lines: lines.map((l) => ({ lineNo: l.lineNo, account: l.accountCode, debitPaisa: Number(l.debitPaisa), creditPaisa: Number(l.creditPaisa), fund: l.fund, businessLine: l.businessLine, cohort: l.cohort })) }));
     });

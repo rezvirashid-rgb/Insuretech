@@ -27,7 +27,7 @@ export interface SeedProduct { tenantCode: 'ALPHA' | 'BETA'; definition: Product
 const PROPOSAL_DOCS = ['NID_FRONT', 'NID_BACK', 'PHOTO'];
 const AGES = [[18, 30], [31, 40], [41, 50], [51, 60], [61, 65]] as const;
 
-function healthFamily(o: { code: string; name: { en: string; bn: string }; factor: number; waitingDays: number; daycare: boolean; extraExclusion?: { code: string; en: string } }): ProductDefinitionInput {
+function healthFamily(o: { code: string; name: { en: string; bn: string }; factor: number; waitingDays: number; daycare: boolean; extraExclusion?: { code: string; en: string; bn: string } }): ProductDefinitionInput {
   const base: Record<string, number[]> = {
     BRONZE: [4200, 5400, 7200, 10500, 14000], SILVER: [6500, 8300, 11000, 16000, 21500], GOLD: [10000, 12800, 17000, 24500, 33000],
   };
@@ -58,22 +58,22 @@ function healthFamily(o: { code: string; name: { en: string; bn: string }; facto
       { code: 'PRE_EXISTING_2Y', text: { en: 'Pre-existing conditions for the first 2 years', bn: 'প্রথম ২ বছর পূর্ব-বিদ্যমান রোগ' } },
       { code: 'COSMETIC', text: { en: 'Cosmetic and aesthetic procedures', bn: 'প্রসাধনী ও সৌন্দর্যবর্ধক চিকিৎসা' } },
       { code: 'SELF_INFLICTED', text: { en: 'Self-inflicted injury', bn: 'স্বেচ্ছাকৃত আঘাত' } },
-      ...(o.extraExclusion ? [{ code: o.extraExclusion.code, text: { en: o.extraExclusion.en } }] : []),
+      ...(o.extraExclusion ? [{ code: o.extraExclusion.code, text: { en: o.extraExclusion.en, bn: o.extraExclusion.bn } }] : []),
     ],
     tables: [{ id: 'basePremium', columns: [{ name: 'plan', type: 'exact' }, { name: 'age', type: 'range' }], rows }],
     rating: { steps: [
       { id: 'base', label: { en: 'Base premium (primary member)', bn: 'মূল প্রিমিয়াম' }, expr: { lookup: ['basePremium', v('input.plan'), v('input.age')] }, show: true },
       { id: 'spouseLoad', label: { en: 'Spouse', bn: 'স্ত্রী/স্বামী' }, expr: iff(v('input.spouse'), pct(v('steps.base'), 90), 0), show: true },
       { id: 'childLoad', label: { en: 'Children', bn: 'সন্তান' }, expr: mul(v('input.children'), pct(v('steps.base'), 40)), show: true },
-      { id: 'gross', label: { en: 'Gross premium' }, expr: add(v('steps.base'), v('steps.spouseLoad'), v('steps.childLoad')) },
+      { id: 'gross', label: { en: 'Gross premium', bn: 'মোট প্রিমিয়াম' }, expr: add(v('steps.base'), v('steps.spouseLoad'), v('steps.childLoad')) },
       { id: 'smokerLoad', label: { en: 'Smoker loading (15%)', bn: 'ধূমপায়ী লোডিং (১৫%)' }, expr: iff(v('input.smoker'), pct(v('steps.gross'), 15), 0), show: true },
-      { id: 'net', component: 'NET', label: { en: 'Net premium' }, expr: add(v('steps.gross'), v('steps.smokerLoad')) },
+      { id: 'net', component: 'NET', label: { en: 'Net premium', bn: 'নিট প্রিমিয়াম' }, expr: add(v('steps.gross'), v('steps.smokerLoad')) },
       { id: 'vat', component: 'VAT', label: { en: 'VAT (15%)', bn: 'ভ্যাট (১৫%)' }, expr: pct(v('steps.net'), 15), show: true },
       { id: 'total', label: { en: 'Total payable', bn: 'মোট প্রদেয়' }, expr: add(v('steps.net'), v('steps.vat')) },
     ] },
     underwriting: { rules: [
       { id: 'age_over_55', when: gt(v('input.age'), 55), decision: 'REFER', reason: { en: 'Medical underwriting is required for applicants over 55.', bn: '৫৫ বছরের বেশি আবেদনকারীর মেডিকেল আন্ডাররাইটিং প্রয়োজন।' } },
-      { id: 'smoker_gold', when: and(v('input.smoker'), eq(v('input.plan'), 'GOLD')), decision: 'REFER', reason: { en: 'Smokers on the Gold plan need underwriter review.' } },
+      { id: 'smoker_gold', when: and(v('input.smoker'), eq(v('input.plan'), 'GOLD')), decision: 'REFER', reason: { en: 'Smokers on the Gold plan need underwriter review.', bn: 'গোল্ড প্ল্যানে ধূমপায়ীদের আবেদন আন্ডাররাইটার দেখবেন।' } },
     ] },
     lifecycle: { paymentFrequencies: ['ANNUAL', 'MONTHLY'], freeLookDays: 15, graceDays: 30, renewable: true },
     documents: { proposal: PROPOSAL_DOCS, claim: ['CLAIM_FORM', 'DISCHARGE_SUMMARY', 'FINAL_BILL', 'PRESCRIPTIONS', 'INVESTIGATION_REPORTS'] },
@@ -82,20 +82,20 @@ function healthFamily(o: { code: string; name: { en: string; bn: string }; facto
 }
 
 export const healthFamilyShield = (): ProductDefinitionInput => healthFamily({ code: 'FAMILY_HEALTH_SHIELD', name: { en: 'Family Health Shield', bn: 'ফ্যামিলি হেলথ শিল্ড' }, factor: 100, waitingDays: 30, daycare: true });
-export const healthFamilyCare = (): ProductDefinitionInput => healthFamily({ code: 'FAMILY_HEALTH_CARE', name: { en: 'Family Health Care', bn: 'ফ্যামিলি হেলথ কেয়ার' }, factor: 92, waitingDays: 90, daycare: false, extraExclusion: { code: 'DENTAL_OPTICAL', en: 'Dental and optical treatment' } });
+export const healthFamilyCare = (): ProductDefinitionInput => healthFamily({ code: 'FAMILY_HEALTH_CARE', name: { en: 'Family Health Care', bn: 'ফ্যামিলি হেলথ কেয়ার' }, factor: 92, waitingDays: 90, daycare: false, extraExclusion: { code: 'DENTAL_OPTICAL', en: 'Dental and optical treatment', bn: 'দাঁত ও চোখের চিকিৎসা' } });
 
 export const groupHealthBasic = (): ProductDefinitionInput => ({
   line: 'HEALTH', code: 'GROUP_HEALTH_BASIC', name: { en: 'Group Health Basic', bn: 'গ্রুপ হেলথ বেসিক' }, takaful: false,
-  description: { en: 'Employee hospitalisation cover for companies with 10 or more employees. Illustrative tariff.' },
+  description: { en: 'Employee hospitalisation cover for companies with 10 or more employees. Illustrative tariff.', bn: '১০ বা তার বেশি কর্মীর কোম্পানির জন্য হাসপাতাল খরচের কভার। দৃষ্টান্তমূলক হার।' },
   health: { segment: 'GROUP', networkMode: 'CASHLESS', roomRentPerDay: taka(3000) },
   inputs: [
     { key: 'employees', label: { en: 'Number of employees', bn: 'কর্মীর সংখ্যা' }, type: 'integer', required: true, min: 10, max: 5000 },
     { key: 'avgAge', label: { en: 'Average age', bn: 'গড় বয়স' }, type: 'integer', required: true, min: 18, max: 60 },
-    { key: 'plan', label: { en: 'Plan', bn: 'প্ল্যান' }, type: 'enum', required: true, options: [{ value: 'BASIC', label: { en: 'Basic (Tk 1 lakh)' } }, { value: 'STANDARD', label: { en: 'Standard (Tk 2 lakh)' } }] },
+    { key: 'plan', label: { en: 'Plan', bn: 'প্ল্যান' }, type: 'enum', required: true, options: [{ value: 'BASIC', label: { en: 'Basic (Tk 1 lakh)', bn: 'বেসিক (১ লাখ টাকা)' } }, { value: 'STANDARD', label: { en: 'Standard (Tk 2 lakh)', bn: 'স্ট্যান্ডার্ড (২ লাখ টাকা)' } }] },
   ],
   eligibility: [],
-  coverages: [{ code: 'HOSPITALISATION', name: { en: 'In-patient hospitalisation per employee' }, limitBy: { input: 'plan', values: { BASIC: taka(100000), STANDARD: taka(200000) } }, subLimits: [], deductible: 0, coPayPct: 0, waitingDays: 0, optional: false }],
-  exclusions: [{ code: 'PRE_EXISTING_1Y', text: { en: 'Pre-existing conditions for the first year (waived above 100 employees)' } }, { code: 'COSMETIC', text: { en: 'Cosmetic procedures' } }],
+  coverages: [{ code: 'HOSPITALISATION', name: { en: 'In-patient hospitalisation per employee', bn: 'কর্মীপ্রতি হাসপাতালে ভর্তির খরচ' }, limitBy: { input: 'plan', values: { BASIC: taka(100000), STANDARD: taka(200000) } }, subLimits: [], deductible: 0, coPayPct: 0, waitingDays: 0, optional: false }],
+  exclusions: [{ code: 'PRE_EXISTING_1Y', text: { en: 'Pre-existing conditions for the first year (waived above 100 employees)', bn: 'প্রথম বছরে আগে থেকে থাকা রোগ (১০০ জনের বেশি কর্মী হলে প্রযোজ্য নয়)' } }, { code: 'COSMETIC', text: { en: 'Cosmetic procedures', bn: 'সৌন্দর্যবর্ধক চিকিৎসা' } }],
   tables: [
     { id: 'perHead', columns: [{ name: 'plan', type: 'exact' }, { name: 'avgAge', type: 'range' }], rows: [
       ...([['BASIC', [2400, 3100, 4200, 6000]], ['STANDARD', [4200, 5400, 7300, 10200]]] as const).flatMap(([plan, vals]) => ([[18, 30], [31, 40], [41, 50], [51, 60]] as const).map((a, i) => ({ key: { plan, avgAge: [a[0], a[1]] as [number, number] }, value: taka(vals[i]) }))),
@@ -103,14 +103,14 @@ export const groupHealthBasic = (): ProductDefinitionInput => ({
     { id: 'volumeDiscount', columns: [{ name: 'employees', type: 'range' }], rows: [{ key: { employees: [10, 49] }, value: 0 }, { key: { employees: [50, 199] }, value: 5 }, { key: { employees: [200, null] }, value: 10 }] },
   ],
   rating: { steps: [
-    { id: 'perHead', label: { en: 'Premium per employee' }, expr: { lookup: ['perHead', v('input.plan'), v('input.avgAge')] }, show: true },
-    { id: 'gross', label: { en: 'Gross (employees × per-head)' }, expr: mul(v('input.employees'), v('steps.perHead')), show: true },
-    { id: 'discount', label: { en: 'Volume discount' }, expr: pct(v('steps.gross'), { lookup: ['volumeDiscount', v('input.employees')] }), show: true },
-    { id: 'net', component: 'NET', label: { en: 'Net premium' }, expr: sub(v('steps.gross'), v('steps.discount')) },
-    { id: 'vat', component: 'VAT', label: { en: 'VAT (15%)' }, expr: pct(v('steps.net'), 15), show: true },
-    { id: 'total', label: { en: 'Total payable' }, expr: add(v('steps.net'), v('steps.vat')) },
+    { id: 'perHead', label: { en: 'Premium per employee', bn: 'কর্মীপ্রতি প্রিমিয়াম' }, expr: { lookup: ['perHead', v('input.plan'), v('input.avgAge')] }, show: true },
+    { id: 'gross', label: { en: 'Gross (employees × per-head)', bn: 'মোট (কর্মী × জনপ্রতি)' }, expr: mul(v('input.employees'), v('steps.perHead')), show: true },
+    { id: 'discount', label: { en: 'Volume discount', bn: 'সংখ্যা অনুযায়ী ছাড়' }, expr: pct(v('steps.gross'), { lookup: ['volumeDiscount', v('input.employees')] }), show: true },
+    { id: 'net', component: 'NET', label: { en: 'Net premium', bn: 'নিট প্রিমিয়াম' }, expr: sub(v('steps.gross'), v('steps.discount')) },
+    { id: 'vat', component: 'VAT', label: { en: 'VAT (15%)', bn: 'ভ্যাট (১৫%)' }, expr: pct(v('steps.net'), 15), show: true },
+    { id: 'total', label: { en: 'Total payable', bn: 'মোট দেয়' }, expr: add(v('steps.net'), v('steps.vat')) },
   ] },
-  underwriting: { rules: [{ id: 'large_group', when: gt(v('input.employees'), 1000), decision: 'REFER', reason: { en: 'Groups over 1,000 employees need manual review.' } }] },
+  underwriting: { rules: [{ id: 'large_group', when: gt(v('input.employees'), 1000), decision: 'REFER', reason: { en: 'Groups over 1,000 employees need manual review.', bn: '১,০০০ জনের বেশি কর্মী হলে আমাদের কর্মী যাচাই করবেন।' } }] },
   lifecycle: { paymentFrequencies: ['ANNUAL', 'QUARTERLY'], freeLookDays: 0, graceDays: 30, renewable: true },
   documents: { proposal: ['TRADE_LICENCE', 'EMPLOYEE_LIST'], claim: ['CLAIM_FORM', 'DISCHARGE_SUMMARY', 'FINAL_BILL'] },
   distribution: { channels: ['DIRECT', 'BROKER'] },
@@ -119,27 +119,27 @@ export const groupHealthBasic = (): ProductDefinitionInput => ({
 function motorComprehensive(o: { code: string; name: { en: string; bn: string }; vehicleClass: 'CAR' | 'MOTORBIKE'; bpsRows: { key: { engineCc: [number, number | null] }; value: number }[]; minPremium: number; maxAge: number; minValue: number; maxValue: number }): ProductDefinitionInput {
   return {
     line: 'MOTOR', code: o.code, name: o.name, takaful: false,
-    description: { en: `Own-damage and third-party cover for a private ${o.vehicleClass === 'CAR' ? 'car' : 'motorbike'}. Illustrative tariff.` },
+    description: { en: `Own-damage and third-party cover for a private ${o.vehicleClass === 'CAR' ? 'car' : 'motorbike'}. Illustrative tariff.`, bn: `ব্যক্তিগত ${o.vehicleClass === 'CAR' ? 'গাড়ির' : 'মোটরসাইকেলের'} নিজের ও অন্যের ক্ষতির কভার। দৃষ্টান্তমূলক হার।` },
     motor: { coverType: 'COMPREHENSIVE', vehicleClass: o.vehicleClass },
     inputs: [
       { key: 'vehicleValue', label: { en: 'Vehicle value (insured declared value)', bn: 'গাড়ির মূল্য' }, type: 'money', required: true, min: o.minValue, max: o.maxValue },
       { key: 'vehicleAgeYears', label: { en: 'Vehicle age (years)', bn: 'গাড়ির বয়স (বছর)' }, type: 'integer', required: true, min: 0, max: 40 },
       { key: 'engineCc', label: { en: 'Engine capacity (cc)', bn: 'ইঞ্জিন ক্ষমতা (সিসি)' }, type: 'integer', required: true, min: 50, max: 8000 },
-      { key: 'usage', label: { en: 'Usage', bn: 'ব্যবহার' }, type: 'enum', required: false, default: 'PRIVATE', options: [{ value: 'PRIVATE', label: { en: 'Private' } }, { value: 'COMMERCIAL', label: { en: 'Commercial / ride-sharing' } }] },
+      { key: 'usage', label: { en: 'Usage', bn: 'ব্যবহার' }, type: 'enum', required: false, default: 'PRIVATE', options: [{ value: 'PRIVATE', label: { en: 'Private', bn: 'ব্যক্তিগত' } }, { value: 'COMMERCIAL', label: { en: 'Commercial / ride-sharing', bn: 'বাণিজ্যিক / রাইড শেয়ারিং' } }] },
       { key: 'ncbYears', label: { en: 'Claim-free years', bn: 'ক্লেইম-মুক্ত বছর' }, type: 'integer', required: false, default: 0, min: 0, max: 20 },
     ],
     eligibility: [
-      { id: 'private_only', when: eq(v('input.usage'), 'COMMERCIAL'), message: { en: 'Commercial and ride-sharing use is not covered by this product.' } },
-      { id: 'vehicle_too_old', when: gt(v('input.vehicleAgeYears'), o.maxAge), message: { en: `Vehicles older than ${o.maxAge} years cannot be insured.` } },
+      { id: 'private_only', when: eq(v('input.usage'), 'COMMERCIAL'), message: { en: 'Commercial and ride-sharing use is not covered by this product.', bn: 'বাণিজ্যিক ও রাইড শেয়ারিংয়ে ব্যবহার এই বীমার আওতায় নেই।' } },
+      { id: 'vehicle_too_old', when: gt(v('input.vehicleAgeYears'), o.maxAge), message: { en: `Vehicles older than ${o.maxAge} years cannot be insured.`, bn: `${o.maxAge.toLocaleString('bn-BD')} বছরের বেশি পুরোনো গাড়ির বীমা করা যায় না।` } },
     ],
     coverages: [
       { code: 'OWN_DAMAGE', name: { en: 'Own damage (accident, fire, theft)', bn: 'নিজ ক্ষতি' }, limitFromInput: 'vehicleValue', subLimits: [], deductible: o.vehicleClass === 'CAR' ? taka(5000) : taka(1000), coPayPct: 0, waitingDays: 0, optional: false },
       { code: 'THIRD_PARTY_LIABILITY', name: { en: 'Third-party liability', bn: 'তৃতীয় পক্ষের দায়' }, limit: taka(500000), subLimits: [], deductible: 0, coPayPct: 0, waitingDays: 0, optional: false },
     ],
     exclusions: [
-      { code: 'DRINK_DRIVING', text: { en: 'Driving under the influence of alcohol or drugs' } },
-      { code: 'NO_LICENCE', text: { en: 'Driver without a valid licence' } },
-      { code: 'WEAR_TEAR', text: { en: 'Wear and tear, mechanical breakdown' } },
+      { code: 'DRINK_DRIVING', text: { en: 'Driving under the influence of alcohol or drugs', bn: 'মদ বা মাদকের প্রভাবে গাড়ি চালানো' } },
+      { code: 'NO_LICENCE', text: { en: 'Driver without a valid licence', bn: 'বৈধ লাইসেন্স ছাড়া গাড়ি চালানো' } },
+      { code: 'WEAR_TEAR', text: { en: 'Wear and tear, mechanical breakdown', bn: 'স্বাভাবিক ক্ষয় ও যান্ত্রিক ত্রুটি' } },
     ],
     tables: [
       { id: 'rateBps', columns: [{ name: 'engineCc', type: 'range' }], rows: o.bpsRows },
@@ -149,16 +149,16 @@ function motorComprehensive(o: { code: string; name: { en: string; bn: string };
     rating: { steps: [
       { id: 'base', label: { en: 'Base premium (rate × vehicle value)', bn: 'মূল প্রিমিয়াম' }, expr: bps(v('input.vehicleValue'), { lookup: ['rateBps', v('input.engineCc')] }), show: true },
       { id: 'ageLoad', label: { en: 'Vehicle age loading', bn: 'গাড়ির বয়স লোডিং' }, expr: pct(v('steps.base'), { lookup: ['ageLoadPct', v('input.vehicleAgeYears')] }), show: true },
-      { id: 'gross', label: { en: 'Gross premium' }, expr: add(v('steps.base'), v('steps.ageLoad')) },
+      { id: 'gross', label: { en: 'Gross premium', bn: 'মোট প্রিমিয়াম' }, expr: add(v('steps.base'), v('steps.ageLoad')) },
       { id: 'ncb', label: { en: 'No-claim bonus discount', bn: 'নো-ক্লেইম ডিসকাউন্ট' }, expr: pct(v('steps.gross'), { lookup: ['ncbPct', v('input.ncbYears')] }), show: true },
-      { id: 'netRaw', label: { en: 'Net before minimum' }, expr: sub(v('steps.gross'), v('steps.ncb')) },
+      { id: 'netRaw', label: { en: 'Net before minimum', bn: 'সর্বনিম্ন সীমার আগে নিট' }, expr: sub(v('steps.gross'), v('steps.ncb')) },
       { id: 'net', component: 'NET', label: { en: 'Net premium (minimum applies)', bn: 'নিট প্রিমিয়াম' }, expr: { max: [v('steps.netRaw'), o.minPremium] } },
       { id: 'vat', component: 'VAT', label: { en: 'VAT (15%)', bn: 'ভ্যাট (১৫%)' }, expr: pct(v('steps.net'), 15), show: true },
       { id: 'total', label: { en: 'Total payable', bn: 'মোট প্রদেয়' }, expr: add(v('steps.net'), v('steps.vat')) },
     ] },
     underwriting: { rules: [
-      { id: 'inspection', when: gt(v('input.vehicleAgeYears'), 10), decision: 'REFER', reason: { en: 'A pre-insurance vehicle inspection is required for vehicles older than 10 years.' } },
-      ...(o.vehicleClass === 'CAR' ? [{ id: 'high_value', when: gt(v('input.vehicleValue'), taka(10000000)), decision: 'REFER' as const, reason: { en: 'Vehicles valued above Tk 1 crore need underwriter approval.' } }] : []),
+      { id: 'inspection', when: gt(v('input.vehicleAgeYears'), 10), decision: 'REFER', reason: { en: 'A pre-insurance vehicle inspection is required for vehicles older than 10 years.', bn: '১০ বছরের বেশি পুরোনো গাড়ির জন্য বীমার আগে পরিদর্শন লাগবে।' } },
+      ...(o.vehicleClass === 'CAR' ? [{ id: 'high_value', when: gt(v('input.vehicleValue'), taka(10000000)), decision: 'REFER' as const, reason: { en: 'Vehicles valued above Tk 1 crore need underwriter approval.', bn: '১ কোটি টাকার বেশি দামের গাড়িতে আন্ডাররাইটারের অনুমোদন লাগবে।' } }] : []),
     ] },
     lifecycle: { paymentFrequencies: ['ANNUAL'], freeLookDays: 7, graceDays: 15, renewable: true },
     documents: { proposal: ['VEHICLE_REGISTRATION', 'DRIVING_LICENCE', 'VEHICLE_PHOTOS'], claim: ['CLAIM_FORM', 'DRIVING_LICENCE', 'VEHICLE_REGISTRATION', 'DAMAGE_PHOTOS', 'REPAIR_ESTIMATE', 'POLICE_REPORT_IF_THIRD_PARTY'] },
@@ -177,23 +177,23 @@ export const motorBike = (): ProductDefinitionInput => motorComprehensive({
 
 export const motorLiability = (): ProductDefinitionInput => ({
   line: 'MOTOR', code: 'MOTOR_LIABILITY', name: { en: 'Motor Liability (third-party)', bn: 'মোটর লায়াবিলিটি (থার্ড-পার্টি)' }, takaful: false,
-  description: { en: 'Third-party liability only. Flat tariff by vehicle class and engine size. Illustrative.' },
+  description: { en: 'Third-party liability only. Flat tariff by vehicle class and engine size. Illustrative.', bn: 'শুধু অন্যের ক্ষতির দায়। গাড়ির ধরন ও ইঞ্জিন অনুযায়ী নির্দিষ্ট হার। দৃষ্টান্তমূলক।' },
   motor: { coverType: 'LIABILITY', vehicleClass: 'CAR' },
   inputs: [
-    { key: 'vehicleClass', label: { en: 'Vehicle type', bn: 'যানবাহনের ধরন' }, type: 'enum', required: true, options: [{ value: 'CAR', label: { en: 'Car / jeep / microbus' } }, { value: 'MOTORBIKE', label: { en: 'Motorbike' } }] },
-    { key: 'engineCc', label: { en: 'Engine capacity (cc)' }, type: 'integer', required: true, min: 50, max: 8000 },
+    { key: 'vehicleClass', label: { en: 'Vehicle type', bn: 'যানবাহনের ধরন' }, type: 'enum', required: true, options: [{ value: 'CAR', label: { en: 'Car / jeep / microbus', bn: 'কার / জিপ / মাইক্রোবাস' } }, { value: 'MOTORBIKE', label: { en: 'Motorbike', bn: 'মোটরসাইকেল' } }] },
+    { key: 'engineCc', label: { en: 'Engine capacity (cc)', bn: 'ইঞ্জিনের ক্ষমতা (সিসি)' }, type: 'integer', required: true, min: 50, max: 8000 },
   ],
   eligibility: [],
-  coverages: [{ code: 'THIRD_PARTY_LIABILITY', name: { en: 'Third-party death, injury and property damage' }, limit: taka(500000), subLimits: [], deductible: 0, coPayPct: 0, waitingDays: 0, optional: false }],
-  exclusions: [{ code: 'OWN_DAMAGE', text: { en: 'Damage to your own vehicle is not covered' } }, { code: 'NO_LICENCE', text: { en: 'Driver without a valid licence' } }],
+  coverages: [{ code: 'THIRD_PARTY_LIABILITY', name: { en: 'Third-party death, injury and property damage', bn: 'অন্যের মৃত্যু, আঘাত ও সম্পত্তির ক্ষতি' }, limit: taka(500000), subLimits: [], deductible: 0, coPayPct: 0, waitingDays: 0, optional: false }],
+  exclusions: [{ code: 'OWN_DAMAGE', text: { en: 'Damage to your own vehicle is not covered', bn: 'নিজের গাড়ির ক্ষতি এই বীমার আওতায় নেই' } }, { code: 'NO_LICENCE', text: { en: 'Driver without a valid licence', bn: 'বৈধ লাইসেন্স ছাড়া গাড়ি চালানো' } }],
   tables: [{ id: 'flat', columns: [{ name: 'vehicleClass', type: 'exact' }, { name: 'engineCc', type: 'range' }], rows: [
     { key: { vehicleClass: 'CAR', engineCc: [0, 1500] }, value: taka(3500) }, { key: { vehicleClass: 'CAR', engineCc: [1501, 2500] }, value: taka(4800) }, { key: { vehicleClass: 'CAR', engineCc: [2501, null] }, value: taka(6200) },
     { key: { vehicleClass: 'MOTORBIKE', engineCc: [0, 125] }, value: taka(900) }, { key: { vehicleClass: 'MOTORBIKE', engineCc: [126, 250] }, value: taka(1300) }, { key: { vehicleClass: 'MOTORBIKE', engineCc: [251, null] }, value: taka(1900) },
   ] }],
   rating: { steps: [
-    { id: 'net', component: 'NET', label: { en: 'Liability premium' }, expr: { lookup: ['flat', v('input.vehicleClass'), v('input.engineCc')] }, show: true },
-    { id: 'vat', component: 'VAT', label: { en: 'VAT (15%)' }, expr: pct(v('steps.net'), 15), show: true },
-    { id: 'total', label: { en: 'Total payable' }, expr: add(v('steps.net'), v('steps.vat')) },
+    { id: 'net', component: 'NET', label: { en: 'Liability premium', bn: 'দায় প্রিমিয়াম' }, expr: { lookup: ['flat', v('input.vehicleClass'), v('input.engineCc')] }, show: true },
+    { id: 'vat', component: 'VAT', label: { en: 'VAT (15%)', bn: 'ভ্যাট (১৫%)' }, expr: pct(v('steps.net'), 15), show: true },
+    { id: 'total', label: { en: 'Total payable', bn: 'মোট দেয়' }, expr: add(v('steps.net'), v('steps.vat')) },
   ] },
   underwriting: { rules: [] },
   lifecycle: { paymentFrequencies: ['ANNUAL'], freeLookDays: 7, graceDays: 0, renewable: true },
@@ -203,7 +203,7 @@ export const motorLiability = (): ProductDefinitionInput => ({
 
 export const termLifeSecure = (): ProductDefinitionInput => ({
   line: 'LIFE', code: 'TERM_LIFE_SECURE', name: { en: 'Term Life Secure', bn: 'টার্ম লাইফ সিকিউর' }, takaful: false,
-  description: { en: 'Pure protection: a lump sum to your nominees if you pass away during the term. Illustrative tariff.' },
+  description: { en: 'Pure protection: a lump sum to your nominees if you pass away during the term. Illustrative tariff.', bn: 'শুধু সুরক্ষা: মেয়াদের মধ্যে মৃত্যু হলে নমিনি এককালীন টাকা পান। দৃষ্টান্তমূলক হার।' },
   life: { minAge: 18, maxAge: 60, minSumAssured: taka(500000), maxSumAssured: taka(10000000), minTermYears: 5, maxTermYears: 30 },
   inputs: [
     { key: 'age', label: { en: 'Age at entry', bn: 'প্রবেশকালীন বয়স' }, type: 'integer', required: true, min: 0, max: 100 },
@@ -213,26 +213,26 @@ export const termLifeSecure = (): ProductDefinitionInput => ({
   ],
   eligibility: [
     { id: 'age_range', when: or(lt(v('input.age'), 18), gt(v('input.age'), 60)), message: { en: 'Entry age must be 18 to 60.', bn: 'প্রবেশকালীন বয়স ১৮ থেকে ৬০ হতে হবে।' } },
-    { id: 'term_range', when: or(lt(v('input.termYears'), 5), gt(v('input.termYears'), 30)), message: { en: 'Term must be 5 to 30 years.' } },
-    { id: 'age_plus_term', when: gt(add(v('input.age'), v('input.termYears')), 70), message: { en: 'Age plus term must not exceed 70.' } },
+    { id: 'term_range', when: or(lt(v('input.termYears'), 5), gt(v('input.termYears'), 30)), message: { en: 'Term must be 5 to 30 years.', bn: 'মেয়াদ ৫ থেকে ৩০ বছর হতে হবে।' } },
+    { id: 'age_plus_term', when: gt(add(v('input.age'), v('input.termYears')), 70), message: { en: 'Age plus term must not exceed 70.', bn: 'বয়স ও মেয়াদ মিলিয়ে ৭০ বছরের বেশি হওয়া যাবে না।' } },
   ],
   coverages: [{ code: 'DEATH', name: { en: 'Death benefit', bn: 'মৃত্যু সুবিধা' }, limitFromInput: 'sumAssured', subLimits: [], deductible: 0, coPayPct: 0, waitingDays: 0, optional: false }],
-  exclusions: [{ code: 'SUICIDE_1Y', text: { en: 'Suicide within the first policy year' } }, { code: 'NON_DISCLOSURE', text: { en: 'Material non-disclosure at application' } }],
+  exclusions: [{ code: 'SUICIDE_1Y', text: { en: 'Suicide within the first policy year', bn: 'পলিসির প্রথম বছরে আত্মহত্যা' } }, { code: 'NON_DISCLOSURE', text: { en: 'Material non-disclosure at application', bn: 'আবেদনে গুরুত্বপূর্ণ তথ্য গোপন করা' } }],
   tables: [
     { id: 'ratePerThousand', columns: [{ name: 'age', type: 'range' }], rows: [{ key: { age: [18, 30] }, value: 180 }, { key: { age: [31, 40] }, value: 260 }, { key: { age: [41, 50] }, value: 520 }, { key: { age: [51, 60] }, value: 1150 }] },
     { id: 'termFactorPct', columns: [{ name: 'termYears', type: 'range' }], rows: [{ key: { termYears: [5, 10] }, value: 100 }, { key: { termYears: [11, 20] }, value: 105 }, { key: { termYears: [21, 30] }, value: 112 }] },
   ],
   rating: { steps: [
-    { id: 'base', label: { en: 'Base premium (rate per Tk 1,000 × sum assured)' }, expr: { round: [mul({ '/': [v('input.sumAssured'), 100000] }, { lookup: ['ratePerThousand', v('input.age')] })] }, show: true },
-    { id: 'termAdj', label: { en: 'Term-adjusted premium' }, expr: pct(v('steps.base'), { lookup: ['termFactorPct', v('input.termYears')] }), show: true },
-    { id: 'smokerLoad', label: { en: 'Smoker loading (50%)' }, expr: iff(v('input.smoker'), pct(v('steps.termAdj'), 50), 0), show: true },
-    { id: 'fee', label: { en: 'Policy fee' }, expr: taka(500), show: true },
-    { id: 'net', component: 'NET', label: { en: 'Net premium' }, expr: add(v('steps.termAdj'), v('steps.smokerLoad'), v('steps.fee')) },
-    { id: 'total', label: { en: 'Total payable (annual; no VAT in this illustration)' }, expr: v('steps.net') },
+    { id: 'base', label: { en: 'Base premium (rate per Tk 1,000 × sum assured)', bn: 'মূল প্রিমিয়াম (প্রতি ১,০০০ টাকায় হার × বীমা অঙ্ক)' }, expr: { round: [mul({ '/': [v('input.sumAssured'), 100000] }, { lookup: ['ratePerThousand', v('input.age')] })] }, show: true },
+    { id: 'termAdj', label: { en: 'Term-adjusted premium', bn: 'মেয়াদ অনুযায়ী প্রিমিয়াম' }, expr: pct(v('steps.base'), { lookup: ['termFactorPct', v('input.termYears')] }), show: true },
+    { id: 'smokerLoad', label: { en: 'Smoker loading (50%)', bn: 'ধূমপায়ীর জন্য বাড়তি (৫০%)' }, expr: iff(v('input.smoker'), pct(v('steps.termAdj'), 50), 0), show: true },
+    { id: 'fee', label: { en: 'Policy fee', bn: 'পলিসি ফি' }, expr: taka(500), show: true },
+    { id: 'net', component: 'NET', label: { en: 'Net premium', bn: 'নিট প্রিমিয়াম' }, expr: add(v('steps.termAdj'), v('steps.smokerLoad'), v('steps.fee')) },
+    { id: 'total', label: { en: 'Total payable (annual; no VAT in this illustration)', bn: 'মোট দেয় (বার্ষিক; এই উদাহরণে ভ্যাট নেই)' }, expr: v('steps.net') },
   ] },
   underwriting: { rules: [
-    { id: 'large_sum', when: gt(v('input.sumAssured'), taka(5000000)), decision: 'REFER', reason: { en: 'Sum assured above Tk 50 lakh requires full medical underwriting.' } },
-    { id: 'smoker_medium_sum', when: and(v('input.smoker'), gt(v('input.sumAssured'), taka(2000000))), decision: 'REFER', reason: { en: 'Smokers above Tk 20 lakh require medical review.' } },
+    { id: 'large_sum', when: gt(v('input.sumAssured'), taka(5000000)), decision: 'REFER', reason: { en: 'Sum assured above Tk 50 lakh requires full medical underwriting.', bn: '৫০ লাখ টাকার বেশি বীমা অঙ্কে পূর্ণ চিকিৎসা যাচাই লাগবে।' } },
+    { id: 'smoker_medium_sum', when: and(v('input.smoker'), gt(v('input.sumAssured'), taka(2000000))), decision: 'REFER', reason: { en: 'Smokers above Tk 20 lakh require medical review.', bn: 'ধূমপায়ীদের ২০ লাখ টাকার বেশি কভারে চিকিৎসা যাচাই লাগবে।' } },
   ] },
   lifecycle: { paymentFrequencies: ['ANNUAL', 'SEMI_ANNUAL', 'MONTHLY'], freeLookDays: 15, graceDays: 30, renewable: false },
   documents: { proposal: [...PROPOSAL_DOCS, 'NOMINEE_DETAILS'], claim: ['CLAIM_FORM', 'DEATH_CERTIFICATE', 'NOMINEE_NID', 'POLICY_DOCUMENT'] },

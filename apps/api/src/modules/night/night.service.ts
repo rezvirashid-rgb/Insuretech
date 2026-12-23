@@ -86,8 +86,8 @@ export class NightService implements OnModuleInit, OnModuleDestroy {
     await this.prisma.withTenant(tenantId, async (tx) => {
       put('CHECKS_FAIL', (await this.ledger.checksIn(tx)).filter((c) => !c.ok).length, '/portal/ledger');
       put('COMPLIANCE_OPEN', await tx.complianceFinding.count({ where: { resolvedAt: null } }), '/portal/returns');
-      put('JOURNALS_WAITING', await tx.journalRequest.count({ where: { status: 'PROPOSED' } }), '/portal/close');
-      put('RULES_WAITING', await tx.datedSetting.count({ where: { status: 'PROPOSED' } }), '/portal/reinsurance');
+      put('JOURNALS_WAITING', await tx.journalRequest.count({ where: { status: 'PROPOSED' } }), '/portal/bank');
+      put('RULES_WAITING', await tx.datedSetting.count({ where: { status: 'PROPOSED' } }), '/portal/close');
       put('CHALLENGER_DISAGREES', await tx.challenge.count({ where: { verdict: 'DISAGREE', reviewedAt: null } }), '/portal/agents');
     });
     if (closing.ready) out.push({ code: 'MONTH_READY', count: 1, link: '/portal/close', text: closing.next! });

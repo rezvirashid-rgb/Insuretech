@@ -116,6 +116,17 @@ describe('a company year', () => {
     expect(all.total.unearnedChange).toBe(0); expect(all.total.earned).toBe(all.total.written); // everything sold has been earned
     expect(b.differencePaisa).toBe(0); expect(b.equity.find((e: any) => e.code === '3900').paisa).toBe(all.total.result);
   }, 120000);
+  it('every figure on the accounts screen equals the entries it opens, per line and in total', async () => {
+    const { STATEMENT } = await import(/* @vite-ignore */ '../../web/lib/finance' as string) as { STATEMENT: { key: string; accounts: string }[] };
+    const to = (await w.get(MAKER, `${F}/periods`)).currentMonth, r = await w.get(MAKER, `${F}/result?from=${first}&to=${to}`), isCost = ['ceded', 'claims', 'netClaims', 'commission', 'costs'];
+    const all: any[] = []; for (let before = ''; ;) { const page = await w.get(MAKER, `/v1/tenant/ledger/entries?from=${first}&to=${to}&limit=200${before}`); all.push(...page); if (page.length < 200) break; before = `&beforeSeq=${page.at(-1).seq}`; }
+    const sum = (entries: any[], set: string[], line?: string) => entries.filter((e) => e.kind !== 'YEAR_END').flatMap((e) => e.lines).filter((l: any) => set.includes(l.account) && (!line || l.businessLine === line)).reduce((t: number, l: any) => t + l.creditPaisa - l.debitPaisa, 0);
+    for (const s of STATEMENT) for (const x of [r.total, ...r.lines]) expect([s.key, x.line, sum(all, s.accounts.split(','), x.line) * (isCost.includes(s.key) ? -1 : 1) || 0]).toEqual([s.key, x.line, x[s.key]]);
+    // The filter itself: only these accounts, this line and this month.
+    const some = await w.get(MAKER, `/v1/tenant/ledger/entries?account=4000,4010&line=MOTOR&from=${first}&to=${first}&limit=200`);
+    expect(some.length).toBeGreaterThan(0); expect(some.every((e: any) => monthOf(new Date(e.entryDate)) === first && e.lines.some((l: any) => ['4000', '4010'].includes(l.account) && l.businessLine === 'MOTOR'))).toBe(true);
+    await w.get(MAKER, '/v1/tenant/ledger/entries?account=4000;drop').then(() => { throw new Error('accepted'); }, (e) => expect(e.message).toMatch(/400/));
+  });
 });
 
 describe('returns and reinsurers', () => {

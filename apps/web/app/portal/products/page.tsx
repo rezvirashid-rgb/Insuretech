@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { formatTaka } from '@rokkhok/shared';
 import { api, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/session';
+import { ReplayReport, type Replay } from '@/components/replay';
 import { Status, Words } from '@/components/ui';
 
 interface VerSummary { id: string; versionNo: number; status: string; name: { en: string; bn?: string } }
@@ -33,6 +34,7 @@ export default function Products() {
   const [preview, setPreview] = useState('{"age":35,"plan":"SILVER"}');
   const [previewOut, setPreviewOut] = useState<unknown>(null);
   const [diff, setDiff] = useState<{ path: string; kind: string }[] | null>(null);
+  const [replay, setReplay] = useState<Replay | null>(null);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [cloneCode, setCloneCode] = useState('WOMEN_PLUS');
@@ -48,6 +50,7 @@ export default function Products() {
     try {
       const d = await api<Detail>(`/v1/tenant/product-versions/${id}`, { token });
       setSel(d); setOverrides(JSON.stringify(d.overrides ?? {}, null, 2)); setRun(null); setDiff(null); setPreviewOut(null); setErr('');
+      setReplay(d.status === 'APPROVED' ? (await api<Replay[]>(`/v1/tenant/product-versions/${id}/replays`, { token })).find((r) => r.current) ?? null : null);
     } catch (e) { fail(e); }
   }, [token]);
 
@@ -83,11 +86,15 @@ export default function Products() {
               <button onClick={() => void act(() => post(`product-versions/${sel.id}/revise`), 'New revision created')}>Revise</button>
             </>)}
             {(ACTIONS[sel.status] ?? []).map((a) => (
-              <button key={a.label} className={a.label === 'approve' || a.label === 'publish' ? 'primary' : ''} data-testid={`act-${a.label}`}
-                onClick={() => void act(() => post(`product-versions/${sel.id}/${a.label}`, { note: a.label === 'reject' ? 'Needs changes' : 'OK', ...(a.label === 'publish' ? { regulatoryApprovalRef: ref } : {}) }), `Action ${a.label} done`)}>{a.label}</button>
+              <button key={a.label} disabled={a.label === 'publish' && !replay} className={a.label === 'approve' || a.label === 'publish' ? 'primary' : ''} data-testid={`act-${a.label}`}
+                onClick={() => void act(() => post(`product-versions/${sel.id}/${a.label}`, { note: a.label === 'reject' ? 'Needs changes' : 'OK', ...(a.label === 'publish' ? { regulatoryApprovalRef: ref, replayId: replay?.id } : {}) }), `Action ${a.label} done`)}>{a.label}</button>
             ))}
             {sel.status === 'APPROVED' && <input style={{ width: '12rem' }} aria-label="Regulatory approval reference" value={ref} onChange={(e) => setRef(e.target.value)} />}
           </div>
+          {sel.status === 'APPROVED' && <div data-testid="before-publish"><h3>Before publishing: what would this have done to our customers?</h3>
+            {!replay && <p>Run it over our own past customers and read the result. Only then can this version be published.</p>}
+            <button data-testid="replay-run" onClick={() => void api<Replay>(`/v1/tenant/product-versions/${sel.id}/replay`, { method: 'POST', body: {}, token }).then(setReplay).catch(fail)}>{replay ? 'Run it again' : 'Test it on past customers'}</button>
+            {replay && <ReplayReport r={replay} />}</div>}
 
           {sel.status === 'DRAFT' && sel.baseVersionId && (<>
             <label htmlFor="ov">Overrides (JSON merged over the base; arrays keyed by <code>code</code>, <code>$remove: true</code> deletes)</label>

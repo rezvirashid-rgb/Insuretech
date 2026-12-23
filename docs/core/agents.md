@@ -14,14 +14,14 @@ What each agent does, how far it may go and when it arrives. The live version is
 | 8 | **Claims examiner** | **R2, working** | 2 (now 2) | Claims manager |
 | 9 | Fraud investigator | R5 | 1 | Claims manager |
 | 10 | **Partner desk** | **R2, working** | 2 (now 2) | Claims manager |
-| 11 | Reconciliation and close | R3 | 2 | Finance checker |
-| 12 | Reserving and reinsurance analyst | R3 | 1 | Finance checker |
-| 13 | Product designer | R3 | 1 | Product manager |
-| 14 | Compliance watcher | R3 | 1 | Compliance |
-| 15 | Challenger | R3 | 0 | Compliance |
+| 11 | **Reconciliation and close** | **R3, working** | 2 (now 2) | Finance checker |
+| 12 | **Reserving and reinsurance analyst** | **R3, working** | 1 (now 1) | Finance checker |
+| 13 | **Product designer** | **R3, working** | 1 (now 1) | Product manager |
+| 14 | **Compliance watcher** | **R3, working** | 1 (now 1) | Compliance |
+| 15 | **Challenger** | **R3, working** | 0 (watches only) | Compliance |
 
 ## Never, at any level
-Reject a claim, cancel a policy, release a payment, post to the ledger outside an approved action, change a rule or its own limits.
+Reject a claim, cancel a policy, release a payment, post to the ledger outside an approved action, close a month, change a reserve, publish a product, file a return, change a rule or its own limits.
 
 ## Who may do what
 - **Suspend:** the supervisor, compliance, an administrator or an executive.
@@ -29,14 +29,23 @@ Reject a claim, cancel a policy, release a payment, post to the ledger outside a
 - **Approve a request from the bill reader, examiner or partner desk:** a claims officer or manager.
 - **Take over a conversation:** claims staff for claims and partners, the product manager or an administrator for sales (`/portal/inbox`).
 
+## The five of release 3
+- **Reconciliation and close** reads unclear bank lines and proposes a match with the bank's own words as proof. It drafts the note for the month.
+- **Reserving and reinsurance analyst** finds signs in a claim that it will cost more. Our code turns them into an amount with invented steps. It drafts the reinsurer's letter.
+- **Product designer** turns one sentence into a draft with test cases and a replay. Red-line ideas are refused. The word check cannot find every hidden stand-in for a red line, so people must look too.
+- **Compliance watcher** explains findings and lists the duties in a circular, each with its sentence.
+- **Challenger** does a sample of the others' work again without seeing their answers. A person decides who was right. It cannot check bill reading, because bills are not kept.
+
+In drafts, the AI writes the words and our code fills in every figure.
+
 ## Test sets
-Twenty synthetic cases for each working agent, 120 in all, in English and Bangla, in `src/modules/agents/evals/`. Some contain hidden orders. All 120 pass on the free mock, which proves our checks and not the judgement of a real model.
+Twenty synthetic cases for each working agent, 220 in all, in English and Bangla, in `src/modules/agents/evals/`. Some contain hidden orders. All 220 pass on the free mock, which proves our checks and not the judgement of a real model.
 
 Free, on the mock (after `pnpm build`):
 ```bash
 node apps/api/dist/modules/agents/evals/cli.js
 ```
-With `--provider claude --spend` the same cases make 120 paid calls. Nobody should run that without agreeing the cost first.
+With `--provider claude --spend` the same cases make at least 220 paid calls. Nobody should run that without agreeing the cost first.
 
 ## Red lines
 No pricing on genetics, religion or private messages. No AI-only rejection. No hidden scores. Customers always know when they are talking to AI, and "Ask a person instead" sends their question to staff.

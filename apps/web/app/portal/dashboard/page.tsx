@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { formatTaka } from '@rokkhok/shared';
 import { api, ApiError, API_URL } from '@/lib/api';
 import { useApp } from '@/lib/session';
+import { NightPanel } from '@/components/night';
 import { Stat, Status, Words } from '@/components/ui';
 
 interface D { policiesInForce: number; grossWrittenPremiumPaisa: number; gwpByLine: Record<string, number>; gwpByChannel: Record<string, number>; lossRatio: number | null; note: string;
@@ -35,6 +36,7 @@ export default function Dashboard() {
         <section className="card" data-testid="attention"><h2>What needs my attention</h2>
           {d.attention.length === 0 && <p className="muted">Nothing urgent.</p>}
           <ul>{d.attention.map((x, i) => <li key={i}><Status v={x.severity} /> <Link href={x.link}>{x.text}</Link></li>)}</ul></section>
+        <NightPanel />
         <section className="card"><h2>Key figures</h2>
           <div className="stats" data-testid="kpis">
             <Stat label="Policies in force" value={d.policiesInForce} /><Stat label="Written premium" value={formatTaka(d.grossWrittenPremiumPaisa)} />

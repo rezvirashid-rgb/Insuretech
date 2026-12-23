@@ -30,7 +30,7 @@ export default function Buy() {
         {q.payments.length > 1 && <><label htmlFor="often">{t('How do you want to pay?', 'কীভাবে দিতে চান?')}</label>
           <select id="often" value={often} onChange={(e) => setOften(e.target.value)}>{q.payments.map((p) => <option key={p.frequency} value={p.frequency}>{EVERY[p.frequency]?.[bn ? 1 : 0] ?? p.frequency}: {p.count > 1 ? `${p.count} × ${formatTaka(p.firstPaisa, locale)}` : formatTaka(p.firstPaisa, locale)}</option>)}</select>
           <p className="muted" data-testid="pay-note">{pick && pick.count > 1 ? t(`No extra charge. If you miss a payment, your cover goes on for ${q.graceDays} days and then ends.`, `বাড়তি খরচ নেই। কিস্তি বাদ পড়লে কভার আরও ${q.graceDays.toLocaleString('bn-BD')} দিন চলে, তারপর শেষ হয়।`) : t(`You can cancel within ${q.freeLookDays} days for a full refund.`, `${q.freeLookDays.toLocaleString('bn-BD')} দিনের মধ্যে বাতিল করলে পুরো টাকা ফেরত।`)}</p></>}</div>}
-      <label htmlFor="nid">NID (10/13/17 digits)</label><input id="nid" value={nid} onChange={(e) => setNid(e.target.value)} inputMode="numeric" />
+      <label htmlFor="nid">{t('NID (10/13/17 digits)', 'জাতীয় পরিচয়পত্র নম্বর (১০/১৩/১৭ সংখ্যা)')}</label><input id="nid" value={nid} onChange={(e) => setNid(e.target.value)} inputMode="numeric" />
       <label htmlFor="dob">{t('Date of birth', 'জন্ম তারিখ')}</label><input id="dob" type="date" value={dob} onChange={(e) => setDob(e.target.value)} />
       {q?.line === 'MOTOR' && <div className="grid"><div><label htmlFor="reg">{t('Registration number', 'রেজিস্ট্রেশন নম্বর')}</label><input id="reg" value={car.registration} onChange={(e) => setCar({ ...car, registration: e.target.value })} /></div><div><label htmlFor="chs">{t('Chassis number', 'চেসিস নম্বর')}</label><input id="chs" value={car.chassis} onChange={(e) => setCar({ ...car, chassis: e.target.value })} /></div></div>}
       <h2 style={{ marginTop: '1.75rem' }}>{t('Nominee (optional for health and motor, required for life)', 'নমিনি (স্বাস্থ্য ও মোটরে ঐচ্ছিক, জীবন বীমায় আবশ্যক)')}</h2>
@@ -47,7 +47,7 @@ export default function Buy() {
       </label>
       {err && <p className="err" role="alert">{err}</p>}
       <div className="row" style={{ marginTop: '.8rem' }}><button className="primary" disabled={busy} onClick={() => void go()}>{t('Continue to payment', 'এগিয়ে যান')}</button></div>
-      <p className="muted">Sandbox: NID ending 0000 simulates an e-KYC mismatch. No real money moves.</p>
+      <p className="muted">{t('Sandbox: NID ending 0000 simulates an e-KYC mismatch. No real money moves.', 'পরীক্ষামূলক: ০০০০ দিয়ে শেষ হওয়া নম্বর পরিচয় না মেলার উদাহরণ। আসল টাকা লেনদেন হয় না।')}</p>
     </section>
   );
 }

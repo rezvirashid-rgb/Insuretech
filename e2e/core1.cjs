@@ -60,7 +60,7 @@ const call = async (path, { token, body, method } = {}) => {
     // 4. The CEO suspends the explainer; the customer is stopped at once; then it runs again.
     pg = await as('01700000009'); await pg.goto(WEB + '/portal/agents');
     const card = pg.locator('[data-testid="agent-policy_explainer"]'); await card.waitFor();
-    assert.equal(await pg.locator('[data-testid="planned"]').count(), 9);
+    assert.equal(await pg.locator('[data-testid="planned"]').count(), 4);
     await card.locator('[data-testid="evaluate"]').click(); await pg.waitForSelector('text=Test set finished'); assert.match(await card.locator('[data-testid="agent-eval"]').innerText(), /20 of 20/);
     await pg.fill('#reason', 'Demo of the off switch'); await card.locator('[data-testid="suspend"]').click(); await pg.waitForSelector('text=is suspended');
     const blocked = await call(`/v1/me/policies/${p.id}/ask`, { token: c, body: { question: 'Am I covered in hospital?' } }).then(() => null, (e) => e.message); assert.match(blocked, /409[\s\S]*SUSPENDED/);

@@ -24,6 +24,13 @@ All people, insurers, hospitals and garages are fictional; all data is synthetic
 - **AI checks a bill, people decide:** Claims officer (05), `/portal/claims`, "Compare with agreed prices".
 - **Who may approve how much:** Claims manager (06) proposes, CEO (09) approves on `/portal/authority`.
 
+**Core release 3 extras.** The books must hold sales first. `node e2e/core3.cjs` with `KEEP_CLOCK=1` fills them and leaves the clock where a month is closed.
+- **Morning coffee:** CEO (09), `/portal/dashboard`, "Last night": only what needs a person.
+- **A payment nobody recognises:** Finance maker (07), `/portal/bank`, "Make a sample", upload, "Ask the AI worker to read them".
+- **Two people close a month:** Finance maker (07) prepares, Finance checker (08) closes on `/portal/close`. Then press a figure on `/portal/accounts`.
+- **From the books to the regulator:** Compliance (10) signs, CEO (09) files on `/portal/returns`, Regulator (21) reads it.
+- **What would a new price have done?** Product manager (03), `/portal/replay`. Then CEO (09), `/portal/stress`, "A very bad flood year". Say that the country is invented.
+
 **Fallbacks.** If a payment page stalls: `POST /v1/demo/payments/{ref}/complete`. If the legacy core is down on purpose: Sync now, then Retry failed. Reset takes under a second.
 
-**Verification.** `scripts/demo-verify.sh 5` resets the world and runs every UI journey (phases 1–7 and core releases 1 and 2) five times in a row. `pnpm test` runs all tests (cross-tenant, authority and partner-scope suites included). `node scripts/loadtest.cjs` checks latency budgets.
+**Verification.** `scripts/demo-verify.sh 5` resets the world and runs every UI journey (phases 1–7 and core releases 1 to 3) five times in a row. `pnpm test` runs all tests (cross-tenant, authority and partner-scope suites included). `node scripts/loadtest.cjs` checks latency budgets.

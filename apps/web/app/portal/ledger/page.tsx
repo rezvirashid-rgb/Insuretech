@@ -3,6 +3,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { formatTaka } from '@rokkhok/shared';
 import { api, ApiError } from '@/lib/api';
+import { day } from '@/lib/desk';
 import { useApp } from '@/lib/session';
 import { Status } from '@/components/ui';
 
@@ -34,7 +35,7 @@ export default function Ledger() {
         {tb.checks.map((c) => <p key={c.name} data-testid="control" className={c.ok ? '' : 'err'}><Status v={c.ok ? 'MATCH' : 'MISMATCH'} />{c.name}: {formatTaka(c.booksPaisa)}{!c.ok && ` in the books, ${formatTaka(c.operationsPaisa)} in operations`}</p>)}</section>}
       <section className="card"><h2>Entries{acc ? ` on account ${acc}` : ''}</h2>
         {entries.length === 0 && <p className="muted">No entries yet.</p>}
-        {entries.map((e) => <details key={e.id} data-testid="entry"><summary>{e.seq}. {e.description} <span className="muted">{e.entryDate.slice(0, 10)}</span></summary>
+        {entries.map((e) => <details key={e.id} data-testid="entry"><summary>{e.seq}. {e.description} <span className="muted">{day(e.entryDate)}</span></summary>
           <table><thead><tr><th>Account</th><th>Fund</th><th>Debit</th><th>Credit</th></tr></thead><tbody>{e.lines.map((l) => <tr key={l.lineNo}><td>{l.account}</td><td>{l.fund}</td><td>{l.debitPaisa ? formatTaka(l.debitPaisa) : ''}</td><td>{l.creditPaisa ? formatTaka(l.creditPaisa) : ''}</td></tr>)}</tbody></table>
           {e.claimId && <button onClick={() => void why(e.claimId!)}>Why was this paid?</button>}
           {rec && rec.id === e.claimId && <div data-testid="why">{rec.r.decisions.map((d) => <p key={d.id}><Status v={d.actorType} />{d.kind}: {d.outcome}{d.authority && ` by ${d.authority}`}{d.amountPaisa !== null && `, ${formatTaka(d.amountPaisa)}`} <span className="muted">{d.reason} · {d.evidenceIds.length} evidence item(s)</span></p>)}<p className="muted">Evidence: {rec.r.evidence.map((x) => `${x.kind} (${x.source})`).join(', ') || 'none'}</p></div>}</details>)}

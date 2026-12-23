@@ -51,7 +51,7 @@ export default function Shop() {
       input[f.key] = f.type === 'boolean' ? !!v : f.type === 'enum' ? v : f.type === 'money' ? Math.round(Number(v) * 100) : Number(v);
     }
     try { setResults(await api<Result[]>('/v1/catalog/quotes', { body: { line, input }, token: session.accessToken })); }
-    catch (e) { setError(e instanceof ApiError ? e.message : 'Network error'); }
+    catch (e) { setError(e instanceof ApiError ? e.message : locale === 'bn' ? 'নেটওয়ার্কে সমস্যা হয়েছে' : 'Network error'); }
   };
   const shown = (results ?? []).filter((r) => r.status !== 'INVALID_INPUT');
   const hidden = (results ?? []).length - shown.length;
@@ -60,13 +60,13 @@ export default function Shop() {
     <>
       <section className="card">
         <h1>{locale === 'bn' ? 'বীমা তুলনা করুন' : 'Compare insurance'}</h1>
-        <div className="seg" role="group" aria-label="Line of business">
+        <div className="seg" role="group" aria-label={locale === 'bn' ? 'বীমার ধরন' : 'Line of business'}>
           {LINES.map((x) => <button key={x.v} className={line === x.v ? 'on' : ''} aria-pressed={line === x.v} onClick={() => setLine(x.v)}>{locale === 'bn' ? x.bn : x.en}</button>)}
         </div>
         <div className="grid" style={{ marginTop: '.5rem' }}>
           {fields.map((f) => (
             <div key={f.key}>
-              {f.type !== 'boolean' && <label htmlFor={`f-${f.key}`}>{l(f.label)}{f.type === 'money' ? ' (Tk)' : ''}</label>}
+              {f.type !== 'boolean' && <label htmlFor={`f-${f.key}`}>{l(f.label)}{f.type === 'money' ? (locale === 'bn' ? ' (টাকা)' : ' (Tk)') : ''}</label>}
               {f.type === 'enum' ? (
                 <select id={`f-${f.key}`} value={String(values[f.key] ?? '')} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}>
                   <option value="">—</option>{f.options?.map((o) => <option key={o.value} value={o.value}>{l(o.label)}</option>)}
@@ -87,18 +87,18 @@ export default function Shop() {
         <p className="muted">{locale === 'bn' ? 'দৃষ্টান্তমূলক হার — প্রকৃত এক্চুয়ারিয়াল হার নয়।' : 'Illustrative rates only — not actuarial. Synthetic insurers.'}</p>
       </section>
 
-      <Talk agent="adviser" token={session.accessToken} bn={locale === 'bn'} title={locale === 'bn' ? 'এআই সহকারী' : 'AI assistant'} label="Ask the assistant" hint={locale === 'bn' ? 'যেমন: স্বাস্থ্য বীমা ৩৫ বছর' : 'e.g. health insurance, 35 years old'}
+      <Talk agent="adviser" token={session.accessToken} bn={locale === 'bn'} title={locale === 'bn' ? 'এআই সহকারী' : 'AI assistant'} label={locale === 'bn' ? 'সহকারীকে জিজ্ঞাসা করুন' : 'Ask the assistant'} hint={locale === 'bn' ? 'যেমন: স্বাস্থ্য বীমা ৩৫ বছর' : 'e.g. health insurance, 35 years old'}
         extra={(m) => Array.isArray(m.data.quotes) && m.data.quotes.length > 0 && <div className="row" style={{ marginTop: '.4rem' }}>{(m.data.quotes as { quoteId: string; productName: string }[]).map((q, i) => <Link key={q.quoteId} className="chip" href={`/buy/${q.quoteId}`}>{locale === 'bn' ? 'কিনুন' : 'Buy'} {i + 1}: {q.productName}</Link>)}</div>} />
       {results && shown.length === 0 && <p className="muted" role="status">{locale === 'bn' ? 'কোনো পণ্য পাওয়া যায়নি।' : 'No matching products.'}</p>}
       <div className="cards">
         {shown.map((r) => (
           <article className="card" key={r.quoteId} data-testid={`quote-${r.productCode}`}>
             <div className="muted">{locale === 'bn' && r.insurer.nameBn ? r.insurer.nameBn : r.insurer.name}</div>
-            <h2>{l(r.name)} {r.takaful && <span className="chip">Takaful</span>}</h2>
+            <h2>{l(r.name)} {r.takaful && <span className="chip">{locale === 'bn' ? 'তাকাফুল' : 'Takaful'}</span>}</h2>
             {r.status === 'OK' && r.premium ? (
               <>
                 <div className="price" data-testid="premium">{formatTaka(r.premium.total, locale)}</div>
-                {r.underwriting?.decision !== 'ACCEPT' && r.underwriting && <p role="note">{words(r.underwriting.decision)}: {l(r.underwriting.reason ?? undefined)}</p>}
+                {r.underwriting?.decision !== 'ACCEPT' && r.underwriting && <p role="note">{words(r.underwriting.decision, locale === 'bn')}: {l(r.underwriting.reason ?? undefined)}</p>}
                 <ul className="ticks" aria-label={locale === 'bn' ? 'কভারেজ' : 'Cover'}>{r.coverages.map((c) => <li key={c.code}><Check className="icon" aria-hidden="true" /><span>{l(c.name)}{c.limit ? `, ${formatTaka(c.limit, locale)}` : ''}{c.waitingDays ? <small>{locale === 'bn' ? `${c.waitingDays.toLocaleString('bn-BD')} দিন পর থেকে` : `Starts after ${c.waitingDays} days`}</small> : null}</span></li>)}</ul>
                 <div className="row" style={{ margin: '1rem 0 .75rem' }}><Link className="btn primary" href={`/buy/${r.quoteId}`} data-testid={`buy-${r.productCode}`}>{locale === 'bn' ? 'কিনুন' : 'Buy'}</Link>
                   <a href={`/wording/quote/${r.quoteId}`} data-testid={`wording-${r.productCode}`}>{locale === 'bn' ? 'পুরো শর্ত পড়ুন' : 'Read the full policy'}</a></div>
@@ -107,12 +107,12 @@ export default function Shop() {
                 {r.exclusions.length > 0 && <details><summary>{locale === 'bn' ? 'বহির্ভূত' : 'Exclusions'}</summary><ul>{r.exclusions.map((x) => <li key={x.code}>{l(x.text)}</li>)}</ul></details>}
               </>
             ) : (
-              <p className="muted">{r.status === 'INELIGIBLE' ? r.violations.map((v) => l(v.message)).join('; ') : words(r.status)}</p>
+              <p className="muted">{r.status === 'INELIGIBLE' ? r.violations.map((v) => l(v.message)).join('; ') : words(r.status, locale === 'bn')}</p>
             )}
           </article>
         ))}
       </div>
-      {hidden > 0 && <p className="muted">{hidden} {locale === 'bn' ? 'টি পণ্য অন্য তথ্য চায়।' : 'product(s) need other details and are hidden.'}</p>}
+      {hidden > 0 && <p className="muted">{locale === 'bn' ? hidden.toLocaleString('bn-BD') : hidden} {locale === 'bn' ? 'টি পণ্য অন্য তথ্য চায়।' : 'product(s) need other details and are hidden.'}</p>}
     </>
   );
 }
