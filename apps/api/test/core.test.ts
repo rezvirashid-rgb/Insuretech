@@ -14,7 +14,7 @@ import { PrismaService } from '../src/platform/prisma/prisma.service';
 import { IDS, mobileOf } from '../src/seed/seed';
 
 let app: INestApplication; let http: ReturnType<typeof request>; let prisma: PrismaService; let clock: ClockService;
-const owner = new PrismaClient({ datasourceUrl: 'postgresql://rokkhok:rokkhok@localhost:5432/rokkhok_test' });
+const owner = new PrismaClient({ datasourceUrl: process.env.DATABASE_URL_OWNER! });
 const A = IDS.tenantAlpha, B = IDS.tenantBeta;
 beforeAll(async () => { app = await createApp(); await app.init(); http = request(app.getHttpServer()); prisma = app.get(PrismaService); clock = app.get(ClockService); });
 afterAll(async () => { await clock.reset(null); await owner.$disconnect(); await app.close(); });
@@ -79,10 +79,10 @@ describe('one life through the core: buy → change nominee → claim → pay �
     await http.post(`/v1/tenant/disbursements/${ok.disbursements[0].id}/instruct`).set(await login(24)).expect(200);
     await http.post(`/v1/tenant/disbursements/${ok.disbursements[0].id}/release`).set(await login(25)).expect(200);
     const e = (await http.get(`/v1/tenant/ledger/entries?claimId=${claimId}`).set(ceo).expect(200)).body;
-    expect(e.map((x: any) => x.kind).sort()).toEqual(['CLAIM_APPROVED', 'CLAIM_PAID']); expect(e.every((x: any) => x.decisionId)).toBe(true);
+    expect(e.map((x: any) => x.kind).sort()).toEqual(['CLAIM_APPROVED', 'CLAIM_PAID', 'RESERVE_CHANGED', 'RESERVE_CHANGED']); expect(e.every((x: any) => x.decisionId)).toBe(true);
     const rec = (await http.get(`/v1/tenant/records/${claimId}`).set(ceo).expect(200)).body;
     const kinds = rec.decisions.map((d: any) => d.kind);
-    expect(kinds).toEqual(expect.arrayContaining(['CLAIM_INVESTIGATION', 'CLAIM_APPROVAL', 'PAYMENT_RELEASE'])); expect(rec.decisions.every((d: any) => d.actorType === 'PERSON')).toBe(true);
+    expect(kinds).toEqual(expect.arrayContaining(['CLAIM_INVESTIGATION', 'CLAIM_APPROVAL', 'PAYMENT_RELEASE'])); expect(rec.decisions.filter((d: any) => d.kind !== 'CLAIM_RESERVE').every((d: any) => d.actorType === 'PERSON')).toBe(true);
     expect(rec.evidence.length).toBeGreaterThanOrEqual(3); expect(rec.decisions.find((d: any) => d.kind === 'CLAIM_APPROVAL').evidenceIds.length).toBeGreaterThanOrEqual(3);
   });
   it('cancelling another policy in the free-look window reverses its entry exactly; both books balance and match operations', async () => {

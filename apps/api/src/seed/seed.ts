@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import { AGENT_ROSTER } from '../modules/agents/roster';
+import { DEFAULT_BANDS } from '../modules/claims/rules';
 import { CHART } from '../modules/ledger/chart';
 import { SEED_PRODUCTS, validateDefinition } from '@rokkhok/product-schemas';
 
@@ -47,6 +48,17 @@ export const PERSONAS: Persona[] = [
   { n: 25, name: 'Quasem (Beta Finance Checker)', nameBn: 'কাসেম (বিটা ফাইন্যান্স চেকার)', roles: ['FINANCE_CHECKER'], org: IDS.orgBeta, tenant: IDS.tenantBeta },
   { n: 26, name: 'Sabina (Beta Life Agent)', nameBn: 'সাবিনা (বিটা লাইফ এজেন্ট)', roles: ['AGENT'], org: IDS.orgBeta, tenant: IDS.tenantBeta },
   { n: 21, name: 'Mizan (Regulator Viewer)', nameBn: 'মিজান (নিয়ন্ত্রক)', roles: ['REGULATOR_VIEWER'], org: IDS.orgRegulator, tenant: null },
+];
+
+const TARIFF: [string, string, string, 'DAY' | 'EACH' | 'PACKAGE', number][] = [
+  ['ROOM', 'Room charge per day', 'কেবিন ভাড়া (প্রতিদিন)', 'DAY', 4000],
+  ['ICU', 'ICU per day', 'আইসিইউ (প্রতিদিন)', 'DAY', 18000],
+  ['CONSULT', 'Doctor visit', 'ডাক্তারের ভিজিট', 'EACH', 1500],
+  ['CBC', 'Blood test', 'রক্ত পরীক্ষা', 'EACH', 600],
+  ['XRAY', 'X-ray', 'এক্স-রে', 'EACH', 1200],
+  ['ULTRA', 'Ultrasound', 'আল্ট্রাসনোগ্রাম', 'EACH', 2500],
+  ['SURGERY', 'Surgery', 'অপারেশন', 'PACKAGE', 60000],
+  ['CAESAR', 'Caesarean delivery package', 'সিজারিয়ান প্যাকেজ', 'PACKAGE', 55000],
 ];
 
 export const mobileOf = (n: number) => `+88017000000${String(n).padStart(2, '0')}`;
@@ -118,11 +130,16 @@ export async function seedDemo(prisma: PrismaClient) {
       await tx.agent.createMany({
         skipDuplicates: true,
         data: AGENT_ROSTER.map(({ limitPaisa, dailyBudgetMicroUsd, ...a }) => {
-          const live = a.release === 'R1';
+          const live = ['R1', 'R2'].includes(a.release);
           return { tenantId, ...a, status: live ? 'ACTIVE' : 'PLANNED', limitPaisa: BigInt(limitPaisa), dailyBudgetMicroUsd: BigInt(dailyBudgetMicroUsd), signedByUserId: live ? signer : null, licenceExpiresAt: live ? new Date('2027-12-31T18:00:00Z') : null };
         }),
       });
     }
+    // Approval limits: proposed by one person, approved by the CEO, like every later change.
+    for (const [tenantId, proposer, ceo] of [[IDS.tenantAlpha, 6, 9], [IDS.tenantBeta, 22, 23]] as const)
+      await tx.authorityMatrix.createMany({ skipDuplicates: true, data: await Promise.all((['CLAIM', 'PREAUTH'] as const).map(async (scope) => ({ tenantId, scope, versionNo: 1, bands: DEFAULT_BANDS[scope] as never, status: 'ACTIVE', reason: 'Starting limits', proposedByUserId: await userByN(proposer), decidedByUserId: await userByN(ceo), decidedAt: new Date('2026-01-01T00:00:00Z') }))) });
+    // Prices agreed with the demo hospital (invented figures).
+    await tx.tariffItem.createMany({ skipDuplicates: true, data: TARIFF.map(([code, name, nameBn, unit, taka]) => ({ tenantId: IDS.tenantAlpha, providerOrgId: IDS.orgHospital, code, name, nameBn, unit, maxPaisa: BigInt(taka * 100) })) });
     const approvers: Record<string, { maker: number; checker: number }> = { ALPHA: { maker: 3, checker: 4 }, BETA: { maker: 11, checker: 11 } };
     for (const sp of SEED_PRODUCTS) {
       const parsed = validateDefinition(sp.definition);

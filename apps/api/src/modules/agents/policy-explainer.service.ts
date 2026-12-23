@@ -30,7 +30,7 @@ export class PolicyExplainerService {
       const party = await tx.party.findUnique({ where: { userId: a.userId } });
       const own = party && (await tx.policy.findFirst({ where: { id: policyId, partyId: party.id }, select: { id: true } }));
       if (!own) throw new NotFoundException('Policy not found');
-      return { ...(await this.claims.policyContext(tx, policyId)), version: await this.versions.asOf(tx, policyId, on, now) };
+      return { ...(await this.claims.policyContext(tx, policyId, { at: on, now })), version: await this.versions.asOf(tx, policyId, on, now) };
     });
     const benefits = ctx.coverages.map((c) => ({ code: c.code, name: c.name.en })), exclusions = ctx.definition.exclusions.map((x) => ({ code: x.code, name: x.text.en }));
     const tenantId = ctx.policy.tenantId, subject = { type: 'policy', id: policyId };
@@ -51,7 +51,7 @@ export class PolicyExplainerService {
   private compose(u: Understood, ctx: Awaited<ReturnType<ClaimsService['policyContext']>> & { version: Awaited<ReturnType<PolicyVersionService['asOf']>> }, on: Date): Answer {
     const bn = u.language === 'bn', t = (en: string, b: string) => (bn ? b : en), l = (x: L10n) => (bn ? x.bn ?? x.en : x.en), tk = (p: number) => formatTaka(p, bn ? 'bn' : 'en');
     const d = (x: Date) => x.toISOString().slice(0, 10);
-    const p = ctx.policy, status = ctx.version?.status ?? p.status, starts = ctx.version?.startsAt ?? p.startsAt, ends = ctx.version?.endsAt ?? p.endsAt;
+    const p = ctx.policy, status = ctx.status, starts = ctx.startsAt, ends = ctx.version?.endsAt ?? p.endsAt;
     if (u.confidence < 0.5 || u.topic === 'OTHER') return this.person(u.language);
     if (u.topic === 'NOMINEE') {
       const n = ctx.version?.nominees ?? [];
@@ -65,7 +65,7 @@ export class PolicyExplainerService {
     const c = ctx.coverages.find((x) => x.code === u.benefit);
     if (!c) return this.person(u.language);
     const claimed = u.amountPaisa ?? c.limit ?? 0;
-    const r = assessClaim({ coverages: ctx.coverages, policyStatus: status, policyStartsAt: starts, policyEndsAt: ends, lossDate: on, lines: [{ benefit: c.code, description: 'question', amountPaisa: claimed }], utilisedPaisa: ctx.utilised, possibleDuplicate: false });
+    const r = assessClaim({ coverages: ctx.coverages, policyStatus: status, policyStartsAt: starts, policyEndsAt: ends, lossDate: on, lines: [{ benefit: c.code, description: 'question', amountPaisa: claimed }], utilisedPaisa: ctx.utilised + ctx.reserved, possibleDuplicate: false });
     const line = r.lines[0], pay = r.eligiblePaisa;
     const facts = [c.limit !== null ? t(`limit ${tk(c.limit)}`, `সীমা ${tk(c.limit)}`) : '', c.deductible ? t(`you pay the first ${tk(c.deductible)}`, `প্রথম ${tk(c.deductible)} আপনি দেবেন`) : '', c.coPayPct ? t(`you pay ${c.coPayPct}%`, `${c.coPayPct}% আপনি দেবেন`) : '', c.waitingDays ? t(`starts after ${c.waitingDays} days`, `${c.waitingDays} দিন পর শুরু`) : ''].filter(Boolean).join('; ');
     const clause = { code: c.code, text: `${l(c.name)}${facts ? `: ${facts}` : ''}` };

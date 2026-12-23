@@ -54,14 +54,32 @@ export function assessClaim(i: AssessInput): Assessment {
 }
 const dedupe = (f: Assessment['findings']) => f.filter((x, i) => f.findIndex((y) => y.code === x.code && y.message === x.message) === i);
 
-/** Authority matrix (default; per-insurer configuration is a later step). Amounts in paisa. */
-export function approvalRoles(eligiblePaisa: number): string[] {
-  if (eligiblePaisa <= 50_000_00) return ['CLAIMS_OFFICER'];
-  if (eligiblePaisa <= 500_000_00) return ['CLAIMS_MANAGER'];
-  return ['CLAIMS_MANAGER', 'EXECUTIVE'];
+/** Who may approve how much (ADR-016). Lowest band first, the last without a ceiling. Several roles in a band mean several signatures. */
+export interface Band { uptoPaisa: number | null; roles: string[] }
+export type AuthorityScope = 'CLAIM' | 'PREAUTH';
+export const DEFAULT_BANDS: Record<AuthorityScope, Band[]> = {
+  CLAIM: [{ uptoPaisa: 50_000_00, roles: ['CLAIMS_OFFICER'] }, { uptoPaisa: 500_000_00, roles: ['CLAIMS_MANAGER'] }, { uptoPaisa: null, roles: ['CLAIMS_MANAGER', 'EXECUTIVE'] }],
+  PREAUTH: [{ uptoPaisa: 50_000_00, roles: ['CLAIMS_OFFICER'] }, { uptoPaisa: null, roles: ['CLAIMS_MANAGER'] }],
+};
+export const bandFor = (bands: Band[], paisa: number): Band => bands.find((b) => b.uptoPaisa === null || paisa <= b.uptoPaisa) ?? bands[bands.length - 1];
+export const approvalRoles = (paisa: number, bands: Band[] = DEFAULT_BANDS.CLAIM): string[] => bandFor(bands, paisa).roles;
+
+const SIGNERS: Record<AuthorityScope, string[]> = { CLAIM: ['CLAIMS_OFFICER', 'CLAIMS_MANAGER', 'EXECUTIVE'], PREAUTH: ['CLAIMS_OFFICER', 'CLAIMS_MANAGER'] };
+/** Everything wrong with a proposed setting, in words a manager understands. Empty means it may be proposed. */
+export function checkBands(scope: AuthorityScope, bands: Band[]): string[] {
+  const bad: string[] = [];
+  bands.forEach((b, i) => {
+    const last = i === bands.length - 1, prev = i ? bands[i - 1].uptoPaisa : 0;
+    if (last !== (b.uptoPaisa === null)) bad.push(last ? 'The last band must have no ceiling' : `Band ${i + 1} needs a ceiling`);
+    if (b.uptoPaisa !== null && prev !== null && b.uptoPaisa <= prev) bad.push(`Band ${i + 1} must be higher than the one before it`);
+    if (!b.roles.length || b.roles.some((r) => !SIGNERS[scope].includes(r))) bad.push(`Band ${i + 1} has a role that cannot approve here`);
+    if (new Set(b.roles).size !== b.roles.length) bad.push(`Band ${i + 1} names the same role twice`);
+    if (scope === 'PREAUTH' && b.roles.length > 1) bad.push(`Band ${i + 1}: a pre-authorisation has one signature`);
+  });
+  if (!bands.length) bad.push('At least one band is needed');
+  else if (scope === 'CLAIM' && new Set(bands[bands.length - 1].roles).size < 2) bad.push('The highest claims band always needs two people');
+  return bad;
 }
-/** The money limit recorded with an approval. Null when a further level still has to approve the claim. */
-export const authorityLimit = (role: string, levels: number): number | null => (role === 'CLAIMS_OFFICER' ? 50_000_00 : role === 'CLAIMS_MANAGER' && levels === 1 ? 500_000_00 : null);
 export const roleSatisfies = (have: string[], need: string) => have.includes(need) || (need === 'CLAIMS_OFFICER' && have.includes('CLAIMS_MANAGER'));
 
 /** Document AI (mock): extraction from the submitted bill with per-field confidence. A human confirms; nothing is auto-decided. */

@@ -13,6 +13,7 @@ const bill = z.object({ lines: z.array(line).min(1).max(60), statedTotalPaisa: p
 const reimb = z.object({ policyId: z.string().uuid(), hospitalName: z.string().min(2).max(120), diagnosis: z.string().min(2).max(200), admissionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}/), lines: z.array(line).min(1).max(60), statedTotalPaisa: paisa.optional() });
 const decidePa = z.object({ decision: z.enum(['APPROVE', 'PARTIAL', 'DENY', 'QUERY']), approvedPaisa: z.number().int().optional(), note: z.string().min(3).max(300) });
 const approve = z.object({ note: z.string().max(300).optional(), overrideNote: z.string().max(300).optional(), lines: z.array(z.object({ lineId: z.string().uuid(), approvedPaisa: z.number().int().min(0) })).optional() });
+const stay = z.object({ isMe: z.boolean() });
 const reject = z.object({ reason: z.string().min(3).max(300) });
 const reconBody = z.object({ settlement: z.array(z.object({ providerRef: z.string(), amountPaisa: z.number().int() })).optional() }).default({});
 const CLAIM_STAFF = ['CLAIMS_OFFICER', 'CLAIMS_MANAGER'] as const;
@@ -38,6 +39,9 @@ export class CustomerClaimsController {
   @Post() @HttpCode(201) @Roles('CUSTOMER')
   file(@Auth() a: AuthContext, @CorrelationId() c: string, @Body(new ZodPipe(reimb)) b: z.infer<typeof reimb>) { return this.svc.reimbursement(a, c, b); }
   @Get() @Roles('CUSTOMER') list(@Auth() a: AuthContext) { return this.svc.myClaims(a); }
+  /** The customer answers one question about a claim opened by a hospital admission. */
+  @Post(':id/confirm-stay') @HttpCode(200) @Roles('CUSTOMER')
+  confirm(@Auth() a: AuthContext, @CorrelationId() c: string, @Param('id', uuid) id: string, @Body(new ZodPipe(stay)) b: z.infer<typeof stay>) { return this.svc.confirmStay(a, c, id, b.isMe); }
 }
 
 @Controller('v1/tenant')
@@ -55,6 +59,9 @@ export class ClaimsAdminController {
   approve(@Auth() a: AuthContext, @CorrelationId() c: string, @Param('id', uuid) id: string, @Body(new ZodPipe(approve)) b: z.infer<typeof approve>) { return this.svc.approve(a, c, id, b); }
   @Post('claims/:id/reject') @HttpCode(200) @Roles('CLAIMS_OFFICER', 'CLAIMS_MANAGER', 'EXECUTIVE')
   reject(@Auth() a: AuthContext, @CorrelationId() c: string, @Param('id', uuid) id: string, @Body(new ZodPipe(reject)) b: z.infer<typeof reject>) { return this.svc.reject(a, c, id, b.reason); }
+
+  @Post('claims/:id/reassess') @HttpCode(200) @Roles(...CLAIM_STAFF)
+  reassess(@Auth() a: AuthContext, @CorrelationId() c: string, @Param('id', uuid) id: string) { return this.svc.reassess(a, c, id); }
 
   @Get('disbursements') @Roles('FINANCE_MAKER', 'FINANCE_CHECKER', 'COMPLIANCE', 'EXECUTIVE') disb(@Auth() a: AuthContext) { return this.svc.disbursements(a.tenantId!); }
   @Post('disbursements/:id/instruct') @HttpCode(200) @Roles('FINANCE_MAKER')

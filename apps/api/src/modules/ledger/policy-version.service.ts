@@ -28,7 +28,7 @@ export class PolicyVersionService {
   }
 
   /** Writes the next version from the current policy row. Call it in the same transaction, after the change. */
-  async record(tx: Tx, policyId: string, o: { reason: 'ISSUED' | 'NOMINEE_CHANGE' | 'CANCELLED' | 'EXPIRED'; effectiveFrom: Date; recordedAt: Date; actorUserId?: string; decisionId?: string }) {
+  async record(tx: Tx, policyId: string, o: { reason: 'ISSUED' | 'NOMINEE_CHANGE' | 'COVER_CHANGE' | 'CANCELLED' | 'EXPIRED' | 'LAPSED'; effectiveFrom: Date; recordedAt: Date; actorUserId?: string; decisionId?: string }) {
     const p: PolicyRow = await tx.policy.findUniqueOrThrow({ where: { id: policyId }, include: { nominees: { orderBy: { name: 'asc' } } } });
     const { split, fund, takaful } = await this.terms(tx, p);
     const last = await tx.policyVersion.findFirst({ where: { policyId }, orderBy: { versionNo: 'desc' }, select: { versionNo: true } });
@@ -54,6 +54,18 @@ export class PolicyVersionService {
     return v ? this.view(v) : null;
   }
   async list(tx: Tx, policyId: string) { return (await tx.policyVersion.findMany({ where: { policyId }, orderBy: { versionNo: 'asc' } })).map((v) => this.view(v)); }
+
+  /**
+   * Every version that applied at some moment between two dates, as known on `knownAt`. Used for the waiting period
+   * of a raised limit: the lowest limit inside the window is the one that counts.
+   */
+  async during(tx: Tx, policyId: string, from: Date, to: Date, knownAt: Date) {
+    const all = await tx.policyVersion.findMany({ where: { policyId }, orderBy: { versionNo: 'asc' } });
+    const moments = [from, ...all.map((v) => v.effectiveFrom).filter((d) => d > from && d <= to), to];
+    const found = new Map<number, ReturnType<PolicyVersionService['view']>>();
+    for (const m of moments) { const v = versionAt(all, m, knownAt); if (v) found.set(v.versionNo, this.view(v)); }
+    return [...found.values()];
+  }
 
   /** Fund, cohort and line for money that moves later in the policy's life (claims). */
   async classify(tx: Tx, p: { id: string; line: string; productVersionId: string; input: unknown; premiumPaisa: bigint; startsAt: Date | null; createdAt: Date }) {

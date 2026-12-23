@@ -22,7 +22,7 @@ export const hamming = (a: string, b: string) => {
 export class FraudService {
   async evaluate(tx: Tx, f: FraudInput) {
     const found: { code: string; severity: string; explanation: string; detail: unknown }[] = [...(f.extra ?? []).map((e) => ({ ...e, detail: e.detail ?? {} }))];
-    const others = await tx.claim.findMany({ where: { id: { not: f.claimId }, status: { not: 'REJECTED' } }, select: { id: true, claimNo: true, policyId: true, details: true }, orderBy: { createdAt: 'desc' }, take: 500 });
+    const others = await tx.claim.findMany({ where: { id: { not: f.claimId }, status: { notIn: ['REJECTED', 'WITHDRAWN'] } }, select: { id: true, claimNo: true, policyId: true, details: true }, orderBy: { createdAt: 'desc' }, take: 500 });
     const pols = await tx.policy.findMany({ where: { id: { in: [...new Set(others.map((o) => o.policyId))] } }, select: { id: true, partyId: true } });
     const partyOf = new Map(pols.map((p) => [p.id, p.partyId]));
     const d = (o: { details: Prisma.JsonValue }) => (o.details ?? {}) as Record<string, any>;

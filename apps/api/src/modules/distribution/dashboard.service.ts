@@ -42,7 +42,7 @@ export class DashboardService {
       const open = complaints.filter((c) => !['RESOLVED', 'CLOSED'].includes(c.status));
       return {
         policiesInForce: inForce.length, grossWrittenPremiumPaisa: sum(inForce, (p) => num(p.premiumPaisa)), gwpByLine: gwpBy('line'), gwpByChannel: gwpBy('channel'),
-        funnel: { quotes, proposals: pols.length, issued: pols.filter((p) => ['IN_FORCE', 'CANCELLED', 'EXPIRED'].includes(p.status)).length },
+        funnel: { quotes, proposals: pols.length, issued: pols.filter((p) => ['IN_FORCE', 'CANCELLED', 'EXPIRED', 'LAPSED'].includes(p.status)).length },
         claimsPaidPaisa: sum(paid, (c) => num(c.approvedPaisa)),
         complaints: { open: open.length, overdue: open.filter((c) => c.slaDueAt < now).length, escalated: open.filter((c) => c.level > 1).length },
         fraudOpen: { HIGH: signals.filter((s) => s.severity === 'HIGH').length, MEDIUM: signals.filter((s) => s.severity === 'MEDIUM').length, LOW: signals.filter((s) => s.severity === 'LOW').length },
@@ -74,7 +74,7 @@ export class DashboardService {
       } else if (section === 'claims') {
         const c = await tx.claim.findMany({ orderBy: { createdAt: 'asc' } });
         const age = (d: { createdAt: Date; closedAt: Date | null }) => Math.floor(((d.closedAt ?? now).getTime() - d.createdAt.getTime()) / 86400000);
-        rows = c.map((x) => ({ claim_no: x.claimNo, kind: x.kind, status: x.status, claimed_bdt: num(x.claimedPaisa) / 100, approved_bdt: num(x.approvedPaisa) / 100, intimated_at: x.createdAt, closed_at: x.closedAt, age_days: age(x), outstanding: ['PAID', 'REJECTED'].includes(x.status) ? 'N' : 'Y' }));
+        rows = c.map((x) => ({ claim_no: x.claimNo, kind: x.kind, status: x.status, claimed_bdt: num(x.claimedPaisa) / 100, approved_bdt: num(x.approvedPaisa) / 100, intimated_at: x.createdAt, closed_at: x.closedAt, age_days: age(x), outstanding: ['PAID', 'REJECTED', 'WITHDRAWN'].includes(x.status) ? 'N' : 'Y' }));
       } else {
         const c = await tx.complaint.findMany({ orderBy: { createdAt: 'asc' } });
         rows = c.map((x) => ({ complaint_id: x.id, category: x.category, status: x.status, level: x.level, raised_at: x.createdAt, sla_due_at: x.slaDueAt, closed_at: x.closedAt }));
@@ -99,7 +99,7 @@ export class DashboardService {
         const k = complaints.filter((x) => x.tenantId === t.id);
         return {
           insurer: t.name, code: t.code, policiesInForce: p.length, grossWrittenPremiumPaisa: sum(p, (x) => num(x.premiumPaisa)), lines: [...new Set(p.map((x) => x.line))],
-          claimsIntimated: c.length, claimsOutstanding: c.filter((x) => !['PAID', 'REJECTED'].includes(x.status)).length, settlementRatio: decided ? settled / decided : null,
+          claimsIntimated: c.length, claimsOutstanding: c.filter((x) => !['PAID', 'REJECTED', 'WITHDRAWN'].includes(x.status)).length, settlementRatio: decided ? settled / decided : null,
           avgSettlementHours: paid.length ? sum(paid, (x) => x.closedAt!.getTime() - x.createdAt.getTime()) / paid.length / 3600000 : null,
           complaints: k.length, complaintsResolved: k.filter((x) => ['RESOLVED', 'CLOSED'].includes(x.status)).length,
         };

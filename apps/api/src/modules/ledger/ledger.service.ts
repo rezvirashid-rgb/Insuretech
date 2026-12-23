@@ -4,12 +4,15 @@ import { Prisma } from '@prisma/client';
 import { PrismaService, type Tx } from '../../platform/prisma/prisma.service';
 import { ACCOUNTS as A } from './chart';
 
-export type EntryKind = 'PREMIUM_RECEIVED' | 'COMMISSION_ACCRUED' | 'CLAIM_APPROVED' | 'CLAIM_PAID' | 'REVERSAL';
+export type EntryKind = 'PREMIUM_RECEIVED' | 'PREMIUM_BILLED' | 'INSTALMENT_RECEIVED' | 'PREMIUM_WRITTEN_OFF' | 'ENDORSEMENT_CREDIT' | 'REFUND_PAID' | 'COMMISSION_ACCRUED' | 'COMMISSION_CLAWED_BACK'
+  | 'RESERVE_CHANGED' | 'CLAIM_APPROVED' | 'CLAIM_PAID' | 'REVERSAL';
 export interface PostInput {
   tenantId: string; kind: EntryKind; at: Date; description: string; source: { type: string; id: string }; lines: LedgerLineInput[]; businessLine: string; cohort?: number | null;
   policyId?: string; claimId?: string; decisionId?: string; reversesEntryId?: string; correlationId?: string;
 }
-type Money = { policyId: string; tenantId: string; businessLine: string; fund: string; cohort: number; at: Date; cid?: string };
+export type Money = { policyId: string; tenantId: string; businessLine: string; fund: string; cohort: number; at: Date; cid?: string };
+
+const income = (s: PremiumSplit, fund: string, side: typeof debit) => [side(A.PREMIUM, s.net, fund), side(A.VAT_PAYABLE, s.vat, fund), side(A.STAMP_PAYABLE, s.stamp, fund), side(A.POLICY_FEES, s.fee, fund)];
 
 /**
  * The only code that writes to the books (ADR-012). Balance is checked three times: here in the kernel, at
@@ -41,6 +44,43 @@ export class LedgerService {
       lines: entry(debit(A.CASH, s.total, m.fund), credit(A.PREMIUM, s.net, m.fund), credit(A.VAT_PAYABLE, s.vat, m.fund), credit(A.STAMP_PAYABLE, s.stamp, m.fund), credit(A.POLICY_FEES, s.fee, m.fund)),
     });
   }
+  /** Later instalments of a policy just issued: written premium today, cash later (ADR-015). */
+  premiumBilled(tx: Tx, m: Money, s: PremiumSplit, decisionId?: string) {
+    if (s.total <= 0) return null;
+    return this.post(tx, { ...this.base(m), kind: 'PREMIUM_BILLED', description: 'Remaining instalments of the year', source: { type: 'policy', id: m.policyId }, decisionId,
+      lines: entry(debit(A.PREMIUM_RECEIVABLE, s.total, m.fund), ...income(s, m.fund, credit)) });
+  }
+  instalmentReceived(tx: Tx, m: Money, amount: number, paymentId: string, ref: string) {
+    return this.post(tx, { ...this.base(m), kind: 'INSTALMENT_RECEIVED', description: `Instalment received, ${ref}`, source: { type: 'payment', id: paymentId },
+      lines: entry(debit(A.CASH, amount, m.fund), credit(A.PREMIUM_RECEIVABLE, amount, m.fund)) });
+  }
+  /** Unpaid instalments of a lapsed policy leave the books, taxes included. */
+  premiumWrittenOff(tx: Tx, m: Money, s: PremiumSplit, decisionId: string) {
+    if (s.total <= 0) return null;
+    return this.post(tx, { ...this.base(m), kind: 'PREMIUM_WRITTEN_OFF', description: 'Unpaid instalments after lapse', source: { type: 'policy', id: m.policyId }, decisionId,
+      lines: entry(...income(s, m.fund, debit), credit(A.PREMIUM_RECEIVABLE, s.total, m.fund)) });
+  }
+  /** A smaller cover: first the instalments still owed go down, the rest is owed back to the customer. */
+  endorsementCredit(tx: Tx, m: Money, s: PremiumSplit, offInstalments: number, endorsementId: string, decisionId: string) {
+    return this.post(tx, { ...this.base(m), kind: 'ENDORSEMENT_CREDIT', description: 'Premium returned for a reduced cover', source: { type: 'endorsement', id: endorsementId }, decisionId,
+      lines: entry(...income(s, m.fund, debit), credit(A.PREMIUM_RECEIVABLE, offInstalments, m.fund), credit(A.REFUNDS_PAYABLE, s.total - offInstalments, m.fund)) });
+  }
+  refundPaid(tx: Tx, m: Money, amount: number, obligationId: string, decisionId: string) {
+    return this.post(tx, { ...this.base(m), kind: 'REFUND_PAID', description: 'Premium refund paid', source: { type: 'obligation', id: obligationId }, decisionId,
+      lines: entry(debit(A.REFUNDS_PAYABLE, amount, m.fund), credit(A.CASH, amount, m.fund)) });
+  }
+  commissionClawedBack(tx: Tx, m: Money, amount: number, accrualId: string) {
+    if (amount <= 0) return null;
+    return this.post(tx, { ...this.base(m), kind: 'COMMISSION_CLAWED_BACK', description: 'Commission returned with refunded premium', source: { type: 'commission_accrual', id: accrualId },
+      lines: entry(debit(A.COMMISSION_PAYABLE, amount, m.fund), credit(A.COMMISSION_EXPENSE, amount, m.fund)) });
+  }
+  /** Case reserve up (positive) or down (negative). The cost of a claim shows when it is reported, not when it is paid. */
+  reserveChanged(tx: Tx, m: Money, claimId: string, claimNo: string, change: number, reserveId: string, decisionId: string) {
+    const [up, amt] = [change > 0, Math.abs(change)];
+    return this.post(tx, { ...this.base(m), kind: 'RESERVE_CHANGED', description: `Claim ${claimNo}: reserve ${up ? 'raised' : 'lowered'}`, source: { type: 'claim_reserve', id: reserveId }, claimId, decisionId,
+      lines: up ? entry(debit(A.CLAIMS_INCURRED, amt, m.fund), credit(A.CLAIMS_RESERVE, amt, m.fund)) : entry(debit(A.CLAIMS_RESERVE, amt, m.fund), credit(A.CLAIMS_INCURRED, amt, m.fund)) });
+  }
+  private base(m: Money) { return { tenantId: m.tenantId, at: m.at, policyId: m.policyId, businessLine: m.businessLine, cohort: m.cohort, correlationId: m.cid }; }
   commissionAccrued(tx: Tx, m: Money, amount: number, accrualId: string) {
     if (amount <= 0) return null;
     return this.post(tx, {
@@ -95,12 +135,18 @@ export class LedgerService {
   private async controls(tx: Tx, bal: Map<string, number>) {
     const pay = await tx.payment.aggregate({ where: { status: { in: ['CAPTURED', 'REFUNDED'] } }, _sum: { amountPaisa: true, refundedPaisa: true } });
     const dis = await tx.disbursement.groupBy({ by: ['status'], _sum: { amountPaisa: true } });
+    const owed = await tx.obligation.groupBy({ by: ['kind', 'status'], _sum: { totalPaisa: true } });
+    const res = await tx.claimReserve.aggregate({ _sum: { changePaisa: true } });
     const com = await tx.commissionAccrual.aggregate({ _sum: { amountPaisa: true } });
     const n = (v: bigint | null | undefined) => Number(v ?? 0);
     const released = n(dis.find((d) => d.status === 'RELEASED')?._sum.amountPaisa), all = dis.reduce((s, d) => s + n(d._sum.amountPaisa), 0);
+    const of = (kind: string, ...st: string[]) => owed.filter((o) => o.kind === kind && st.includes(o.status)).reduce((s, o) => s + n(o._sum.totalPaisa), 0);
     const row = (name: string, books: number, operations: number) => ({ name, booksPaisa: books, operationsPaisa: operations, ok: books === operations });
     return [
-      row('Cash = premiums received − refunds − claims paid', bal.get(A.CASH) ?? 0, n(pay._sum.amountPaisa) - n(pay._sum.refundedPaisa) - released),
+      row('Cash = premiums received − refunds − claims paid', bal.get(A.CASH) ?? 0, n(pay._sum.amountPaisa) - n(pay._sum.refundedPaisa) - released - of('REFUND', 'PAID')),
+      row('Premium receivable = instalments still due', bal.get(A.PREMIUM_RECEIVABLE) ?? 0, of('PREMIUM', 'DUE')),
+      row('Refunds payable = refunds not yet released', -(bal.get(A.REFUNDS_PAYABLE) ?? 0), of('REFUND', 'DUE', 'PENDING_RELEASE')),
+      row('Claims reserve = case reserves of open claims', -(bal.get(A.CLAIMS_RESERVE) ?? 0), n(res._sum.changePaisa)),
       row('Claims payable = approved payouts not yet released', -(bal.get(A.CLAIMS_PAYABLE) ?? 0), all - released),
       row('Commission payable = commission statements', -(bal.get(A.COMMISSION_PAYABLE) ?? 0), n(com._sum.amountPaisa)),
     ];

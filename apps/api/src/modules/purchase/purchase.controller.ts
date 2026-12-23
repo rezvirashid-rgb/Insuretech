@@ -4,15 +4,16 @@ import { env } from '../../platform/env';
 import { Auth, AuthContext, CorrelationId, Public, RequireTenant, Roles } from '../../platform/http/auth-context';
 import { ZodPipe } from '../../platform/http/zod.pipe';
 import { AssistantService } from './assistant.service';
-import { PROVIDERS, PurchaseService, sign } from './purchase.service';
+import { PROVIDERS } from './providers';
+import { PurchaseService, sign } from './purchase.service';
 
 const nominee = z.object({ name: z.string().min(2).max(100), relation: z.string().min(2).max(40), sharePct: z.number().int().min(1).max(100), dob: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), appointeeName: z.string().max(100).optional() });
-const proposal = z.object({ quoteId: z.string().uuid(), nid: z.string(), dob: z.string(), insured: z.record(z.unknown()).default({}), nominees: z.array(nominee).max(5).default([]), consentAccepted: z.boolean() });
+const proposal = z.object({ quoteId: z.string().uuid(), nid: z.string(), dob: z.string(), insured: z.record(z.unknown()).default({}), nominees: z.array(nominee).max(5).default([]), consentAccepted: z.boolean(), paymentFrequency: z.enum(['ANNUAL', 'SEMI_ANNUAL', 'QUARTERLY', 'MONTHLY']).optional() });
 const pay = z.object({ provider: z.enum(PROVIDERS) });
 const nominees = z.object({ nominees: z.array(nominee).max(5) });
 const callbackBody = z.object({ providerRef: z.string(), status: z.enum(['SUCCESS', 'FAILED']), amount: z.number().int() });
 const decide = z.object({ decision: z.enum(['ACCEPT', 'DECLINE']), reason: z.string().min(3).max(300) });
-const group = z.object({ csv: z.string().min(5).max(60000), plan: z.enum(['BASIC', 'STANDARD', 'PREMIUM']).default('BASIC') });
+const group = z.object({ csv: z.string().min(5).max(60000), plan: z.enum(['BASIC', 'STANDARD', 'PREMIUM']).default('BASIC'), paymentFrequency: z.enum(['ANNUAL', 'QUARTERLY']).optional() });
 const chat = z.object({ message: z.string().min(1).max(500) });
 const uuid = new ParseUUIDPipe();
 
@@ -73,7 +74,7 @@ export class PolicyAdminController {
   decide(@Auth() a: AuthContext, @CorrelationId() c: string, @Param('id', uuid) id: string, @Body(new ZodPipe(decide)) b: z.infer<typeof decide>) { return this.svc.uwDecide(a, c, id, b.decision, b.reason); }
 
   @Post('group-policies') @HttpCode(201) @Roles('CORPORATE_HR')
-  group(@Auth() a: AuthContext, @CorrelationId() c: string, @Body(new ZodPipe(group)) b: z.infer<typeof group>) { return this.svc.createGroup(a, c, b.csv, b.plan); }
+  group(@Auth() a: AuthContext, @CorrelationId() c: string, @Body(new ZodPipe(group)) b: z.infer<typeof group>) { return this.svc.createGroup(a, c, b.csv, b.plan, b.paymentFrequency); }
   @Post('group-policies/:id/pay') @HttpCode(201) @Roles('CORPORATE_HR')
   groupPay(@Auth() a: AuthContext, @CorrelationId() c: string, @Param('id', uuid) id: string, @Body(new ZodPipe(pay)) b: z.infer<typeof pay>) { return this.svc.payGroup(a, c, id, b.provider); }
   @Get('group-policies/:id/members') @Roles('CORPORATE_HR')

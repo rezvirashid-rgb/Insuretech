@@ -1,6 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { resolveCoverages, validateDefinition } from '@rokkhok/product-schemas';
 import { AuditService } from '../../platform/audit/audit.service';
 import { ClockService } from '../../platform/clock/clock.service';
 import type { AuthContext } from '../../platform/http/auth-context';
@@ -10,7 +9,9 @@ import { PolicyVersionService } from '../ledger/policy-version.service';
 import { RecordsService } from '../ledger/records.service';
 import { ClaimsService } from './claims.service';
 import { FraudService } from './fraud.service';
-import { approvalRoles, assessClaim } from './rules';
+import { AuthorityService } from './authority.service';
+import { MOTOR_FIRST_RESERVE, ReserveService } from './reserve.service';
+import { assessClaim } from './rules';
 
 const json = (v: unknown) => v as Prisma.InputJsonValue;
 const num = (b: bigint | number) => Number(b);
@@ -24,19 +25,14 @@ export interface EstItem { type: 'PART' | 'LABOUR'; description: string; amountP
 @Injectable()
 export class MotorLifeService {
   constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly outbox: OutboxService, private readonly clock: ClockService, private readonly claims: ClaimsService, private readonly fraud: FraudService,
-    private readonly versions: PolicyVersionService, private readonly records: RecordsService) {}
+    private readonly versions: PolicyVersionService, private readonly records: RecordsService,
+    private readonly authority: AuthorityService, private readonly reserves: ReserveService) {}
 
   private async ownedPolicy(tx: Tx, userId: string, policyId: string) {
     const party = await tx.party.findUnique({ where: { userId } });
     const pol = party && (await tx.policy.findFirst({ where: { id: policyId, partyId: party.id } }));
     if (!pol) throw new NotFoundException('Policy not found');
     return { pol, party: party! };
-  }
-  private async coverages(tx: Tx, pol: { productVersionId: string; input: unknown }) {
-    const pv = await tx.productVersion.findUniqueOrThrow({ where: { id: pol.productVersionId } });
-    const def = validateDefinition(pv.definition);
-    if (!def.ok) throw new UnprocessableEntityException('Product definition invalid');
-    return resolveCoverages(def.definition.coverages, pol.input as Record<string, unknown>);
   }
   private async event(tx: Tx, tenantId: string, claimId: string, status: string, at: Date, actor?: string, note?: string) { await tx.claimEvent.create({ data: { tenantId, claimId, status, at, actorUserId: actor, note } }); }
 
@@ -47,10 +43,11 @@ export class MotorLifeService {
     return this.prisma.withSystem('motor fnol', async (tx) => {
       const { pol, party } = await this.ownedPolicy(tx, a.userId, b.policyId);
       if (pol.line !== 'MOTOR') throw new UnprocessableEntityException('Not a motor policy');
-      if (pol.status !== 'IN_FORCE') throw new ConflictException(`Policy is ${pol.status}`);
+      const { status } = await this.claims.policyContext(tx, pol.id, { at: new Date(b.lossDate), now });
+      if (status !== 'IN_FORCE') throw new ConflictException(`Policy was ${status} on the date of loss`);
       if (b.garageOrgId) { const g = await tx.organization.findFirst({ where: { id: b.garageOrgId, type: 'GARAGE' } }); if (!g) throw new NotFoundException('Garage not found'); }
       const claim = await this.claims.insertClaim(tx, {
-        a, cid, policy: pol, kind: 'MOTOR', lines: [], findings: [], status: 'UNDER_REVIEW', roles: [], lossDate: new Date(b.lossDate), providerOrgId: b.garageOrgId, now,
+        a, cid, policy: pol, kind: 'MOTOR', lines: [], findings: [], status: 'UNDER_REVIEW', roles: [], lossDate: new Date(b.lossDate), providerOrgId: b.garageOrgId, now, reservePaisa: MOTOR_FIRST_RESERVE,
         details: { description: b.description, location: b.location ?? null, photos: b.photos, photoHashes: b.photos.map((p) => p.sha256), photoPhashes: b.photos.flatMap((p) => (p.phash ? [p.phash] : [])), payoutAccount: b.payoutAccount ?? null, vehicle: (pol.insured as any)?.registration ?? null },
         fraud: { photoHashes: b.photos.map((p) => p.sha256), photoPhashes: b.photos.flatMap((p) => (p.phash ? [p.phash] : [])), payoutAccount: b.payoutAccount, partyId: party.id },
       });
@@ -135,18 +132,19 @@ export class MotorLifeService {
     const c = await tx.claim.findUniqueOrThrow({ where: { id: claimId } });
     if (c.status !== 'UNDER_REVIEW') return;
     const pol = await tx.policy.findUniqueOrThrow({ where: { id: c.policyId } });
-    const cov = await this.coverages(tx, pol);
+    const ctx = await this.claims.policyContext(tx, pol.id, { at: c.lossDate, now });
     const estimate = num(est.partsPaisa) + num(est.labourPaisa), assessed = num(sa.assessedPaisa!);
-    const asm = assessClaim({ coverages: cov, policyStatus: pol.status, policyStartsAt: pol.startsAt, policyEndsAt: pol.endsAt, lossDate: c.lossDate, utilisedPaisa: 0, possibleDuplicate: false, lines: [{ benefit: 'OWN_DAMAGE', description: 'Repair', amountPaisa: Math.min(estimate, assessed) }] });
+    const asm = assessClaim({ coverages: ctx.coverages, policyStatus: ctx.status, policyStartsAt: ctx.startsAt, policyEndsAt: ctx.endsAt, lossDate: c.lossDate, utilisedPaisa: 0, possibleDuplicate: false, lines: [{ benefit: 'OWN_DAMAGE', description: 'Repair', amountPaisa: Math.min(estimate, assessed) }] });
     const eligible = asm.eligiblePaisa;
     const adjusted = estimate > assessed;
     const outliers: { code: string; severity: 'LOW' | 'MEDIUM' | 'HIGH'; explanation: string }[] = [];
     if (estimate > assessed * 1.2) outliers.push({ code: 'TARIFF_OUTLIER', severity: 'MEDIUM', explanation: `Garage estimate (Tk ${estimate / 100}) is more than 20% above the surveyor's assessment (Tk ${assessed / 100}).` });
     const bigLabour = (est.items as unknown as EstItem[]).filter((i) => i.type === 'LABOUR' && i.amountPaisa > LABOUR_CAP);
     if (bigLabour.length) outliers.push({ code: 'LABOUR_OUTLIER', severity: 'MEDIUM', explanation: `Labour line(s) above the Tk ${LABOUR_CAP / 100} tariff cap: ${bigLabour.map((i) => i.description).join(', ')}.` });
-    const roles = approvalRoles(eligible);
+    const { roles, limitPaisa } = await this.authority.route(tx, c.tenantId, 'CLAIM', eligible);
     await tx.claimLine.create({ data: { tenantId: c.tenantId, claimId, benefit: 'OWN_DAMAGE', description: 'Repair (garage estimate)', claimedPaisa: BigInt(estimate), eligiblePaisa: BigInt(eligible), reasonCode: adjusted ? 'SURVEY_ADJUSTMENT' : asm.lines[0].reasonCode } });
-    await tx.approvalTask.createMany({ data: roles.map((r, i) => ({ tenantId: c.tenantId, claimId, level: i + 1, requiredRole: r })) });
+    await tx.approvalTask.createMany({ data: roles.map((r, i) => ({ tenantId: c.tenantId, claimId, level: i + 1, requiredRole: r, limitPaisa: limitPaisa === null ? null : BigInt(limitPaisa) })) });
+    await this.reserves.set(tx, c, eligible, { reason: 'Damage assessed', decided: { type: 'RULE', ruleRef: 'reserve_follows_assessment' }, now, cid });
     await tx.claim.update({ where: { id: claimId }, data: { status: 'APPROVAL_PENDING', claimedPaisa: BigInt(estimate), eligiblePaisa: BigInt(eligible), findings: json(asm.findings),
       details: json({ ...(c.details as object), summary: `Estimate Tk ${estimate / 100}; surveyor assessed Tk ${assessed / 100}; ${asm.eligiblePaisa / 100} eligible after deductible and limits.`, estimatePaisa: estimate, assessedPaisa: assessed }) } });
     await this.event(tx, c.tenantId, claimId, 'APPROVAL_PENDING', now, undefined, `Approval levels: ${roles.join(' > ')}`);
@@ -164,13 +162,14 @@ export class MotorLifeService {
       const nominees = await this.versions.nomineesAsOf(tx, pol.id, death, now);
       const nominee = nominees.find((n) => n.name.trim().toLowerCase() === b.nomineeName.trim().toLowerCase());
       if (!nominee) throw new ForbiddenException('The claimant is not a registered nominee on this policy');
-      if (pol.status !== 'IN_FORCE' || !pol.startsAt || death < pol.startsAt || (pol.endsAt && death > pol.endsAt)) throw new UnprocessableEntityException('The policy was not in force on the date of death');
-      if (await tx.claim.findFirst({ where: { policyId: pol.id, kind: 'DEATH', status: { not: 'REJECTED' } } })) throw new ConflictException('A death claim already exists for this policy');
+      const { status, input } = await this.claims.policyContext(tx, pol.id, { at: death, now });
+      if (status !== 'IN_FORCE' || !pol.startsAt || death < pol.startsAt || (pol.endsAt && death > pol.endsAt)) throw new UnprocessableEntityException('The policy was not in force on the date of death');
+      if (await tx.claim.findFirst({ where: { policyId: pol.id, kind: 'DEATH', status: { notIn: ['REJECTED', 'WITHDRAWN'] } } })) throw new ConflictException('A death claim already exists for this policy');
       const days = (death.getTime() - pol.startsAt.getTime()) / 86400000;
       const contestable = days < CONTESTABLE_DAYS;
       const missing = DEATH_DOCS.filter((d) => !b.documents.includes(d));
       const claim = await this.claims.insertClaim(tx, {
-        a, cid, policy: pol, kind: 'DEATH', lines: [], status: 'INTIMATED', roles: [], lossDate: death, now, diagnosis: b.cause,
+        a, cid, policy: pol, kind: 'DEATH', lines: [], status: 'INTIMATED', roles: [], lossDate: death, now, diagnosis: b.cause, reservePaisa: Number(input.sumAssured),
         findings: [...(missing.length ? [{ code: 'DOCS_PENDING', severity: 'BLOCK', message: `Missing documents: ${missing.join(', ')}` }] : []), ...(contestable ? [{ code: 'CONTESTABLE', severity: 'WARN', message: 'Death within 2 years of inception: investigation required before approval.' }] : [])],
         details: { claimant: nominee.name, nomineeId: nominee.id, documents: b.documents, contestable, investigation: contestable ? 'PENDING' : 'NOT_REQUIRED', payoutAccount: b.payoutAccount ?? null },
         fraud: { payoutAccount: b.payoutAccount },
@@ -206,7 +205,7 @@ export class MotorLifeService {
       await this.event(tx, c.tenantId, claimId, `INVESTIGATION_${b.outcome}`, now, a.userId, b.note);
       const decision = { tenantId: c.tenantId, subjectType: 'claim', subjectId: claimId, by: { type: 'PERSON' as const, userId: a.userId, authority: 'CLAIMS_MANAGER' }, at: now, reason: b.note, evidenceIds: await this.records.evidenceIds(tx, 'claim', claimId) };
       await this.records.decide(tx, { ...decision, kind: 'CLAIM_INVESTIGATION', outcome: b.outcome });
-      if (b.outcome === 'REPUDIATED') await this.records.decide(tx, { ...decision, kind: 'CLAIM_REJECTION', outcome: 'REJECTED' });
+      if (b.outcome === 'REPUDIATED') { const r = await this.records.decide(tx, { ...decision, kind: 'CLAIM_REJECTION', outcome: 'REJECTED' }); await this.reserves.set(tx, c, 0, { reason: 'Claim rejected', decided: r.id, now, cid }); }
       await this.audit.record(tx, { tenantId: a.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: `claim.investigation_${b.outcome.toLowerCase()}`, entityType: 'claim', entityId: claimId, reason: b.note, correlationId: cid });
       if (b.outcome === 'REPUDIATED') { await tx.claim.update({ where: { id: claimId }, data: { status: 'REJECTED', closedAt: now } }); await this.event(tx, c.tenantId, claimId, 'REJECTED', now, a.userId, b.note); }
       else await this.advanceDeath(tx, a, cid, claimId, now);
@@ -222,10 +221,12 @@ export class MotorLifeService {
     if (DEATH_DOCS.some((x) => !(d.documents as string[]).includes(x))) return;
     if (!['NOT_REQUIRED', 'CLEARED'].includes(d.investigation)) { await tx.claim.update({ where: { id: claimId }, data: { status: 'UNDER_REVIEW' } }); await this.event(tx, c.tenantId, claimId, 'UNDER_REVIEW', now, undefined, 'Contestable: investigation required'); return; }
     const pol = await tx.policy.findUniqueOrThrow({ where: { id: c.policyId } });
-    const sum = num(Number((pol.input as any).sumAssured));
+    const { input } = await this.claims.policyContext(tx, pol.id, { at: c.lossDate, now });
+    const sum = Number(input.sumAssured);
     const roles = ['CLAIMS_MANAGER', 'EXECUTIVE'];
     await tx.claimLine.create({ data: { tenantId: c.tenantId, claimId, benefit: 'DEATH', description: 'Death benefit (sum assured)', claimedPaisa: BigInt(sum), eligiblePaisa: BigInt(sum) } });
     await tx.approvalTask.createMany({ data: roles.map((r, i) => ({ tenantId: c.tenantId, claimId, level: i + 1, requiredRole: r })) });
+    await this.reserves.set(tx, c, sum, { reason: 'Documents complete', decided: { type: 'RULE', ruleRef: 'reserve_follows_assessment' }, now, cid });
     await tx.claim.update({ where: { id: claimId }, data: { status: 'APPROVAL_PENDING', claimedPaisa: BigInt(sum), eligiblePaisa: BigInt(sum), details: json({ ...d, summary: `Death benefit Tk ${sum / 100} payable to nominees by share after two-level approval.` }) } });
     await this.event(tx, c.tenantId, claimId, 'APPROVAL_PENDING', now, undefined, `Approval levels: ${roles.join(' > ')}`);
   }

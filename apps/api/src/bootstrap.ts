@@ -8,7 +8,7 @@ import { rateLimit } from './platform/http/rate-limit.middleware';
 
 export async function createApp(): Promise<INestApplication> {
   const cfg = env();
-  const app = await NestFactory.create(AppModule, { logger: process.env.NODE_ENV === 'test' ? false : ['log', 'warn', 'error'] });
+  const app = await NestFactory.create(AppModule, { logger: process.env.NODE_ENV === 'test' && !process.env.TEST_LOG ? false : ['log', 'warn', 'error'] });
   (app.getHttpAdapter().getInstance() as { disable(k: string): void }).disable('x-powered-by');
   app.use(correlationMiddleware);
   app.use('/v1/auth', rateLimit({ windowMs: 60_000, max: 60 }));

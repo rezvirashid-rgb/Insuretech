@@ -338,6 +338,7 @@ enum PolicyStatus {
   DECLINED
   CANCELLED
   EXPIRED
+  LAPSED
 }
 
 enum PaymentStatus {
@@ -373,6 +374,8 @@ model Policy {
   intermediaryId   String?      @map("intermediary_id") @db.Uuid
   partnerClientId  String?      @map("partner_client_id") @db.Uuid
   renewalOfId      String?      @map("renewal_of_id") @db.Uuid
+  /// How the yearly premium is paid. `premiumPaisa` is always the full year.
+  paymentFrequency String       @default("ANNUAL") @map("payment_frequency")
   createdByUserId  String       @map("created_by_user_id") @db.Uuid
   createdAt        DateTime     @default(now()) @map("created_at")
 
@@ -409,6 +412,11 @@ model GroupMember {
   age        Int
   relation   String @default("EMPLOYEE")
   ecardToken String @unique @map("ecard_token")
+  /// Null: covered from the first day of the policy.
+  joinedAt     DateTime? @map("joined_at")
+  leftAt       DateTime? @map("left_at")
+  /// Left after claiming: the employer stays charged for them until the policy ends.
+  chargedToEnd Boolean   @default(false) @map("charged_to_end")
 
   policy Policy @relation(fields: [policyId], references: [id], onDelete: Cascade)
 
@@ -420,6 +428,8 @@ model Payment {
   id            String        @id @default(uuid()) @db.Uuid
   tenantId      String        @map("tenant_id") @db.Uuid
   policyId      String        @map("policy_id") @db.Uuid
+  /// The one thing owed that this payment settles. Null until the first payment issues the policy.
+  obligationId  String?       @map("obligation_id") @db.Uuid
   provider      String
   providerRef   String        @unique @map("provider_ref")
   amountPaisa   BigInt        @map("amount_paisa")
@@ -493,6 +503,7 @@ enum ClaimStatus {
   REJECTED
   PAYMENT_INSTRUCTED
   PAID
+  WITHDRAWN
 }
 
 /// Pre-authorisation (cashless). `request` keeps the FHIR-shaped Claim(use=preauthorization) the hospital sent.
@@ -501,6 +512,8 @@ model PreAuth {
   tenantId      String    @map("tenant_id") @db.Uuid
   policyId      String    @map("policy_id") @db.Uuid
   memberName    String    @map("member_name")
+  memberId      String?   @map("member_id") @db.Uuid
+  claimId       String?   @map("claim_id") @db.Uuid
   hospitalOrgId String    @map("hospital_org_id") @db.Uuid
   diagnosis     String
   estimatePaisa BigInt    @map("estimate_paisa")
@@ -522,6 +535,8 @@ model Claim {
   id              String      @id @default(uuid()) @db.Uuid
   tenantId        String      @map("tenant_id") @db.Uuid
   policyId        String      @map("policy_id") @db.Uuid
+  /// Group policies: whose limit this claim uses.
+  memberId        String?     @map("member_id") @db.Uuid
   kind            ClaimKind
   status          ClaimStatus @default(INTIMATED)
   claimNo         String      @unique @map("claim_no")
@@ -587,6 +602,8 @@ model ApprovalTask {
   claimId      String    @map("claim_id") @db.Uuid
   level        Int
   requiredRole String    @map("required_role")
+  /// What this level alone may approve. Null when another level still has to agree.
+  limitPaisa   BigInt?   @map("limit_paisa")
   status       String    @default("PENDING")
   decidedBy    String?   @map("decided_by") @db.Uuid
   decidedAt    DateTime? @map("decided_at")
@@ -624,6 +641,7 @@ model SurveyAssignment {
   tenantId      String    @map("tenant_id") @db.Uuid
   claimId       String    @unique @map("claim_id") @db.Uuid
   surveyorOrgId String    @map("surveyor_org_id") @db.Uuid
+  visitAt       DateTime? @map("visit_at")
   status        String    @default("ASSIGNED")
   assessedPaisa BigInt?   @map("assessed_paisa")
   report        Json?
@@ -1035,4 +1053,216 @@ model AgentAction {
   @@index([tenantId, status])
   @@index([runId])
   @@map("agent_action")
+}
+
+/// Anything owed between us and a policyholder: a premium instalment, an extra premium, a refund (ADR-015).
+/// Claim payouts keep their own table, `disbursement`, because they carry approval levels.
+model Obligation {
+  id            String    @id @default(uuid()) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  policyId      String    @map("policy_id") @db.Uuid
+  endorsementId String?   @map("endorsement_id") @db.Uuid
+  /// PREMIUM and ENDORSEMENT are owed to us, REFUND is owed by us.
+  kind          String
+  seq           Int       @default(1)
+  dueAt         DateTime  @map("due_at")
+  netPaisa      BigInt    @map("net_paisa")
+  vatPaisa      BigInt    @map("vat_paisa")
+  stampPaisa    BigInt    @map("stamp_paisa")
+  feePaisa      BigInt    @map("fee_paisa")
+  totalPaisa    BigInt    @map("total_paisa")
+  /// DUE, PAID, CANCELLED; a refund also passes through PENDING_RELEASE
+  status        String    @default("DUE")
+  paidAt        DateTime? @map("paid_at")
+  makerUserId   String?   @map("maker_user_id") @db.Uuid
+  checkerUserId String?   @map("checker_user_id") @db.Uuid
+  providerRef   String?   @map("provider_ref")
+  lastNotice    String?   @map("last_notice")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  @@index([tenantId, status, dueAt])
+  @@index([policyId])
+  @@map("obligation")
+}
+
+/// A priced change to a policy in force (ADR-015). Nominee changes carry no price and stay outside this table.
+model Endorsement {
+  id              String    @id @default(uuid()) @db.Uuid
+  tenantId        String    @map("tenant_id") @db.Uuid
+  policyId        String    @map("policy_id") @db.Uuid
+  kind            String
+  /// REFERRED, PENDING_PAYMENT, APPLIED, DECLINED, EXPIRED
+  status          String
+  changes         Json
+  previousPaisa   BigInt    @map("previous_paisa")
+  annualPaisa     BigInt    @map("annual_paisa")
+  netPaisa        BigInt    @map("net_paisa")
+  vatPaisa        BigInt    @map("vat_paisa")
+  stampPaisa      BigInt    @map("stamp_paisa")
+  feePaisa        BigInt    @map("fee_paisa")
+  deltaPaisa      BigInt    @map("delta_paisa")
+  uwReason        String?   @map("uw_reason")
+  validUntil      DateTime  @map("valid_until")
+  appliedAt       DateTime? @map("applied_at")
+  decisionId      String?   @map("decision_id") @db.Uuid
+  createdByUserId String    @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@index([tenantId, status])
+  @@index([policyId])
+  @@map("endorsement")
+}
+
+/// Case reserve movements (ADR-016). Append-only: what we expect a claim to cost is the sum of its rows.
+model ClaimReserve {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  claimId     String   @map("claim_id") @db.Uuid
+  changePaisa BigInt   @map("change_paisa")
+  afterPaisa  BigInt   @map("after_paisa")
+  reason      String
+  decisionId  String   @map("decision_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([tenantId, claimId])
+  @@map("claim_reserve")
+}
+
+/// Who may approve how much, as a setting with two signatures (ADR-016).
+model AuthorityMatrix {
+  id               String    @id @default(uuid()) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  /// CLAIM or PREAUTH
+  scope            String
+  versionNo        Int       @map("version_no")
+  /// [{ uptoPaisa: number | null, roles: string[] }], lowest band first, the last without a ceiling
+  bands            Json
+  status           String
+  reason           String
+  proposedByUserId String    @map("proposed_by_user_id") @db.Uuid
+  decidedByUserId  String?   @map("decided_by_user_id") @db.Uuid
+  decidedAt        DateTime? @map("decided_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  @@unique([tenantId, scope, versionNo])
+  @@map("authority_matrix")
+}
+
+/// Proof at capture (ADR-018): one photo, asked for by us, signed by the device that took it.
+model Capture {
+  id         String    @id @default(uuid()) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  policyId   String    @map("policy_id") @db.Uuid
+  nonce      String
+  publicKey  Json      @map("public_key")
+  deviceId   String    @map("device_id")
+  issuedAt   DateTime  @map("issued_at")
+  expiresAt  DateTime  @map("expires_at")
+  sealedAt   DateTime? @map("sealed_at")
+  capturedAt DateTime? @map("captured_at")
+  sha256     String?
+  lat        Float?
+  lng        Float?
+  image      Bytes?
+  claimId    String?   @map("claim_id") @db.Uuid
+
+  @@index([tenantId, claimId])
+  @@map("capture")
+}
+
+/// A hospital's admission message. It opens the claim; the customer only confirms (idea 7).
+model Admission {
+  id            String   @id @default(uuid()) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  policyId      String   @map("policy_id") @db.Uuid
+  memberId      String?  @map("member_id") @db.Uuid
+  memberName    String   @map("member_name")
+  hospitalOrgId String   @map("hospital_org_id") @db.Uuid
+  externalRef   String   @map("external_ref")
+  reason        String
+  admittedAt    DateTime @map("admitted_at")
+  /// CLAIM_OPENED, or WAITING_PERSON when the concierge is not allowed to act
+  status        String
+  claimId       String?  @map("claim_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@unique([hospitalOrgId, externalRef])
+  @@index([tenantId, status])
+  @@map("admission")
+}
+
+/// A talk between a customer or partner and one AI worker, which a person can take over (ADR-017).
+model Conversation {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  agentCode   String   @map("agent_code")
+  userId      String   @map("user_id") @db.Uuid
+  orgId       String   @map("org_id") @db.Uuid
+  subjectType String?  @map("subject_type")
+  subjectId   String?  @map("subject_id") @db.Uuid
+  /// OPEN, WAITING_PERSON, ANSWERED
+  status      String   @default("OPEN")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  messages ConversationMessage[]
+
+  @@index([tenantId, status])
+  @@index([userId])
+  @@map("conversation")
+}
+
+model ConversationMessage {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  conversationId String   @map("conversation_id") @db.Uuid
+  seq            Int
+  /// USER, AGENT or PERSON
+  author         String
+  authorUserId   String?  @map("author_user_id") @db.Uuid
+  runId          String?  @map("run_id") @db.Uuid
+  text           String
+  data           Json     @default("{}")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, seq])
+  @@map("conversation_message")
+}
+
+/// A letter drafted by the claims examiner. It reaches someone only when a person sends it.
+model Letter {
+  id            String    @id @default(uuid()) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  claimId       String    @map("claim_id") @db.Uuid
+  audience      String
+  kind          String
+  body          String
+  bodyBn        String    @map("body_bn")
+  status        String    @default("DRAFT")
+  agentActionId String?   @map("agent_action_id") @db.Uuid
+  sentByUserId  String?   @map("sent_by_user_id") @db.Uuid
+  sentAt        DateTime? @map("sent_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  @@index([tenantId, claimId])
+  @@map("letter")
+}
+
+/// Prices agreed with a hospital. The claims examiner compares cashless bills with them.
+model TariffItem {
+  id            String @id @default(uuid()) @db.Uuid
+  tenantId      String @map("tenant_id") @db.Uuid
+  providerOrgId String @map("provider_org_id") @db.Uuid
+  code          String
+  name          String
+  nameBn        String @map("name_bn")
+  /// DAY, EACH or PACKAGE
+  unit          String
+  maxPaisa      BigInt @map("max_paisa")
+
+  @@unique([tenantId, providerOrgId, code])
+  @@map("tariff_item")
 }

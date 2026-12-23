@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { Tx } from '../../platform/prisma/prisma.service';
 
-export type DecisionKind = 'UNDERWRITING' | 'POLICY_ISSUE' | 'POLICY_CHANGE' | 'POLICY_CANCELLATION' | 'PREAUTH' | 'CLAIM_APPROVAL' | 'CLAIM_REJECTION' | 'CLAIM_INVESTIGATION' | 'PAYMENT_RELEASE' | 'AGENT_ACTION' | 'AGENT_LICENCE';
+export type DecisionKind = 'UNDERWRITING' | 'POLICY_ISSUE' | 'POLICY_CHANGE' | 'POLICY_CANCELLATION' | 'POLICY_LAPSE' | 'CLAIM_RESERVE' | 'AUTHORITY_CHANGE' | 'PREAUTH' | 'CLAIM_APPROVAL' | 'CLAIM_REJECTION' | 'CLAIM_INVESTIGATION' | 'PAYMENT_RELEASE' | 'AGENT_ACTION' | 'AGENT_LICENCE';
 export type DecisionActor =
   | { type: 'PERSON'; userId: string; authority?: string }
   | { type: 'RULE'; ruleRef: string }

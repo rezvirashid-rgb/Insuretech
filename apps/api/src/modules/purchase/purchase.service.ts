@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { Prisma } from '@prisma/client';
+import { Prisma, type Policy } from '@prisma/client';
 import { quote, validateDefinition } from '@rokkhok/product-schemas';
 import { SmsPort } from '../../adapters/sms/sms.port';
 import { AuditService } from '../../platform/audit/audit.service';
@@ -9,16 +9,17 @@ import { env } from '../../platform/env';
 import type { AuthContext } from '../../platform/http/auth-context';
 import { OutboxService } from '../../platform/outbox/outbox.service';
 import { PrismaService, type Tx } from '../../platform/prisma/prisma.service';
+import { BillingService, type Sms } from '../billing/billing.service';
+import { lockPolicy } from '../billing/helpers';
 import { accrueCommission, clawbackCommission } from '../distribution/commission';
 import { LedgerService } from '../ledger/ledger.service';
 import { PolicyVersionService } from '../ledger/policy-version.service';
 import { RecordsService } from '../ledger/records.service';
-import { cohortOf, scaleSplit } from '@rokkhok/kernel';
+import { cohortOf } from '@rokkhok/kernel';
 import { isMinor, kycTierFor, maskNid, mockNidCheck } from './kyc';
 
 export interface NomineeIn { name: string; relation: string; sharePct: number; dob?: string; appointeeName?: string }
-export interface ProposalIn { quoteId: string; nid: string; dob: string; insured: Record<string, unknown>; nominees: NomineeIn[]; consentAccepted: boolean }
-export const PROVIDERS = ['BKASH', 'NAGAD', 'SSLCOMMERZ'] as const;
+export interface ProposalIn { quoteId: string; nid: string; dob: string; insured: Record<string, unknown>; nominees: NomineeIn[]; consentAccepted: boolean; paymentFrequency?: string }
 const FREE_LOOK_DAYS = 15;
 const json = (v: unknown) => v as Prisma.InputJsonValue;
 const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86400000);
@@ -36,7 +37,7 @@ export function validateNominees(line: string, nominees: NomineeIn[], now: Date)
 @Injectable()
 export class PurchaseService {
   constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly outbox: OutboxService, private readonly clock: ClockService, private readonly sms: SmsPort,
-    private readonly ledger: LedgerService, private readonly versions: PolicyVersionService, private readonly records: RecordsService) {}
+    private readonly ledger: LedgerService, private readonly versions: PolicyVersionService, private readonly records: RecordsService, private readonly billing: BillingService) {}
 
   private view(p: any) {
     const { premiumPaisa, ...rest } = p;
@@ -66,6 +67,8 @@ export class PurchaseService {
       const result = q.result as any;
       if (result.status !== 'OK' || !result.premium) throw new UnprocessableEntityException('This quote cannot be purchased');
       validateNominees(q.line, b.nominees, now);
+      const paymentFrequency = b.paymentFrequency ?? 'ANNUAL';
+      this.billing.assertFrequency(await this.billing.definition(tx, q.productVersionId), paymentFrequency);
       if (q.line === 'MOTOR' && !((b.insured as any)?.registration && (b.insured as any)?.chassis)) throw new UnprocessableEntityException('Motor proposals need insured.registration and insured.chassis');
 
       // e-KYC (mock). Tier depends on product and sum insured.
@@ -81,7 +84,7 @@ export class PurchaseService {
       const pol = await tx.policy.create({
         data: {
           tenantId: q.tenantId, line: q.line, productVersionId: q.productVersionId, quoteId: q.id, partyId: party.id, premiumPaisa: BigInt(result.premium.total),
-          input: json(q.input), insured: json(b.insured), status, uwDecision: decision, uwReason: result.underwriting?.reason?.en ?? null, createdByUserId: a.userId,
+          input: json(q.input), insured: json(b.insured), paymentFrequency, status, uwDecision: decision, uwReason: result.underwriting?.reason?.en ?? null, createdByUserId: a.userId,
           nominees: { create: b.nominees.map((n) => ({ tenantId: q.tenantId, ...n })) },
         },
         include: { nominees: true },
@@ -104,11 +107,13 @@ export class PurchaseService {
       return this.makeIntent(tx, p, provider, a, cid);
     });
   }
-  async makeIntent(tx: Tx, p: { id: string; tenantId: string; premiumPaisa: bigint }, provider: string, a: AuthContext, cid: string) {
+  /** The first payment: the whole year, or the first instalment. */
+  async makeIntent(tx: Tx, p: Policy, provider: string, a: AuthContext, cid: string) {
+    const amount = await this.billing.firstAmount(tx, p, await this.clock.now());
     const ref = `${provider}-${randomBytes(6).toString('hex')}`;
-    const pay = await tx.payment.create({ data: { tenantId: p.tenantId, policyId: p.id, provider, providerRef: ref, amountPaisa: p.premiumPaisa } });
-    await this.audit.record(tx, { tenantId: p.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'payment.created', entityType: 'payment', entityId: pay.id, after: { provider, amount: Number(p.premiumPaisa) }, correlationId: cid });
-    return { paymentId: pay.id, providerRef: ref, amountPaisa: Number(p.premiumPaisa), redirectUrl: `/mock-pay/${ref}` };
+    const pay = await tx.payment.create({ data: { tenantId: p.tenantId, policyId: p.id, provider, providerRef: ref, amountPaisa: BigInt(amount) } });
+    await this.audit.record(tx, { tenantId: p.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'payment.created', entityType: 'payment', entityId: pay.id, after: { provider, amount }, correlationId: cid });
+    return { paymentId: pay.id, providerRef: ref, amountPaisa: amount, redirectUrl: `/mock-pay/${ref}` };
   }
 
   /** Provider callback. Signature-checked, amount-checked and idempotent (a replay returns the stored outcome). */
@@ -117,10 +122,10 @@ export class PurchaseService {
     const got = Buffer.from(signature ?? '');
     if (want.length !== got.length || !timingSafeEqual(want, got)) throw new ForbiddenException('Bad signature');
     const now = await this.clock.now();
-    let smsJob: { to: string; body: string } | null = null;
+    let smsJob: Sms | null = null;
     const out = await this.prisma.withSystem('payment callback', async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${body.providerRef}))`;
-      const pay = await tx.payment.findUnique({ where: { providerRef: body.providerRef }, include: { policy: { include: { nominees: true } }, receipt: true } });
+      const pay = await tx.payment.findUnique({ where: { providerRef: body.providerRef }, include: { receipt: true } });
       if (!pay || pay.provider !== provider) throw new NotFoundException('Unknown payment');
       if (Number(pay.amountPaisa) !== body.amount) throw new UnprocessableEntityException('Amount mismatch');
       if (pay.status !== 'CREATED') return { idempotent: true, status: pay.status, policyId: pay.policyId };
@@ -129,7 +134,13 @@ export class PurchaseService {
         await this.audit.record(tx, { tenantId: pay.tenantId, action: 'payment.failed', entityType: 'payment', entityId: pay.id, correlationId: cid });
         return { idempotent: false, status: 'FAILED', policyId: pay.policyId };
       }
-      const pol = pay.policy;
+      const pol = await lockPolicy(tx, pay.policyId);
+      if (pay.obligationId || pol.status !== 'PAYMENT_PENDING') {
+        // An instalment, the price of a change, or money that should go straight back (a second first payment).
+        const r = pay.obligationId ? await this.billing.settle(tx, pol, pay, now, cid) : await this.billing.giveBack(tx, pol, pay, now, cid, pol.status === 'IN_FORCE' ? 'this policy is already paid' : `the policy is ${pol.status}`);
+        smsJob = r.sms ?? null;
+        return { idempotent: false, status: r.status, policyId: pol.id, number: pol.number };
+      }
       const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: pay.tenantId } });
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${pay.tenantId + 'policy-no'}))`;
       const seq = (await tx.policy.count({ where: { tenantId: pay.tenantId, number: { not: null } } })) + 1;
@@ -146,12 +157,14 @@ export class PurchaseService {
         data: { status: 'IN_FORCE', number, regulatorId: `IIMS-DEMO-${rnd()}${rnd()}`, ecardToken: randomBytes(8).toString('hex'), startsAt: start, endsAt: addYears(start, term), freeLookUntil: addDays(now, FREE_LOOK_DAYS) },
       });
       // Kernel: the decision to issue, the policy's first version, and the money, all in this transaction.
-      const { split, fund } = await this.versions.terms(tx, pol);
-      const paid = scaleSplit(split, Number(pay.amountPaisa));
+      const { fund } = await this.versions.terms(tx, pol);
+      const { first: paid, later } = await this.billing.start(tx, pol, pay, start, now);
+      if (paid.total !== Number(pay.amountPaisa)) throw new UnprocessableEntityException('Amount mismatch');
       const issue = await this.records.decide(tx, { tenantId: pay.tenantId, kind: 'POLICY_ISSUE', subjectType: 'policy', subjectId: pol.id, outcome: 'ISSUED', by: { type: 'RULE', ruleRef: 'issue_when_accepted_and_paid' }, at: now, amountPaisa: paid.total });
       await this.versions.record(tx, pol.id, { reason: 'ISSUED', effectiveFrom: start, recordedAt: now, decisionId: issue.id });
       const money = { policyId: pol.id, tenantId: pay.tenantId, businessLine: pol.line, fund, cohort: cohortOf(start), at: now, cid };
       await this.ledger.premiumReceived(tx, money, paid, pay.id, receipt.number, issue.id);
+      await this.ledger.premiumBilled(tx, money, later, issue.id);
       const accrual = await accrueCommission(tx, pol, pay, paid.net);
       if (accrual) await this.ledger.commissionAccrued(tx, money, Number(accrual.amountPaisa), accrual.id);
       if (accrual) await this.audit.record(tx, { tenantId: pay.tenantId, action: 'commission.accrued', entityType: 'commission_accrual', entityId: accrual.id, after: { amount: Number(accrual.amountPaisa), rateBps: accrual.rateBps }, correlationId: cid });
@@ -160,11 +173,11 @@ export class PurchaseService {
       await this.outbox.emit(tx, { tenantId: pay.tenantId, type: 'PolicyIssued', payload: { policyId: pol.id, number }, correlationId: cid });
       if (pol.partyId) {
         const party = await tx.party.findUnique({ where: { id: pol.partyId } });
-        if (party?.mobile) smsJob = { to: party.mobile, body: `Rokkhok: policy ${number} is in force. e-receipt ${receipt.number}. (synthetic demo)` };
+        if (party?.mobile) smsJob = { to: party.mobile, kind: 'POLICY_ISSUED', body: `Rokkhok: policy ${number} is in force. e-receipt ${receipt.number}. (synthetic demo)` };
       }
       return { idempotent: false, status: 'CAPTURED', policyId: pol.id, number };
     });
-    if (smsJob) await this.sms.send({ ...(smsJob as { to: string; body: string }), kind: 'POLICY_ISSUED' });
+    if (smsJob) await this.sms.send(smsJob);
     return out;
   }
 
@@ -189,21 +202,26 @@ export class PurchaseService {
   async freeLookCancel(a: AuthContext, cid: string, id: string) {
     const now = await this.clock.now();
     return this.prisma.withSystem('free-look cancel', async (tx) => {
+      await lockPolicy(tx, id);
       const { p } = await this.mine(tx, a, id);
       if (p.status !== 'IN_FORCE') throw new ConflictException(`Policy is ${p.status}`);
       if (!p.freeLookUntil || now > p.freeLookUntil) throw new ConflictException('Free-look period has ended');
-      const pay = p.payments.find((x) => x.status === 'CAPTURED');
-      if (pay) await tx.payment.update({ where: { id: pay.id }, data: { status: 'REFUNDED', refundedPaisa: pay.amountPaisa } });
+      if (await tx.claim.count({ where: { policyId: id, status: { notIn: ['REJECTED', 'WITHDRAWN'] } } })) throw new ConflictException('A policy with a claim cannot be cancelled for a full refund');
+      // Everything paid so far comes back, instalments and paid changes included.
+      const pays = p.payments.filter((x) => x.status === 'CAPTURED'), refunded = pays.reduce((s, x) => s + Number(x.amountPaisa), 0);
+      for (const pay of pays) await tx.payment.update({ where: { id: pay.id }, data: { status: 'REFUNDED', refundedPaisa: pay.amountPaisa } });
+      await this.billing.stop(tx, id);
       const u = await tx.policy.update({ where: { id }, data: { status: 'CANCELLED' } });
-      const d = await this.records.decide(tx, { tenantId: p.tenantId, kind: 'POLICY_CANCELLATION', subjectType: 'policy', subjectId: id, outcome: 'CANCELLED', by: { type: 'PERSON', userId: a.userId, authority: 'POLICYHOLDER' }, at: now, amountPaisa: pay ? Number(pay.amountPaisa) : 0, ruleRef: 'free_look_full_refund' });
+      const d = await this.records.decide(tx, { tenantId: p.tenantId, kind: 'POLICY_CANCELLATION', subjectType: 'policy', subjectId: id, outcome: 'CANCELLED', by: { type: 'PERSON', userId: a.userId, authority: 'POLICYHOLDER' }, at: now, amountPaisa: refunded, ruleRef: 'free_look_full_refund' });
       await this.versions.record(tx, id, { reason: 'CANCELLED', effectiveFrom: now, recordedAt: now, actorUserId: a.userId, decisionId: d.id });
-      if (pay) {
-        const undo = { tenantId: p.tenantId, at: now, reason: 'free-look cancellation', decisionId: d.id, cid };
-        await this.ledger.reverse(tx, { ...undo, kind: 'PREMIUM_RECEIVED', source: { type: 'payment', id: pay.id } });
+      const undo = { tenantId: p.tenantId, at: now, reason: 'free-look cancellation', decisionId: d.id, cid };
+      await this.ledger.reverse(tx, { ...undo, kind: 'PREMIUM_BILLED', source: { type: 'policy', id } });
+      for (const pay of pays) {
+        for (const kind of ['PREMIUM_RECEIVED', 'INSTALMENT_RECEIVED'] as const) await this.ledger.reverse(tx, { ...undo, kind, source: { type: 'payment', id: pay.id } });
         const accrual = await tx.commissionAccrual.findFirst({ where: { policyId: id, paymentId: pay.id, kind: 'COMMISSION' } });
         if (accrual && (await clawbackCommission(tx, p, pay))) await this.ledger.reverse(tx, { ...undo, kind: 'COMMISSION_ACCRUED', source: { type: 'commission_accrual', id: accrual.id } });
       }
-      await this.audit.record(tx, { tenantId: p.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'policy.cancelled_free_look', entityType: 'policy', entityId: id, after: { refunded: pay ? Number(pay.amountPaisa) : 0 }, correlationId: cid });
+      await this.audit.record(tx, { tenantId: p.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'policy.cancelled_free_look', entityType: 'policy', entityId: id, after: { refunded }, correlationId: cid });
       await this.outbox.emit(tx, { tenantId: p.tenantId, type: 'PolicyCancelled', payload: { policyId: id }, correlationId: cid });
       return this.view(u);
     });
@@ -265,7 +283,7 @@ export class PurchaseService {
   }
 
   // ---- group health ----
-  async createGroup(a: AuthContext, cid: string, csv: string, plan: string) {
+  async createGroup(a: AuthContext, cid: string, csv: string, plan: string, paymentFrequency = 'ANNUAL') {
     const rows = csv.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => l.split(',').map((x) => x.trim()));
     if (rows[0]?.[0]?.toLowerCase() === 'member_no') rows.shift();
     if (rows.length === 0) throw new BadRequestException('CSV is empty');
@@ -285,11 +303,12 @@ export class PurchaseService {
       if (!pv) throw new NotFoundException('No live group health product');
       const def = validateDefinition(pv.definition);
       if (!def.ok) throw new UnprocessableEntityException('Product definition invalid');
+      this.billing.assertFrequency(def.definition, paymentFrequency);
       const r = quote(def.definition, { employees: members.length, avgAge, plan });
       if (r.status !== 'OK' || !r.premium) throw new UnprocessableEntityException({ message: 'Group cannot be quoted', result: r.status, violations: r.violations, inputErrors: r.inputErrors });
       const pol = await tx.policy.create({
         data: {
-          tenantId: a.tenantId!, line: 'HEALTH', productVersionId: pv.id, premiumPaisa: BigInt(r.premium.total), input: json({ employees: members.length, avgAge, plan }), insured: json({ group: true }),
+          tenantId: a.tenantId!, line: 'HEALTH', productVersionId: pv.id, premiumPaisa: BigInt(r.premium.total), input: json({ employees: members.length, avgAge, plan }), insured: json({ group: true }), paymentFrequency,
           groupOrgId: a.orgId, channel: 'CORPORATE', createdByUserId: a.userId, uwDecision: r.underwriting?.decision,
           status: r.underwriting?.decision === 'ACCEPT' ? 'PAYMENT_PENDING' : 'UW_REFERRED',
           members: { create: members.map((m) => ({ tenantId: a.tenantId!, ...m, ecardToken: randomBytes(8).toString('hex') })) },
