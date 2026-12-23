@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { env } from '../../platform/env';
 import { Auth, AuthContext, CorrelationId, Public, RequireTenant, Roles } from '../../platform/http/auth-context';
 import { ZodPipe } from '../../platform/http/zod.pipe';
-import { AssistantService } from './assistant.service';
 import { PROVIDERS } from './providers';
 import { PurchaseService, sign } from './purchase.service';
 
@@ -14,7 +13,6 @@ const nominees = z.object({ nominees: z.array(nominee).max(5) });
 const callbackBody = z.object({ providerRef: z.string(), status: z.enum(['SUCCESS', 'FAILED']), amount: z.number().int() });
 const decide = z.object({ decision: z.enum(['ACCEPT', 'DECLINE']), reason: z.string().min(3).max(300) });
 const group = z.object({ csv: z.string().min(5).max(60000), plan: z.enum(['BASIC', 'STANDARD', 'PREMIUM']).default('BASIC'), paymentFrequency: z.enum(['ANNUAL', 'QUARTERLY']).optional() });
-const chat = z.object({ message: z.string().min(1).max(500) });
 const uuid = new ParseUUIDPipe();
 
 /** Customer self-service: proposal, payment, my policies, free-look cancel, nominee endorsement, consent ledger. */
@@ -53,12 +51,6 @@ export class PaymentsController {
   }
 
   @Public() @Get('public/policies/verify/:number') verify(@Param('number') n: string) { return this.svc.verify(n); }
-}
-
-@Controller('v1/assistant')
-export class AssistantController {
-  constructor(private readonly svc: AssistantService) {}
-  @Post('chat') @HttpCode(200) chat(@Auth() a: AuthContext, @Body(new ZodPipe(chat)) b: z.infer<typeof chat>) { return this.svc.chat(a.userId, b.message); }
 }
 
 /** Insurer back-office: policy register, underwriting referrals, and corporate group enrolment. */

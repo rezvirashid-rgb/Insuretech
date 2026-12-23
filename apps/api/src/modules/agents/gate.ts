@@ -5,7 +5,7 @@ export interface ToolRule { name: string; effect: 'READ' | 'DRAFT' | 'ACT'; minL
 export type Verdict = { allow: true; mode: 'EXECUTE' | 'DRAFT' | 'APPROVAL' } | { allow: false; reason: BlockReason };
 
 /** Things no agent may do at any level. The registry refuses to hold them, so there is nothing to call. */
-export const NEVER = ['reject_claim', 'cancel_policy', 'release_payment', 'instruct_payment', 'approve_claim', 'post_ledger', 'change_rule', 'change_limit', 'change_level', 'resume_agent'] as const;
+export const NEVER = ['reject_claim', 'cancel_policy', 'release_payment', 'instruct_payment', 'approve_claim', 'post_ledger', 'change_rule', 'change_limit', 'change_level', 'resume_agent', 'send_letter'] as const;
 
 export function mayRun(a: AgentCard, spentMicroUsd: number, now: Date): BlockReason | null {
   if (a.status === 'SUSPENDED') return 'SUSPENDED';

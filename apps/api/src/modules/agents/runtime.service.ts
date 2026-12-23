@@ -5,6 +5,7 @@ import { AuditService } from '../../platform/audit/audit.service';
 import { ClockService } from '../../platform/clock/clock.service';
 import { PrismaService, type Tx } from '../../platform/prisma/prisma.service';
 import { RecordsService } from '../ledger/records.service';
+import type { SmsMessageInput } from '../../adapters/sms/sms.port';
 import { AiPort, type AiReply, type AiRequest } from './ai/ai.port';
 import { mayRun, mayUse, type AgentCard, type BlockReason } from './gate';
 import { ToolRegistry } from './tools';
@@ -16,7 +17,7 @@ export const maskIdentifiers = (s: string) => s.replace(/(?:\+?88)?0?1[3-9]\d{8}
 
 export interface RunInput { agentCode: string; tenantId: string; userId: string; subject: { type: string; id: string }; cid: string }
 export interface ActInput { tenantId: string; agentCode: string; runId: string; tool: string; input: unknown; amountPaisa?: number; subject: { type: string; id: string }; cid: string; now: Date }
-export interface ActResult { status: 'EXECUTED' | 'DRAFTED' | 'PENDING_APPROVAL' | 'BLOCKED'; actionId: string; blockReason?: BlockReason; result?: unknown }
+export interface ActResult { status: 'EXECUTED' | 'DRAFTED' | 'PENDING_APPROVAL' | 'BLOCKED'; actionId: string; blockReason?: BlockReason; result?: any; sms?: SmsMessageInput[] }
 
 /**
  * Runs every AI worker (ADR-014). Two doors, and no way around them:
@@ -83,9 +84,9 @@ export class AgentRuntime {
     if (!v.allow) return { status: 'BLOCKED', actionId: act.id, blockReason: v.reason };
     if (v.mode === 'EXECUTE' && tool!.effect === 'ACT') {
       const d = await this.records.decide(tx, { tenantId: o.tenantId, kind: 'AGENT_ACTION', subjectType: o.subject.type, subjectId: o.subject.id, outcome: o.tool.toUpperCase(), by: { type: 'AGENT', agentCode: o.agentCode, runId: o.runId }, at: now, amountPaisa: o.amountPaisa, limitPaisa: Number(a!.limitPaisa) });
-      const result = await tool!.run?.(tx, o.input, { tenantId: o.tenantId, subjectId: o.subject.id, now, actionId: act.id });
-      await tx.agentAction.update({ where: { id: act.id }, data: { decisionId: d.id, result: json(result ?? {}) } });
-      return { status: 'EXECUTED', actionId: act.id, result };
+      const out = await tool!.run?.(tx, o.input, { tenantId: o.tenantId, subjectId: o.subject.id, now, actionId: act.id, runId: o.runId, cid: o.cid });
+      await tx.agentAction.update({ where: { id: act.id }, data: { decisionId: d.id, result: json(out?.result ?? {}) } });
+      return { status: 'EXECUTED', actionId: act.id, result: out?.result, sms: out?.sms };
     }
     return { status, actionId: act.id };
   }

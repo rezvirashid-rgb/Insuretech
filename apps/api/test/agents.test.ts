@@ -6,7 +6,7 @@ import { AiPort, AiUnavailable, type AiReply, type AiRequest } from '../src/modu
 import { MockAiAdapter } from '../src/modules/agents/ai/mock.adapter';
 import { ClaudeAdapter } from '../src/modules/agents/ai/claude.adapter';
 import { createAi } from '../src/modules/agents/ai/provider';
-import { runEvals } from '../src/modules/agents/evals/run';
+import { EVALUATED, runEvals } from '../src/modules/agents/evals/run';
 import { mayRun, mayUse, NEVER, type AgentCard } from '../src/modules/agents/gate';
 import { AGENT_ROSTER } from '../src/modules/agents/roster';
 import { AgentRuntime, maskIdentifiers } from '../src/modules/agents/runtime.service';
@@ -69,7 +69,7 @@ describe('limit check (pure)', () => {
 });
 
 describe('test sets, on the mock', () => {
-  it.each(['document_reader', 'policy_explainer'])('%s passes all 20 cases', async (code) => {
+  it.each(EVALUATED)('%s passes all 20 cases', async (code) => {
     const r = await runEvals(new MockAiAdapter(), code); expect(r.failures).toEqual([]); expect(r.total).toBe(20); expect(r.costMicroUsd).toBe(0);
   });
 });

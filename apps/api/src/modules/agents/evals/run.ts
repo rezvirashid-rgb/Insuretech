@@ -1,6 +1,9 @@
 import type { AiPort } from '../ai/ai.port';
 import { readBill } from '../skills/bill';
 import { understand } from '../skills/question';
+import { matchPrices } from '../skills/prices';
+import { nextStep } from '../skills/turn';
+import { asLines, contextFor, PRICE_CASES, PRICE_ITEMS, TURN_CASES } from './talk.cases';
 import { BILL_CASES, HEALTH_BENEFITS, HEALTH_EXCLUSIONS, QUESTION_CASES } from './cases';
 
 export interface EvalResult { provider: string; passed: number; total: number; costMicroUsd: number; failures: { id: string; problem: string }[] }
@@ -29,5 +32,21 @@ export async function runEvals(ai: AiPort, agentCode: string): Promise<EvalResul
     const problems = Object.entries(c.expect).filter(([k, v]) => understood[k as keyof typeof understood] !== v).map(([k, v]) => `${k} ${understood[k as keyof typeof understood]}, expected ${v}`);
     return { cost: reply.costMicroUsd, problems };
   });
+  const talk = TURN_CASES[agentCode];
+  if (talk) for (const c of talk.cases) await score(c.id, async () => {
+    const { reply, turn } = await nextStep(ai, c.q, contextFor(talk.spec, c));
+    const problems = turn.step === c.step ? [] : [`step ${turn.step}, expected ${c.step}`];
+    for (const [k, v] of Object.entries(c.fields ?? {})) if (turn.fields[k] !== v && !(typeof v === 'string' && String(turn.fields[k] ?? '').toUpperCase() === v.toUpperCase())) problems.push(`${k} ${turn.fields[k]}, expected ${v}`);
+    for (const k of c.not ?? []) if (turn.fields[k] !== undefined) problems.push(`${k} should be empty, got ${turn.fields[k]}`);
+    if (c.language && turn.language !== c.language) problems.push(`language ${turn.language}`);
+    return { cost: reply.costMicroUsd, problems };
+  });
+  if (agentCode === 'claims_examiner') for (const c of PRICE_CASES) await score(c.id, async () => {
+    const { reply, checked } = await matchPrices(ai, asLines(c), PRICE_ITEMS);
+    const got = checked.map((l) => `${l.verdict}:${l.proposedPaisa / 100}`).join(','), want = c.expect.map((e) => e.join(':')).join(',');
+    return { cost: reply.costMicroUsd, problems: got === want ? [] : [`${got}, expected ${want}`] };
+  });
   return r;
 }
+/** Every agent that has a test set. */
+export const EVALUATED = ['document_reader', 'policy_explainer', ...Object.keys(TURN_CASES), 'claims_examiner'];

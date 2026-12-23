@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
-import { Prisma } from '@prisma/client';
+import { Prisma, type Admission } from '@prisma/client';
 import { resolveCoverages, validateDefinition } from '@rokkhok/product-schemas';
 import { AuditService } from '../../platform/audit/audit.service';
 import { ClockService } from '../../platform/clock/clock.service';
@@ -25,6 +25,8 @@ const json = (v: unknown) => v as Prisma.InputJsonValue;
 const num = (b: bigint | number) => Number(b);
 const tk = (p: number) => `Tk ${(p / 100).toLocaleString('en-US')}`;
 const OPEN_PREAUTH = ['APPROVED', 'PARTIALLY_APPROVED'];
+
+export interface ReimbursementIn { policyId: string; hospitalName: string; diagnosis: string; admissionDate: string; lines: LineIn[]; statedTotalPaisa?: number }
 
 @Injectable()
 export class ClaimsService {
@@ -243,16 +245,17 @@ export class ClaimsService {
   }
 
   // ------------ customer reimbursement ------------
-  async reimbursement(a: AuthContext, cid: string, b: { policyId: string; hospitalName: string; diagnosis: string; admissionDate: string; lines: LineIn[]; statedTotalPaisa?: number }) {
+  async reimbursement(a: AuthContext, cid: string, b: ReimbursementIn) {
     const now = await this.clock.now();
-    return this.prisma.withSystem('reimbursement', async (tx) => {
-      const party = await tx.party.findUnique({ where: { userId: a.userId } });
-      const pol = party && (await tx.policy.findFirst({ where: { id: b.policyId, partyId: party.id } }));
-      if (!pol) throw new NotFoundException('Policy not found');
-      if (pol.line !== 'HEALTH') throw new UnprocessableEntityException('Only health reimbursement is supported here');
-      const claim = await this.createClaim(tx, { a, cid, policyId: pol.id, kind: 'REIMBURSEMENT', lines: b.lines, statedTotalPaisa: b.statedTotalPaisa, diagnosis: b.diagnosis, lossDate: new Date(b.admissionDate), provider: b.hospitalName, now });
-      return this.claimDetailTx(tx, claim.id);
-    });
+    return this.prisma.withSystem('reimbursement', async (tx) => this.claimDetailTx(tx, (await this.reimburse(tx, a, cid, b, now)).id));
+  }
+  /** Also used by the claim concierge, inside the transaction of its approved action. */
+  async reimburse(tx: Tx, a: AuthContext, cid: string, b: ReimbursementIn, now: Date) {
+    const party = await tx.party.findUnique({ where: { userId: a.userId } });
+    const pol = party && (await tx.policy.findFirst({ where: { id: b.policyId, partyId: party.id } }));
+    if (!pol) throw new NotFoundException('Policy not found');
+    if (pol.line !== 'HEALTH') throw new UnprocessableEntityException('Only health reimbursement is supported here');
+    return this.createClaim(tx, { a, cid, policyId: pol.id, kind: 'REIMBURSEMENT', lines: b.lines, statedTotalPaisa: b.statedTotalPaisa, diagnosis: b.diagnosis, lossDate: new Date(b.admissionDate), provider: b.hospitalName, now });
   }
   async myClaims(a: AuthContext) {
     return this.prisma.withSystem('my claims', async (tx) => {
@@ -401,7 +404,7 @@ export class ClaimsService {
 
   // ------------ a claim opened by a hospital admission ------------
   /** Opens an empty claim for a stay. The bill arrives later; the customer only says whether it is them. */
-  async openForAdmission(tx: Tx, a: AuthContext, cid: string, adm: { id: string; policyId: string; memberId: string | null; memberName: string; hospitalOrgId: string; reason: string; admittedAt: Date; externalRef: string }, now: Date) {
+  async openForAdmission(tx: Tx, a: AuthContext, cid: string, adm: Admission, now: Date) {
     const policy = await tx.policy.findUniqueOrThrow({ where: { id: adm.policyId } });
     const claim = await this.insertClaim(tx, {
       a, cid, policy, memberId: adm.memberId, kind: 'CASHLESS', status: 'INTIMATED', lines: [], roles: [], lossDate: adm.admittedAt, diagnosis: adm.reason, providerOrgId: adm.hospitalOrgId, now,

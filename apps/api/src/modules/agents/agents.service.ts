@@ -1,6 +1,7 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { Role } from '@rokkhok/shared';
+import { SmsPort } from '../../adapters/sms/sms.port';
 import { AuditService } from '../../platform/audit/audit.service';
 import { ClockService } from '../../platform/clock/clock.service';
 import type { AuthContext } from '../../platform/http/auth-context';
@@ -20,7 +21,7 @@ type AgentRow = Prisma.AgentGetPayload<object>;
 /** Idea 10: AI staff with a licence card. Everything a supervisor needs to see, approve, limit or stop. */
 @Injectable()
 export class AgentsService {
-  constructor(private readonly prisma: PrismaService, private readonly runtime: AgentRuntime, private readonly tools: ToolRegistry, private readonly records: RecordsService, private readonly audit: AuditService, private readonly clock: ClockService) {}
+  constructor(private readonly prisma: PrismaService, private readonly runtime: AgentRuntime, private readonly tools: ToolRegistry, private readonly records: RecordsService, private readonly audit: AuditService, private readonly clock: ClockService, private readonly sms: SmsPort) {}
 
   async cards(tenantId: string) {
     const now = await this.clock.now(tenantId);
@@ -50,7 +51,7 @@ export class AgentsService {
   }
   async actions(tenantId: string, status?: string) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const rows = await tx.agentAction.findMany({ where: { status, tool: { not: 'assess_cover' } }, orderBy: { createdAt: 'desc' }, take: 100 });
+      const rows = await tx.agentAction.findMany({ where: { status, tool: { notIn: this.tools.names().filter((n) => this.tools.get(n)!.effect === 'READ') } }, orderBy: { createdAt: 'desc' }, take: 100 });
       const claims = new Map((await tx.claim.findMany({ where: { id: { in: rows.filter((r) => r.subjectType === 'claim').map((r) => r.subjectId!) } }, select: { id: true, claimNo: true } })).map((c) => [c.id, c.claimNo]));
       return rows.map((r) => ({ ...r, amountPaisa: num(r.amountPaisa), subjectLabel: claims.get(r.subjectId ?? '') ?? r.subjectType, approverRoles: this.tools.get(r.tool)?.approverRoles ?? [] }));
     });
@@ -111,7 +112,7 @@ export class AgentsService {
   /** Approval inbox for level 2 actions. The person who approves is the decision-maker on record, not the agent. */
   async decide(a: AuthContext, cid: string, id: string, approve: boolean, note: string) {
     const now = await this.clock.now(a.tenantId);
-    return this.prisma.withTenant(a.tenantId!, async (tx) => {
+    const { sms, ...done } = await this.prisma.withTenant(a.tenantId!, async (tx) => {
       const act = await tx.agentAction.findUnique({ where: { id } });
       if (!act) throw new NotFoundException('Request not found');
       const tool = this.tools.get(act.tool);
@@ -123,11 +124,13 @@ export class AgentsService {
       const claimed = await tx.agentAction.updateMany({ where: { id, status: 'PENDING_APPROVAL' }, data: { status: approve ? 'EXECUTED' : 'REJECTED', decidedByUserId: a.userId, decidedAt: now } });
       if (!claimed.count) throw new ConflictException('Someone else has just decided this request');
       const d = await this.records.decide(tx, { tenantId: a.tenantId!, kind: 'AGENT_ACTION', subjectType: act.subjectType ?? 'agent_action', subjectId: act.subjectId ?? act.id, outcome: `${act.tool.toUpperCase()}_${approve ? 'APPROVED' : 'REJECTED'}`, by: { type: 'PERSON', userId: a.userId, authority: a.roles.join(',') }, at: now, reason: note, agentCode: act.agentCode, agentRunId: act.runId, amountPaisa: num(act.amountPaisa) ?? undefined });
-      const result = approve ? await tool.run?.(tx, act.input, { tenantId: a.tenantId!, subjectId: act.subjectId!, now, actionId: act.id, approvedBy: a.userId }) : { note };
-      const u = await tx.agentAction.update({ where: { id }, data: { decisionId: d.id, result: json(result ?? {}) } });
+      const out = approve ? await tool.run?.(tx, act.input, { tenantId: a.tenantId!, subjectId: act.subjectId!, now, actionId: act.id, runId: act.runId, cid, approvedBy: a.userId }) : { result: { note } };
+      const u = await tx.agentAction.update({ where: { id }, data: { decisionId: d.id, result: json(out?.result ?? {}) } });
       await this.audit.record(tx, { tenantId: a.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: approve ? 'agent.action_approved' : 'agent.action_rejected', entityType: 'agent_action', entityId: id, reason: note, after: { agent: act.agentCode, tool: act.tool }, correlationId: cid });
-      return { ...u, amountPaisa: num(u.amountPaisa) };
+      return { ...u, amountPaisa: num(u.amountPaisa), sms: out?.sms };
     });
+    for (const m of sms ?? []) await this.sms.send(m); // only after the change is really saved
+    return done;
   }
 
   /** Scores an agent on its synthetic test set. This button always uses the free mock; paid runs are a manual script. */

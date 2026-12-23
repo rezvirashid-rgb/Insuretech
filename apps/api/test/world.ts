@@ -38,7 +38,7 @@ export async function openWorld() {
     advance: async (days: number) => { await clock.advance(null, days * DAY); gone += days; },
     async propose(n: number, input: object, o: { code?: string; line?: string; paymentFrequency?: string } = {}) {
       const q = (await post(n, '/v1/catalog/quotes', { line: o.line ?? 'HEALTH', input }, 200)).find((x: any) => x.productCode === (o.code ?? 'FAMILY_HEALTH_SHIELD'));
-      return post(n, '/v1/me/proposals', { quoteId: q.quoteId, nid: '1990123456789', dob: '1990-05-01', insured: { members: [{ name: 'Rahima' }], registration: 'DHA-11-2233' }, nominees: [], consentAccepted: true, paymentFrequency: o.paymentFrequency });
+      return post(n, '/v1/me/proposals', { quoteId: q.quoteId, nid: '1990123456789', dob: '1990-05-01', insured: { members: [{ name: 'Rahima' }], registration: 'DHA-11-2233', chassis: 'CH-0001' }, nominees: [], consentAccepted: true, paymentFrequency: o.paymentFrequency });
     },
     async buy(n: number, input: object, o: { code?: string; line?: string; paymentFrequency?: string } = {}) {
       const p = await this.propose(n, input, o);

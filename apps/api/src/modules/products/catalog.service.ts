@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { quote, validateDefinition, type InputField, type ProductDefinition } from '@rokkhok/product-schemas';
+import { quote, resolveCoverages, validateDefinition, type InputField, type ProductDefinition } from '@rokkhok/product-schemas';
 import { ClockService } from '../../platform/clock/clock.service';
 import { PrismaService } from '../../platform/prisma/prisma.service';
 
@@ -36,6 +36,17 @@ export class CatalogService {
     const byKey = new Map<string, InputField>();
     for (const v of rows) for (const f of (v.definition as unknown as ProductDefinition).inputs) if (!byKey.has(f.key)) byKey.set(f.key, f);
     return [...byKey.values()];
+  }
+
+  /** A stored quote with the exact product version it was priced on. */
+  async quoted(quoteId: string) {
+    return this.prisma.withSystem('quoted product', async (tx) => {
+      const q = await tx.quote.findUnique({ where: { id: quoteId } });
+      const v = q && (await tx.productVersion.findUnique({ where: { id: q.productVersionId } }));
+      const d = v && validateDefinition(v.definition);
+      if (!q || !d || !d.ok) return null;
+      return { id: q.id, tenantId: q.tenantId, line: q.line, input: q.input as Record<string, unknown>, totalPaisa: q.totalPaisa === null ? null : Number(q.totalPaisa), expiresAt: q.expiresAt, definition: d.definition, coverages: resolveCoverages(d.definition.coverages, q.input as Record<string, unknown>) };
+    });
   }
 
   async quote(line: string, input: Record<string, unknown>, userId?: string) {

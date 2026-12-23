@@ -20,6 +20,7 @@ const CONTESTABLE_DAYS = 730;
 const LABOUR_CAP = 15_000_00; // illustrative single labour line cap (Tk 15,000)
 
 export interface Photo { name: string; sha256: string; phash?: string; takenAt?: string; lat?: number; lng?: number }
+export interface LossIn { policyId: string; lossDate: string; description: string; location?: { lat: number; lng: number }; photos: Photo[]; garageOrgId?: string; payoutAccount?: string }
 export interface EstItem { type: 'PART' | 'LABOUR'; description: string; amountPaisa: number }
 
 @Injectable()
@@ -38,20 +39,21 @@ export class MotorLifeService {
 
   // ================= MOTOR =================
   /** FNOL: customer reports a loss with geotagged, timestamped photos. Creates the claim and screens for fraud signals. */
-  async fnol(a: AuthContext, cid: string, b: { policyId: string; lossDate: string; description: string; location?: { lat: number; lng: number }; photos: Photo[]; garageOrgId?: string; payoutAccount?: string }) {
+  async fnol(a: AuthContext, cid: string, b: LossIn) {
     const now = await this.clock.now();
-    return this.prisma.withSystem('motor fnol', async (tx) => {
-      const { pol, party } = await this.ownedPolicy(tx, a.userId, b.policyId);
-      if (pol.line !== 'MOTOR') throw new UnprocessableEntityException('Not a motor policy');
-      const { status } = await this.claims.policyContext(tx, pol.id, { at: new Date(b.lossDate), now });
-      if (status !== 'IN_FORCE') throw new ConflictException(`Policy was ${status} on the date of loss`);
-      if (b.garageOrgId) { const g = await tx.organization.findFirst({ where: { id: b.garageOrgId, type: 'GARAGE' } }); if (!g) throw new NotFoundException('Garage not found'); }
-      const claim = await this.claims.insertClaim(tx, {
-        a, cid, policy: pol, kind: 'MOTOR', lines: [], findings: [], status: 'UNDER_REVIEW', roles: [], lossDate: new Date(b.lossDate), providerOrgId: b.garageOrgId, now, reservePaisa: MOTOR_FIRST_RESERVE,
-        details: { description: b.description, location: b.location ?? null, photos: b.photos, photoHashes: b.photos.map((p) => p.sha256), photoPhashes: b.photos.flatMap((p) => (p.phash ? [p.phash] : [])), payoutAccount: b.payoutAccount ?? null, vehicle: (pol.insured as any)?.registration ?? null },
-        fraud: { photoHashes: b.photos.map((p) => p.sha256), photoPhashes: b.photos.flatMap((p) => (p.phash ? [p.phash] : [])), payoutAccount: b.payoutAccount, partyId: party.id },
-      });
-      return this.claims.claimDetailTx(tx, claim.id);
+    return this.prisma.withSystem('motor fnol', async (tx) => this.claims.claimDetailTx(tx, (await this.reportLoss(tx, a, cid, b, now)).id));
+  }
+  /** Also used by the claim concierge, inside the transaction of its approved action. */
+  async reportLoss(tx: Tx, a: AuthContext, cid: string, b: LossIn, now: Date) {
+    const { pol, party } = await this.ownedPolicy(tx, a.userId, b.policyId);
+    if (pol.line !== 'MOTOR') throw new UnprocessableEntityException('Not a motor policy');
+    const { status } = await this.claims.policyContext(tx, pol.id, { at: new Date(b.lossDate), now });
+    if (status !== 'IN_FORCE') throw new ConflictException(`Policy was ${status} on the date of loss`);
+    if (b.garageOrgId) { const g = await tx.organization.findFirst({ where: { id: b.garageOrgId, type: 'GARAGE' } }); if (!g) throw new NotFoundException('Garage not found'); }
+    return this.claims.insertClaim(tx, {
+      a, cid, policy: pol, kind: 'MOTOR', lines: [], findings: [], status: 'UNDER_REVIEW', roles: [], lossDate: new Date(b.lossDate), providerOrgId: b.garageOrgId, now, reservePaisa: MOTOR_FIRST_RESERVE,
+      details: { description: b.description, location: b.location ?? null, photos: b.photos, photoHashes: b.photos.map((p) => p.sha256), photoPhashes: b.photos.flatMap((p) => (p.phash ? [p.phash] : [])), payoutAccount: b.payoutAccount ?? null, vehicle: (pol.insured as any)?.registration ?? null },
+      fraud: { photoHashes: b.photos.map((p) => p.sha256), photoPhashes: b.photos.flatMap((p) => (p.phash ? [p.phash] : [])), payoutAccount: b.payoutAccount, partyId: party.id },
     });
   }
 

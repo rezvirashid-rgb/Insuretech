@@ -8,6 +8,8 @@ const schema = z.object({
   DEMO_MODE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   DEMO_FIXED_OTP: z.string().regex(/^\d{6}$/).optional(),
   PAYMENT_WEBHOOK_SECRET: z.string().min(8).default('dev-webhook-secret'),
+  /** The insurer whose AI staff answer a visitor who has no policy yet. */
+  HOUSE_INSURER: z.string().default('ALPHA'),
   CORS_ORIGIN: z.string().default('http://localhost:3000'),
 });
 export type Env = z.infer<typeof schema>;
