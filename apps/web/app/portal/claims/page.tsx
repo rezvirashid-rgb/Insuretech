@@ -63,7 +63,8 @@ export default function Claims() {
             {sel.status === 'APPROVAL_PENDING' && <><button className="primary" data-testid="approve" onClick={() => act(post(`claims/${sel.id}/approve`, { note: 'Verified', ...(override ? { overrideNote: override } : {}) }), 'Approval recorded', sel.id)}>Approve</button><button onClick={() => act(post(`claims/${sel.id}/reject`, { reason: 'Rejected after review' }), 'Rejected', sel.id)}>Reject</button></>}
             {sel.disbursements?.map((d) => <span key={d.id}>
               {d.status === 'PENDING_INSTRUCTION' && <button data-testid="instruct" onClick={() => act(post(`disbursements/${d.id}/instruct`), 'Payment instructed', sel.id)}>Instruct payout {formatTaka(d.amountPaisa)}</button>}
-              {d.status === 'PENDING_RELEASE' && <button className="primary" data-testid="release" onClick={() => act(post(`disbursements/${d.id}/release`), 'Payout released', sel.id)}>Release payout</button>}
+              {d.status === 'PENDING_RELEASE' && <button className="primary" data-testid="release" onClick={() => act(post(`disbursements/${d.id}/release`), 'Released. The claim shows Paid when the money has arrived.', sel.id)}>Release payout</button>}
+              {d.status === 'SENDING' && <span className="chip info">On its way, not confirmed yet</span>}
               {d.status === 'RELEASED' && <span className="chip ok">Paid {formatTaka(d.amountPaisa)}</span>}</span>)}
           </div>
           <ol>{sel.events?.map((e, i) => <li key={i}><Words v={e.status} /> · {e.at.slice(0, 16).replace('T', ' ')}</li>)}</ol>

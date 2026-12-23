@@ -404,14 +404,14 @@ model Nominee {
 }
 
 model GroupMember {
-  id         String @id @default(uuid()) @db.Uuid
-  tenantId   String @map("tenant_id") @db.Uuid
-  policyId   String @map("policy_id") @db.Uuid
-  memberNo   String @map("member_no")
-  name       String
-  age        Int
-  relation   String @default("EMPLOYEE")
-  ecardToken String @unique @map("ecard_token")
+  id           String    @id @default(uuid()) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  policyId     String    @map("policy_id") @db.Uuid
+  memberNo     String    @map("member_no")
+  name         String
+  age          Int
+  relation     String    @default("EMPLOYEE")
+  ecardToken   String    @unique @map("ecard_token")
   /// Null: covered from the first day of the policy.
   joinedAt     DateTime? @map("joined_at")
   leftAt       DateTime? @map("left_at")
@@ -1546,4 +1546,96 @@ model Challenge {
 
   @@index([tenantId, verdict])
   @@map("challenge")
+}
+
+/// Where a customer wants to be paid. Belongs to the person, not to one insurer, like Party (ADR-023).
+model Wallet {
+  id          String    @id @default(uuid()) @db.Uuid
+  partyId     String    @map("party_id") @db.Uuid
+  provider    String
+  mobile      String
+  /// PENDING until the code sent to that number is typed in, then ACTIVE, later REPLACED
+  status      String    @default("PENDING")
+  /// MATCH or DIFFERENT, as the wallet company answered
+  nameCheck   String?   @map("name_check")
+  confirmedAt DateTime? @map("confirmed_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([partyId, status])
+  @@map("wallet")
+}
+
+/// Money on its way to someone. One row per thing we owe, whatever happens on the way (ADR-023).
+model Payout {
+  id              String    @id @default(uuid()) @db.Uuid
+  tenantId        String    @map("tenant_id") @db.Uuid
+  /// disbursement or obligation; later also an event payment, help or a reward
+  sourceType      String    @map("source_type")
+  sourceId        String    @map("source_id") @db.Uuid
+  amountPaisa     BigInt    @map("amount_paisa")
+  /// WALLET or BANK
+  rail            String
+  partyId         String?   @map("party_id") @db.Uuid
+  payeeName       String    @map("payee_name")
+  /// Set when the receiver is not a party of ours, for example a member of a village cover
+  provider        String?
+  account         String?
+  title           String
+  decisionId      String    @map("decision_id") @db.Uuid
+  /// READY, SENT, PAID, FAILED, UNCLEAR
+  status          String    @default("READY")
+  /// Why a READY payout is not being sent
+  hold            String?
+  reason          String?
+  attempts        Int       @default(0)
+  allowedByUserId String?   @map("allowed_by_user_id") @db.Uuid
+  allowedAccount  String?   @map("allowed_account")
+  nextTryAt       DateTime  @default(now()) @map("next_try_at")
+  paidAt          DateTime? @map("paid_at")
+  createdAt       DateTime  @map("created_at")
+
+  tries PayoutTry[]
+
+  @@unique([tenantId, sourceType, sourceId])
+  @@index([status, nextTryAt])
+  @@index([tenantId, status])
+  @@map("payout")
+}
+
+/// One attempt to send. The database allows only one that is open or paid per payout.
+model PayoutTry {
+  id          String    @id @default(uuid()) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  payoutId    String    @map("payout_id") @db.Uuid
+  no          Int
+  reference   String    @unique
+  provider    String
+  account     String
+  amountPaisa BigInt    @map("amount_paisa")
+  /// SENT, UNCLEAR, PAID, FAILED
+  status      String    @default("SENT")
+  reason      String?
+  asked       Int       @default(0)
+  sentAt      DateTime  @map("sent_at")
+  settledAt   DateTime? @map("settled_at")
+
+  payout Payout @relation(fields: [payoutId], references: [id])
+
+  @@unique([payoutId, no])
+  @@index([tenantId, account, sentAt])
+  @@index([tenantId, sentAt])
+  @@map("payout_try")
+}
+
+/// The pretend wallet company's own list of transfers. Proof that nothing was sent twice.
+model MockTransfer {
+  reference   String   @id
+  provider    String
+  account     String
+  amountPaisa BigInt   @map("amount_paisa")
+  status      String
+  sentCount   Int      @default(1) @map("sent_count")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("mock_transfer")
 }

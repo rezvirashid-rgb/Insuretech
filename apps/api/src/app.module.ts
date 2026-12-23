@@ -10,6 +10,7 @@ import { ClaimsModule } from './modules/claims/claims.module';
 import { IntegrationModule } from './modules/integration/integration.module';
 import { PartnerModule } from './modules/partner/partner.module';
 import { AgentsModule } from './modules/agents/agents.module';
+import { PayoutsModule } from './modules/payouts/payouts.module';
 import { LedgerModule } from './modules/ledger/ledger.module';
 import { DistributionModule } from './modules/distribution/distribution.module';
 import { ComplianceModule } from './modules/compliance/compliance.module';
@@ -28,7 +29,7 @@ import { OutboxModule } from './platform/outbox/outbox.module';
 import { PrismaModule } from './platform/prisma/prisma.module';
 
 @Module({
-  imports: [PrismaModule, HttpPlatformModule, AuditModule, OutboxModule, ClockModule, AdaptersModule, LedgerModule, AuthModule, TenantModule, ProductsModule, PurchaseModule, ClaimsModule, AgentsModule, DistributionModule, IntegrationModule, PartnerModule, ReinsuranceModule, FinanceModule, ComplianceModule, NightModule, TwinModule, DemoModule],
+  imports: [PrismaModule, HttpPlatformModule, AuditModule, OutboxModule, ClockModule, AdaptersModule, LedgerModule, AuthModule, PayoutsModule, TenantModule, ProductsModule, PurchaseModule, ClaimsModule, AgentsModule, DistributionModule, IntegrationModule, PartnerModule, ReinsuranceModule, FinanceModule, ComplianceModule, NightModule, TwinModule, DemoModule],
   controllers: [HealthController],
   providers: [
     { provide: APP_GUARD, useClass: AuthGuard },

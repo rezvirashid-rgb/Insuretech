@@ -33,6 +33,10 @@ export const layoutSchema = z.object({
 }).strict().refine((l) => new Set(l.lines.map((x) => x.code)).size === l.lines.length, 'A line code is used twice');
 export type ReturnLayout = z.infer<typeof layoutSchema>;
 
+const paisa = z.number().int().min(1);
+export const walletLimitsSchema = z.object({ perPaymentPaisa: paisa, perWalletDayPaisa: paisa, perDayPaisa: paisa }).strict()
+  .refine((l) => l.perPaymentPaisa <= l.perWalletDayPaisa && l.perWalletDayPaisa <= l.perDayPaisa, 'One payment fits into the day of a wallet, and that into the day of the company');
+
 /** Rules with a start date that need two signatures (ADR-019). Everything here can be replaced without new code. */
 export const SETTINGS = {
   UNREPORTED_CLAIMS: z.object({ HEALTH: bps, MOTOR: bps }).strict(),
@@ -41,6 +45,7 @@ export const SETTINGS = {
   NON_LIFE_COMMISSION: z.object({ allowed: z.boolean() }).strict(),
   TREATY: treatySchema,
   RETURN_LAYOUT: layoutSchema,
+  WALLET_LIMITS: walletLimitsSchema,
 } as const;
 export type SettingKey = keyof typeof SETTINGS;
 export type SettingValue<K extends SettingKey> = z.output<(typeof SETTINGS)[K]>;
@@ -60,6 +65,7 @@ export const STARTING_SETTINGS: { [K in SettingKey]: { value: SettingValue<K>; r
   EXPENSE_LIMIT: { value: { bps: null }, reason: 'Empty until the limit is confirmed with IDRA' },
   NON_LIFE_COMMISSION: { value: { allowed: true }, reason: 'Unchanged until counsel confirms whether brokers and banks may still be paid' },
   TREATY: { value: { name: 'Demo quota share 2026', lines: { HEALTH: 3000, MOTOR: 5000 }, commissionBps: 2500, reinsurers: [{ code: 'DEMO_STATE_RE', name: 'Demo State Reinsurer', shareBps: 5000 }, { code: 'DEMO_ASIA_RE', name: 'Demo Asia Re', shareBps: 5000 }] }, reason: 'Invented treaty for the demo' },
+  WALLET_LIMITS: { value: { perPaymentPaisa: 50_000_00, perWalletDayPaisa: 100_000_00, perDayPaisa: 50_000_000_00 }, reason: 'Placeholder until the wallet contracts and Bangladesh Bank limits are confirmed' },
   RETURN_LAYOUT: {
     reason: 'Our own layout. The official IDRA form was not found and must replace it',
     value: { name: 'Quarterly summary (our own layout)', lines: [

@@ -167,9 +167,9 @@ export class LedgerService {
     return [
       row('Cash = premiums received − refunds − claims paid ± journals and reinsurers', bal.get(A.CASH) ?? 0, n(pay._sum.amountPaisa) - n(pay._sum.refundedPaisa) - released - of('REFUND', 'PAID') + journals - n(st.balancePaisa)),
       row('Premium receivable = instalments still due', bal.get(A.PREMIUM_RECEIVABLE) ?? 0, of('PREMIUM', 'DUE')),
-      row('Refunds payable = refunds not yet released', -(bal.get(A.REFUNDS_PAYABLE) ?? 0), of('REFUND', 'DUE', 'PENDING_RELEASE')),
+      row('Refunds payable = refunds not yet paid', -(bal.get(A.REFUNDS_PAYABLE) ?? 0), of('REFUND', 'DUE', 'PENDING_RELEASE', 'SENDING')),
       row('Claims reserve = case reserves of open claims', -(bal.get(A.CLAIMS_RESERVE) ?? 0), n(res._sum.changePaisa)),
-      row('Claims payable = approved payouts not yet released', -(bal.get(A.CLAIMS_PAYABLE) ?? 0), all - released),
+      row('Claims payable = approved payouts not yet paid', -(bal.get(A.CLAIMS_PAYABLE) ?? 0), all - released),
       row('Commission payable = commission statements', -(bal.get(A.COMMISSION_PAYABLE) ?? 0), n(com._sum.amountPaisa)),
       row('Payable to reinsurers = premium passed on − their commission, not yet settled', -(bal.get(A.RI_PAYABLE) ?? 0), n(c.premiumPaisa) - n(c.commissionPaisa) - n(st.premiumPaisa) + n(st.commissionPaisa)),
       row('Reinsurers’ share of open claims = their part of claims not yet paid', bal.get(A.RI_CLAIMS) ?? 0, n(c.incurredPaisa) - n(c.paidPaisa)),

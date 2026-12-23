@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException, OnModuleInit, UnprocessableEntityException } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import type { Payment, Policy } from '@prisma/client';
 import { addSplits, FREQUENCIES, instalments, ZERO_SPLIT, type Frequency, type PremiumSplit } from '@rokkhok/kernel';
@@ -13,6 +13,7 @@ import { accrueCommission } from '../distribution/commission';
 import { LedgerService } from '../ledger/ledger.service';
 import { PolicyVersionService } from '../ledger/policy-version.service';
 import { RecordsService } from '../ledger/records.service';
+import { PayoutService, type Paid } from '../payouts/payout.service';
 import { EndorsementService } from './endorsement.service';
 import { dhakaDate, lockPolicy, splitData, splitOf, taka } from './helpers';
 
@@ -27,9 +28,10 @@ const rnd = () => randomBytes(4).toString('hex').toUpperCase();
  * Every payment settles exactly one obligation. Money that settles nothing goes straight back.
  */
 @Injectable()
-export class BillingService {
+export class BillingService implements OnModuleInit {
   constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly outbox: OutboxService, private readonly clock: ClockService, private readonly sms: SmsPort,
-    private readonly ledger: LedgerService, private readonly versions: PolicyVersionService, private readonly records: RecordsService, private readonly changes: EndorsementService) {}
+    private readonly ledger: LedgerService, private readonly versions: PolicyVersionService, private readonly records: RecordsService, private readonly changes: EndorsementService, private readonly payouts: PayoutService) {}
+  onModuleInit() { this.payouts.whenPaid('obligation', (tx, r) => this.refunded(tx, r)); }
 
   // ---- instalments ----
   /** Life premiums are paid yearly for now: level life instalments come with the life company (R6). */
@@ -182,26 +184,29 @@ export class BillingService {
   }
   async refundStep(a: AuthContext, cid: string, id: string, step: 'instruct' | 'release') {
     const now = await this.clock.now(a.tenantId);
-    let sms: Sms | undefined;
-    const out = await this.prisma.withTenant(a.tenantId!, async (tx) => {
+    const payoutId = await this.prisma.withTenant(a.tenantId!, async (tx) => {
       const o = await tx.obligation.findFirst({ where: { id, kind: 'REFUND' } });
       if (!o) throw new NotFoundException('Refund not found');
       const p = await lockPolicy(tx, o.policyId);
-      const [from, to] = step === 'instruct' ? ['DUE', 'PENDING_RELEASE'] : ['PENDING_RELEASE', 'PAID'];
+      const [from, to] = step === 'instruct' ? ['DUE', 'PENDING_RELEASE'] : ['PENDING_RELEASE', 'SENDING'];
       if (step === 'release' && o.makerUserId === a.userId) throw new ForbiddenException('Maker-checker: the releaser must differ from the person who instructed the refund');
-      const providerRef = step === 'release' ? `REFUND-${randomBytes(6).toString('hex')}` : undefined;
-      const u = await tx.obligation.updateMany({ where: { id, status: from }, data: step === 'instruct' ? { status: to, makerUserId: a.userId } : { status: to, checkerUserId: a.userId, paidAt: now, providerRef } });
+      const u = await tx.obligation.updateMany({ where: { id, status: from }, data: step === 'instruct' ? { status: to, makerUserId: a.userId } : { status: to, checkerUserId: a.userId } });
       if (!u.count) throw new ConflictException(`Refund is ${o.status}`);
-      if (step === 'release') {
-        const d = await this.records.decide(tx, { tenantId: o.tenantId, kind: 'PAYMENT_RELEASE', subjectType: 'policy', subjectId: o.policyId, outcome: 'REFUND_RELEASED', by: { type: 'PERSON', userId: a.userId, authority: 'FINANCE_CHECKER' }, at: now, amountPaisa: n(o.totalPaisa), reason: providerRef });
-        await this.ledger.refundPaid(tx, await this.money(tx, p, now, cid), n(o.totalPaisa), o.id, d.id);
-        sms = await this.message(tx, p, 'REFUND_PAID', `${taka(n(o.totalPaisa))} was refunded for ${p.number}.`);
-      }
       await this.audit.record(tx, { tenantId: a.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: step === 'instruct' ? 'refund.instructed' : 'refund.released', entityType: 'obligation', entityId: id, after: { amount: n(o.totalPaisa) }, correlationId: cid });
-      return { id, status: to };
+      if (step === 'instruct') return null;
+      const party = p.partyId ? await tx.party.findUnique({ where: { id: p.partyId } }) : null;
+      const d = await this.records.decide(tx, { tenantId: o.tenantId, kind: 'PAYMENT_RELEASE', subjectType: 'policy', subjectId: o.policyId, outcome: 'REFUND_RELEASED', by: { type: 'PERSON', userId: a.userId, authority: 'FINANCE_CHECKER' }, at: now, amountPaisa: n(o.totalPaisa) });
+      return (await this.payouts.create(tx, { tenantId: o.tenantId, source: { type: 'obligation', id }, amountPaisa: n(o.totalPaisa), title: `Refund ${p.number}`, decisionId: d.id, at: now, partyId: party?.id, payeeName: party?.fullName ?? 'Company' })).id;
     });
-    if (sms) await this.sms.send(sms);
-    return out;
+    if (!payoutId) return { id, status: 'PENDING_RELEASE' };
+    const payout = await this.payouts.send(a.tenantId!, payoutId, cid);
+    return { id, status: payout === 'PAID' ? 'PAID' : 'SENDING', payout };
+  }
+  /** The refund has arrived: now it leaves our books. */
+  private async refunded(tx: Tx, r: Paid): Promise<Sms | undefined> {
+    const o = await tx.obligation.update({ where: { id: r.sourceId }, data: { status: 'PAID', paidAt: r.at, providerRef: r.reference } }), p = await lockPolicy(tx, o.policyId);
+    await this.ledger.refundPaid(tx, await this.money(tx, p, r.at, r.cid), r.amountPaisa, o.id, r.decisionId);
+    return this.message(tx, p, 'REFUND_PAID', `${taka(r.amountPaisa)} was refunded for ${p.number}.`);
   }
 
   // ---- views ----

@@ -55,24 +55,27 @@ export class AuthService {
     const mobile = normalizeBdMobile(rawMobile);
     if (!mobile) throw new BadRequestException('Invalid Bangladeshi mobile number');
 
+    if (!(await this.checkCode(mobile, code))) throw new UnauthorizedException('Invalid or expired code');
+    return this.startSession(await this.prisma.withSystem('customer', async (tx) => (await this.findOrCreateCustomer(tx, mobile)).id), null);
+  }
+
+  /** Uses up the code sent to a number. Also proves that a wallet number belongs to the person typing. */
+  async checkCode(mobile: string, code: string): Promise<boolean> {
     // Failures are returned (not thrown) from the transaction so the attempt counter commits.
-    const result = await this.prisma.withSystem('otp verify', async (tx) => {
+    return this.prisma.withSystem('otp verify', async (tx) => {
       const ch = await tx.otpChallenge.findFirst({
         where: { mobile, consumedAt: null, expiresAt: { gt: new Date() } }, orderBy: { createdAt: 'desc' },
       });
-      if (!ch || ch.attempts >= OTP_MAX_ATTEMPTS) return { ok: false as const };
+      if (!ch || ch.attempts >= OTP_MAX_ATTEMPTS) return false;
       const expected = Buffer.from(ch.codeHash);
       const given = Buffer.from(this.hashCode(mobile, code));
       if (expected.length !== given.length || !timingSafeEqual(given, expected)) {
         await tx.otpChallenge.update({ where: { id: ch.id }, data: { attempts: { increment: 1 } } });
-        return { ok: false as const };
+        return false;
       }
       await tx.otpChallenge.update({ where: { id: ch.id }, data: { consumedAt: new Date() } });
-      return { ok: true as const, userId: (await this.findOrCreateCustomer(tx, mobile)).id };
+      return true;
     });
-    if (!result.ok) throw new UnauthorizedException('Invalid or expired code');
-    const userId = result.userId;
-    return this.startSession(userId, null);
   }
 
   /** First login by an unknown mobile creates a CUSTOMER user, its own customer org, and a Party with a UCID. */

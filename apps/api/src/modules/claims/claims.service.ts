@@ -1,5 +1,5 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
-import { createHash, randomBytes } from 'node:crypto';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, OnModuleInit, UnprocessableEntityException } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { Prisma, type Admission } from '@prisma/client';
 import { resolveCoverages, validateDefinition } from '@rokkhok/product-schemas';
 import { AuditService } from '../../platform/audit/audit.service';
@@ -11,6 +11,7 @@ import { SmsPort } from '../../adapters/sms/sms.port';
 import { LedgerService } from '../ledger/ledger.service';
 import { PolicyVersionService } from '../ledger/policy-version.service';
 import { RecordsService, type EvidenceInput } from '../ledger/records.service';
+import { PayoutService, type Paid, type Sms } from '../payouts/payout.service';
 import { FraudService, type FraudInput } from './fraud.service';
 import { lockPolicy } from '../billing/helpers';
 import { raiseWaiting } from '../billing/endorsement.service';
@@ -29,10 +30,11 @@ const OPEN_PREAUTH = ['APPROVED', 'PARTIALLY_APPROVED'];
 export interface ReimbursementIn { policyId: string; hospitalName: string; diagnosis: string; admissionDate: string; lines: LineIn[]; statedTotalPaisa?: number }
 
 @Injectable()
-export class ClaimsService {
+export class ClaimsService implements OnModuleInit {
   constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly outbox: OutboxService, private readonly clock: ClockService, private readonly sms: SmsPort, private readonly fraud: FraudService,
     private readonly ledger: LedgerService, private readonly versions: PolicyVersionService, private readonly records: RecordsService,
-    private readonly authority: AuthorityService, private readonly reserves: ReserveService) {}
+    private readonly authority: AuthorityService, private readonly reserves: ReserveService, private readonly payouts: PayoutService) {}
+  onModuleInit() { this.payouts.whenPaid('disbursement', (tx, p) => this.paid(tx, p)); }
 
   // ------------ shared helpers ------------
   /**
@@ -513,32 +515,39 @@ export class ClaimsService {
     if (!['APPROVED', 'PAYMENT_INSTRUCTED'].includes(c.status) || c.tasks.length === 0 || c.tasks.some((t) => t.status !== 'APPROVED')) throw new ForbiddenException('No payout without a recorded approval at every authority level');
   }
 
+  /** The second person says yes. The money then goes out; the claim is paid when the wallet or the bank confirms it. */
   async release(a: AuthContext, cid: string, id: string) {
     const now = await this.clock.now();
-    let sms: { to: string; body: string } | null = null;
-    const out = await this.prisma.withTenant(a.tenantId!, async (tx) => {
+    const payoutId = await this.prisma.withTenant(a.tenantId!, async (tx) => {
       const d = await tx.disbursement.findUnique({ where: { id }, include: { claim: { include: { tasks: true } } } });
       if (!d) throw new NotFoundException('Disbursement not found');
       if (d.status !== 'PENDING_RELEASE') throw new ConflictException(`Disbursement is ${d.status}`);
       this.assertApproved(d.claim);
       if (d.makerUserId === a.userId) throw new ForbiddenException('Maker-checker: the releaser must differ from the person who instructed the payment');
-      const ref = `PAYOUT-${randomBytes(6).toString('hex')}`;
-      await tx.disbursement.update({ where: { id }, data: { status: 'RELEASED', checkerUserId: a.userId, providerRef: ref, releasedAt: now } });
-      const pol = await tx.policy.findUniqueOrThrow({ where: { id: d.claim.policyId } });
-      const decision = await this.records.decide(tx, { tenantId: d.tenantId, kind: 'PAYMENT_RELEASE', subjectType: 'claim', subjectId: d.claimId, outcome: 'RELEASED', by: { type: 'PERSON', userId: a.userId, authority: 'FINANCE_CHECKER' }, at: now, amountPaisa: num(d.amountPaisa), reason: ref });
-      await this.ledger.claimPaid(tx, { policyId: pol.id, tenantId: d.tenantId, at: now, cid, ...(await this.versions.classify(tx, pol)) }, d.claimId, d.claim.claimNo, d.id, num(d.amountPaisa), decision.id);
-      const outstanding = await tx.disbursement.count({ where: { claimId: d.claimId, status: { not: 'RELEASED' } } });
-      if (outstanding === 0) {
-        await tx.claim.update({ where: { id: d.claimId }, data: { status: 'PAID', closedAt: now } });
-        await this.event(tx, d.tenantId, d.claimId, 'PAID', now, a.userId, ref);
-      }
-      await this.audit.record(tx, { tenantId: a.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'disbursement.released', entityType: 'disbursement', entityId: id, after: { providerRef: ref, amount: num(d.amountPaisa) }, correlationId: cid });
-      await this.outbox.emit(tx, { tenantId: a.tenantId, type: 'DisbursementSettled', payload: { claimId: d.claimId, providerRef: ref }, correlationId: cid });
-      if (d.payeeType === 'CUSTOMER') { const party = await tx.party.findUnique({ where: { id: d.payeeRef } }); if (party?.mobile) sms = { to: party.mobile, body: `Rokkhok: claim ${d.claim.claimNo} paid Tk ${(num(d.amountPaisa) / 100).toLocaleString('en-US')}. (synthetic demo)` }; }
-      return { id, status: 'RELEASED', providerRef: ref };
+      const u = await tx.disbursement.updateMany({ where: { id, status: 'PENDING_RELEASE' }, data: { status: 'SENDING', checkerUserId: a.userId } });
+      if (!u.count) throw new ConflictException('Someone else has just released this payment');
+      const party = d.payeeType === 'CUSTOMER' ? await tx.party.findUnique({ where: { id: d.payeeRef } }) : null, other = party ?? (d.payeeType === 'NOMINEE' ? await tx.nominee.findUnique({ where: { id: d.payeeRef } }) : await tx.organization.findUnique({ where: { id: d.payeeRef } }));
+      const decision = await this.records.decide(tx, { tenantId: d.tenantId, kind: 'PAYMENT_RELEASE', subjectType: 'claim', subjectId: d.claimId, outcome: 'RELEASED', by: { type: 'PERSON', userId: a.userId, authority: 'FINANCE_CHECKER' }, at: now, amountPaisa: num(d.amountPaisa) });
+      await this.audit.record(tx, { tenantId: a.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'disbursement.released', entityType: 'disbursement', entityId: id, after: { amount: num(d.amountPaisa) }, correlationId: cid });
+      return (await this.payouts.create(tx, { tenantId: d.tenantId, source: { type: 'disbursement', id }, amountPaisa: num(d.amountPaisa), title: `Claim ${d.claim.claimNo}`, decisionId: decision.id, at: now, partyId: party?.id, payeeName: party?.fullName ?? (other && 'name' in other ? other.name : d.payeeType) })).id;
     });
-    if (sms) await this.sms.send({ ...(sms as { to: string; body: string }), kind: 'CLAIM_PAID' });
-    return out;
+    const payout = await this.payouts.send(a.tenantId!, payoutId, cid);
+    const d = await this.prisma.withTenant(a.tenantId!, (tx) => tx.disbursement.findUniqueOrThrow({ where: { id } }));
+    return { id, status: d.status, providerRef: d.providerRef, payout };
+  }
+
+  /** The money has arrived: now it leaves our books, and the claim closes with its last payment. */
+  private async paid(tx: Tx, p: Paid): Promise<Sms | null> {
+    const d = await tx.disbursement.update({ where: { id: p.sourceId }, data: { status: 'RELEASED', providerRef: p.reference, releasedAt: p.at }, include: { claim: true } });
+    const pol = await tx.policy.findUniqueOrThrow({ where: { id: d.claim.policyId } });
+    await this.ledger.claimPaid(tx, { policyId: pol.id, tenantId: d.tenantId, at: p.at, cid: p.cid, ...(await this.versions.classify(tx, pol)) }, d.claimId, d.claim.claimNo, d.id, p.amountPaisa, p.decisionId);
+    if (!(await tx.disbursement.count({ where: { claimId: d.claimId, status: { not: 'RELEASED' } } }))) {
+      await tx.claim.update({ where: { id: d.claimId }, data: { status: 'PAID', closedAt: p.at } });
+      await this.event(tx, d.tenantId, d.claimId, 'PAID', p.at, d.checkerUserId!, p.reference);
+    }
+    await this.outbox.emit(tx, { tenantId: d.tenantId, type: 'DisbursementSettled', payload: { claimId: d.claimId, providerRef: p.reference }, correlationId: p.cid });
+    const party = d.payeeType === 'CUSTOMER' ? await tx.party.findUnique({ where: { id: d.payeeRef } }) : null;
+    return party?.mobile ? { to: party.mobile, kind: 'CLAIM_PAID', body: `Rokkhok: claim ${d.claim.claimNo} paid ${tk(p.amountPaisa)}. (synthetic demo)` } : null;
   }
 
   /** Reconciliation: internal released payouts vs a provider settlement file. */

@@ -116,7 +116,7 @@ describe('reimbursement, annual limit, duplicates, rejection', () => {
     expect(r.status).toBe('REJECTED');
     const mt = (await http.get('/v1/tenant/claims/metrics').set(await login(CEO)).expect(200)).body;
     expect(mt.byStatus.PAID).toBeGreaterThanOrEqual(1); expect(mt.byStatus.REJECTED).toBeGreaterThanOrEqual(1);
-    expect(mt.settlementRatio).toBeGreaterThan(0.4); expect(mt.settlementRatio).toBeLessThan(1);
+    const b = mt.byStatus, settled = (b.APPROVED ?? 0) + (b.PAYMENT_INSTRUCTED ?? 0) + (b.PAID ?? 0); expect(mt.settlementRatio).toBeCloseTo(settled / (settled + b.REJECTED)); expect(mt.settlementRatio).toBeLessThan(1);
     await clock.advance(null, 5 * 86400); // beyond the 72h SLA for the still-open duplicate claim
     const later = (await http.get('/v1/tenant/claims/metrics').set(await login(CEO)).expect(200)).body;
     expect(later.slaBreaches).toBeGreaterThanOrEqual(1);
