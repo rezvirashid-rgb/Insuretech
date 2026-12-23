@@ -1,5 +1,5 @@
-import { Injectable } from '@nestjs/common';
-import { quote, resolveCoverages, validateDefinition, type InputField, type ProductDefinition } from '@rokkhok/product-schemas';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { quote, resolveCoverages, validateDefinition, wording, type InputField, type ProductDefinition } from '@rokkhok/product-schemas';
 import { ClockService } from '../../platform/clock/clock.service';
 import { PrismaService } from '../../platform/prisma/prisma.service';
 
@@ -47,6 +47,17 @@ export class CatalogService {
       if (!q || !d || !d.ok) return null;
       return { id: q.id, tenantId: q.tenantId, line: q.line, input: q.input as Record<string, unknown>, totalPaisa: q.totalPaisa === null ? null : Number(q.totalPaisa), expiresAt: q.expiresAt, definition: d.definition, coverages: resolveCoverages(d.definition.coverages, q.input as Record<string, unknown>) };
     });
+  }
+
+  /** Policy wording for exactly what was quoted (ADR-018). */
+  async quoteWording(quoteId: string) {
+    const q = await this.quoted(quoteId); if (!q) throw new NotFoundException('Quote not found');
+    return wording(q.definition, q.input);
+  }
+  async productWording(versionId: string) {
+    const v = (await this.liveVersions()).find((x) => x.id === versionId), d = v && validateDefinition(v.definition);
+    if (!d || !d.ok) throw new NotFoundException('Product not found');
+    return wording(d.definition);
   }
 
   async quote(line: string, input: Record<string, unknown>, userId?: string) {

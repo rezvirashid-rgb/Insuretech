@@ -4,13 +4,15 @@ import { ClaimsOpsController, CustomerClaimsExtController, PartnerController } f
 import { AuthorityController } from './authority.controller';
 import { AuthorityService } from './authority.service';
 import { ReserveService } from './reserve.service';
+import { CaptureController, ClaimPhotoController } from './capture.controller';
+import { CaptureService } from './capture.service';
 import { ClaimsService } from './claims.service';
 import { ComplaintsService } from './complaints.service';
 import { FraudService } from './fraud.service';
 import { MotorLifeService } from './motor-life.service';
 
 @Module({
-  controllers: [HospitalController, CustomerClaimsController, CustomerClaimsExtController, PartnerController, ClaimsAdminController, ClaimsOpsController, AuthorityController],
-  providers: [ClaimsService, AuthorityService, ReserveService, FraudService, MotorLifeService, ComplaintsService], exports: [ClaimsService, ReserveService, FraudService, MotorLifeService],
+  controllers: [HospitalController, CustomerClaimsController, CustomerClaimsExtController, PartnerController, ClaimsAdminController, ClaimsOpsController, AuthorityController, CaptureController, ClaimPhotoController],
+  providers: [ClaimsService, AuthorityService, ReserveService, FraudService, MotorLifeService, ComplaintsService, CaptureService], exports: [ClaimsService, ReserveService, FraudService, MotorLifeService],
 })
 export class ClaimsModule {}

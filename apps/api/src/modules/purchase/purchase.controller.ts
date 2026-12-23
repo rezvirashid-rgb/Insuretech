@@ -23,6 +23,7 @@ export class CustomerController {
   propose(@Auth() a: AuthContext, @CorrelationId() c: string, @Body(new ZodPipe(proposal)) b: z.infer<typeof proposal>) { return this.svc.propose(a, c, b); }
   @Get('policies') @Roles('CUSTOMER') list(@Auth() a: AuthContext) { return this.svc.myPolicies(a); }
   @Get('policies/:id') @Roles('CUSTOMER') one(@Auth() a: AuthContext, @Param('id', uuid) id: string) { return this.svc.myPolicy(a, id); }
+  @Get('policies/:id/wording') @Roles('CUSTOMER') wording(@Auth() a: AuthContext, @Param('id', uuid) id: string) { return this.svc.myWording(a, id); }
   @Post('policies/:id/pay') @HttpCode(201) @Roles('CUSTOMER')
   pay(@Auth() a: AuthContext, @CorrelationId() c: string, @Param('id', uuid) id: string, @Body(new ZodPipe(pay)) b: z.infer<typeof pay>) { return this.svc.createPayment(a, c, id, b.provider); }
   @Post('policies/:id/cancel') @HttpCode(200) @Roles('CUSTOMER')

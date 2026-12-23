@@ -11,6 +11,7 @@ const paisa = z.number().int().min(1).max(100_000_000_00);
 const readBill = z.object({ billText: z.string().min(10).max(20_000) });
 const confirmBill = z.object({ actionId: z.string().uuid(), lines: z.array(z.object({ benefit: z.string().min(2).max(60), description: z.string().min(2).max(200), amountPaisa: paisa })).min(1).max(60) });
 const ask = z.object({ question: z.string().trim().min(3).max(500), onDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).transform((s) => new Date(`${s}T06:00:00Z`)).refine((d) => !Number.isNaN(d.getTime()), 'Not a date').optional() });
+const askQuote = z.object({ question: z.string().trim().min(3).max(500), afterDays: z.number().int().min(0).max(364).optional() });
 const reason = z.object({ reason: z.string().min(3).max(300) });
 const note = z.object({ note: z.string().min(3).max(300) });
 const change = z.object({
@@ -47,6 +48,14 @@ export class BillReadingController {
   read(@Auth() a: AuthContext, @CorrelationId() c: string, @Param('id', uuid) id: string, @Body(new ZodPipe(readBill)) b: z.output<typeof readBill>) { return this.reader.read(a, c, id, b.billText); }
   @Post(':id/confirm-bill') @HttpCode(201) @Roles('HOSPITAL_DESK')
   confirm(@Auth() a: AuthContext, @CorrelationId() c: string, @Param('id', uuid) id: string, @Body(new ZodPipe(confirmBill)) b: z.output<typeof confirmBill>) { return this.reader.confirm(a, c, id, b); }
+}
+
+/** "Would I be paid?" before buying, on a quote the customer is looking at. */
+@Controller('v1/me/quotes')
+export class QuoteQuestionController {
+  constructor(private readonly explainer: PolicyExplainerService) {}
+  @Post(':id/ask') @HttpCode(200) @Roles('CUSTOMER')
+  ask(@Auth() a: AuthContext, @CorrelationId() c: string, @Param('id', uuid) id: string, @Body(new ZodPipe(askQuote)) b: z.output<typeof askQuote>) { return this.explainer.askQuote(a, c, id, b); }
 }
 
 @Controller('v1/me/policies')

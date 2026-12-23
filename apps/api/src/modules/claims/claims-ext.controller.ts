@@ -11,7 +11,7 @@ import { NotFoundException } from '@nestjs/common';
 const uuid = new ParseUUIDPipe();
 const photo = z.object({ name: z.string().max(100), sha256: z.string().regex(/^[0-9a-f]{64}$/), phash: z.string().regex(/^[0-9a-f]{16}$/).optional(), takenAt: z.string().optional(), lat: z.number().min(-90).max(90).optional(), lng: z.number().min(-180).max(180).optional() });
 const paisa = z.number().int().min(1).max(100_000_000_00);
-const fnol = z.object({ policyId: z.string().uuid(), lossDate: z.string().regex(/^\d{4}-\d{2}-\d{2}/), description: z.string().min(5).max(1000), location: z.object({ lat: z.number(), lng: z.number() }).optional(), photos: z.array(photo).min(1).max(12), garageOrgId: z.string().uuid().optional(), payoutAccount: z.string().max(40).optional() });
+const fnol = z.object({ policyId: z.string().uuid(), lossDate: z.string().regex(/^\d{4}-\d{2}-\d{2}/), description: z.string().min(5).max(1000), location: z.object({ lat: z.number(), lng: z.number() }).optional(), photos: z.array(photo).max(12).default([]), captureIds: z.array(z.string().uuid()).max(12).default([]), garageOrgId: z.string().uuid().optional(), payoutAccount: z.string().max(40).optional() }).refine((b) => b.photos.length + b.captureIds.length > 0, 'At least one photo is needed');
 const survey = z.object({ assessedPaisa: paisa, notes: z.string().min(3).max(1000), photos: z.array(photo).max(12).default([]) });
 const estimate = z.object({ items: z.array(z.object({ type: z.enum(['PART', 'LABOUR']), description: z.string().min(2).max(120), amountPaisa: paisa })).min(1).max(40) });
 const death = z.object({ policyNumber: z.string().min(5).max(40), nomineeName: z.string().min(2).max(100), deathDate: z.string().regex(/^\d{4}-\d{2}-\d{2}/), cause: z.string().min(2).max(200), documents: z.array(z.string().max(40)).max(10).default([]), payoutAccount: z.string().max(40).optional() });
@@ -29,7 +29,7 @@ export class CustomerClaimsExtController {
   @Get('garages') @Roles('CUSTOMER')
   garages() { return this.prisma.withSystem('garage directory', (tx) => tx.organization.findMany({ where: { type: 'GARAGE' }, select: { id: true, name: true, nameBn: true }, orderBy: { name: 'asc' } })); }
   @Post('motor-claims') @HttpCode(201) @Roles('CUSTOMER')
-  fnol(@Auth() a: AuthContext, @CorrelationId() c: string, @Body(new ZodPipe(fnol)) b: z.infer<typeof fnol>) { return this.motorLife.fnol(a, c, b); }
+  fnol(@Auth() a: AuthContext, @CorrelationId() c: string, @Body(new ZodPipe(fnol)) b: z.output<typeof fnol>) { return this.motorLife.fnol(a, c, b); }
   @Post('death-claims') @HttpCode(201) @Roles('CUSTOMER')
   death(@Auth() a: AuthContext, @CorrelationId() c: string, @Body(new ZodPipe(death)) b: z.infer<typeof death>) { return this.motorLife.fileDeath(a, c, b); }
   @Post('death-claims/:id/documents') @HttpCode(200) @Roles('CUSTOMER')

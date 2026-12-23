@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Query, BadRequestException } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, BadRequestException } from '@nestjs/common';
 import { z } from 'zod';
 import { Auth, AuthContext } from '../../platform/http/auth-context';
 import { ZodPipe } from '../../platform/http/zod.pipe';
@@ -15,6 +15,9 @@ export class CatalogController {
 
   @Get('products') products(@Query('line') line?: string) { return this.svc.products(lineOf(line)); }
   @Get('inputs') inputs(@Query('line') line?: string) { return this.svc.inputs(lineOf(line) ?? 'HEALTH'); }
+
+  @Get('products/:versionId/wording') wording(@Param('versionId', new ParseUUIDPipe()) id: string) { return this.svc.productWording(id); }
+  @Get('quotes/:id/wording') quoteWording(@Param('id', new ParseUUIDPipe()) id: string) { return this.svc.quoteWording(id); }
 
   @Post('quotes') @HttpCode(200)
   quotes(@Auth() a: AuthContext, @Body(new ZodPipe(quoteBody)) b: z.infer<typeof quoteBody>) { return this.svc.quote(b.line, b.input, a.userId); }

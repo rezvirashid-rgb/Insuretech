@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Prisma, type Policy } from '@prisma/client';
-import { quote, validateDefinition } from '@rokkhok/product-schemas';
+import { quote, validateDefinition, wording } from '@rokkhok/product-schemas';
 import { SmsPort } from '../../adapters/sms/sms.port';
 import { AuditService } from '../../platform/audit/audit.service';
 import { ClockService } from '../../platform/clock/clock.service';
@@ -198,6 +198,16 @@ export class PurchaseService {
     });
   }
   async myPolicy(a: AuthContext, id: string) { return this.prisma.withSystem('my policy', async (tx) => this.view((await this.mine(tx, a, id)).p)); }
+
+  /** The policy document, written from the rules this policy was sold on and the cover in force now (ADR-018). */
+  async myWording(a: AuthContext, id: string) {
+    return this.prisma.withSystem('my policy wording', async (tx) => {
+      const { p } = await this.mine(tx, a, id);
+      const d = validateDefinition((await tx.productVersion.findUniqueOrThrow({ where: { id: p.productVersionId } })).definition);
+      if (!d.ok) throw new UnprocessableEntityException('Product definition invalid');
+      return { ...wording(d.definition, p.input as Record<string, unknown>), policyNumber: p.number, startsAt: p.startsAt, endsAt: p.endsAt };
+    });
+  }
 
   async freeLookCancel(a: AuthContext, cid: string, id: string) {
     const now = await this.clock.now();

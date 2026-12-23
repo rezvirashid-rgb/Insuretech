@@ -7,6 +7,7 @@ import { OutboxService } from '../../platform/outbox/outbox.service';
 import { PrismaService, type Tx } from '../../platform/prisma/prisma.service';
 import { PolicyVersionService } from '../ledger/policy-version.service';
 import { RecordsService } from '../ledger/records.service';
+import { CaptureService } from './capture.service';
 import { ClaimsService } from './claims.service';
 import { FraudService } from './fraud.service';
 import { AuthorityService } from './authority.service';
@@ -20,12 +21,12 @@ const CONTESTABLE_DAYS = 730;
 const LABOUR_CAP = 15_000_00; // illustrative single labour line cap (Tk 15,000)
 
 export interface Photo { name: string; sha256: string; phash?: string; takenAt?: string; lat?: number; lng?: number }
-export interface LossIn { policyId: string; lossDate: string; description: string; location?: { lat: number; lng: number }; photos: Photo[]; garageOrgId?: string; payoutAccount?: string }
+export interface LossIn { policyId: string; lossDate: string; description: string; location?: { lat: number; lng: number }; photos: Photo[]; captureIds?: string[]; garageOrgId?: string; payoutAccount?: string }
 export interface EstItem { type: 'PART' | 'LABOUR'; description: string; amountPaisa: number }
 
 @Injectable()
 export class MotorLifeService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly outbox: OutboxService, private readonly clock: ClockService, private readonly claims: ClaimsService, private readonly fraud: FraudService,
+  constructor(private readonly captures: CaptureService, private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly outbox: OutboxService, private readonly clock: ClockService, private readonly claims: ClaimsService, private readonly fraud: FraudService,
     private readonly versions: PolicyVersionService, private readonly records: RecordsService,
     private readonly authority: AuthorityService, private readonly reserves: ReserveService) {}
 
@@ -50,11 +51,13 @@ export class MotorLifeService {
     const { status } = await this.claims.policyContext(tx, pol.id, { at: new Date(b.lossDate), now });
     if (status !== 'IN_FORCE') throw new ConflictException(`Policy was ${status} on the date of loss`);
     if (b.garageOrgId) { const g = await tx.organization.findFirst({ where: { id: b.garageOrgId, type: 'GARAGE' } }); if (!g) throw new NotFoundException('Garage not found'); }
-    return this.claims.insertClaim(tx, {
+    const claim = await this.claims.insertClaim(tx, {
       a, cid, policy: pol, kind: 'MOTOR', lines: [], findings: [], status: 'UNDER_REVIEW', roles: [], lossDate: new Date(b.lossDate), providerOrgId: b.garageOrgId, now, reservePaisa: MOTOR_FIRST_RESERVE,
       details: { description: b.description, location: b.location ?? null, photos: b.photos, photoHashes: b.photos.map((p) => p.sha256), photoPhashes: b.photos.flatMap((p) => (p.phash ? [p.phash] : [])), payoutAccount: b.payoutAccount ?? null, vehicle: (pol.insured as any)?.registration ?? null },
       fraud: { photoHashes: b.photos.map((p) => p.sha256), photoPhashes: b.photos.flatMap((p) => (p.phash ? [p.phash] : [])), payoutAccount: b.payoutAccount, partyId: party.id },
     });
+    await this.captures.attach(tx, a, cid, claim, b.captureIds ?? []);
+    return claim;
   }
 
   /** Insurer assigns the least-loaded surveyor firm (round-robin). */

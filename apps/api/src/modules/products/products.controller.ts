@@ -34,6 +34,9 @@ export class ProductsController {
   @Get('product-versions/:id') @Roles(...READERS)
   get(@Auth() a: AuthContext, @Param('id', uuid) id: string) { return this.svc.getVersion(a.tenantId!, id); }
 
+  @Get('product-versions/:id/wording') @Roles(...READERS)
+  wording(@Auth() a: AuthContext, @Param('id', uuid) id: string) { return this.svc.wording(a.tenantId!, id); }
+
   @Get('product-versions/:id/diff') @Roles(...READERS)
   diff(@Auth() a: AuthContext, @Param('id', uuid) id: string, @Query('against') against?: string) { return this.svc.diff(a.tenantId!, id, against); }
 

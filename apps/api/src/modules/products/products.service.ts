@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { Prisma, ProductVersionStatus } from '@prisma/client';
-import { diffDefinitions, mergeDefinition, quote, runTestCases, validateDefinition, type ProductDefinition, type TestCase } from '@rokkhok/product-schemas';
+import { diffDefinitions, mergeDefinition, quote, runTestCases, validateDefinition, wording, type ProductDefinition, type TestCase } from '@rokkhok/product-schemas';
 import { AuditService } from '../../platform/audit/audit.service';
 import { ClockService } from '../../platform/clock/clock.service';
 import type { AuthContext } from '../../platform/http/auth-context';
@@ -54,6 +54,9 @@ export class ProductsService {
       return { ...this.view(v), testCases };
     });
   }
+
+  /** What the policy document will say under these rules, drafts included. */
+  async wording(tenantId: string, id: string) { return this.prisma.withTenant(tenantId, async (tx) => wording(this.mustBeValid((await this.load(tx, id)).definition))); }
 
   async diff(tenantId: string, id: string, against?: string) {
     return this.prisma.withTenant(tenantId, async (tx) => {

@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ProductsModule } from '../products/products.module';
 import { ClaimsModule } from '../claims/claims.module';
-import { AgentsController, BillReadingController, CoverQuestionController } from './agents.controller';
+import { AgentsController, BillReadingController, CoverQuestionController, QuoteQuestionController } from './agents.controller';
 import { AgentsService } from './agents.service';
 import { AdmissionService } from './admission.service';
 import { AiPort } from './ai/ai.port';
@@ -20,7 +20,7 @@ import { ToolRegistry } from './tools';
 
 @Module({
   imports: [ClaimsModule, ProductsModule],
-  controllers: [AgentsController, BillReadingController, CoverQuestionController, AssistantController, ConversationController, InboxController, HospitalAdmissionController],
+  controllers: [AgentsController, BillReadingController, CoverQuestionController, QuoteQuestionController, AssistantController, ConversationController, InboxController, HospitalAdmissionController],
   providers: [{ provide: AiPort, useFactory: () => createAi(process.env) }, ToolRegistry, AgentRuntime, AgentsService, DocumentReaderService, PolicyExplainerService,
     AdviserDesk, ConciergeDesk, PartnerDesk, ConversationService, AssistantService, AdmissionService, ExaminerService],
   exports: [AgentRuntime],
