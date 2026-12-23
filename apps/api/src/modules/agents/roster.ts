@@ -1,7 +1,7 @@
 import type { Role } from '@rokkhok/shared';
 
 /**
- * The 15 AI workers of the plan. Agents of releases R1 and R2 can run; the rest show on the board as planned.
+ * The 15 AI workers of the plan. Agents of releases R1 to R3 can run; the rest show on the board as planned.
  * `level` is what the agent may do today, `maxLevel` the most it may ever earn: 0 watch, 1 draft,
  * 2 act with a person's approval, 3 act alone inside a money limit.
  */
@@ -23,9 +23,9 @@ export const AGENT_ROSTER: AgentSpec[] = [
   { code: 'claims_examiner', name: 'Claims examiner', nameBn: 'দাবি পরীক্ষক', department: 'Operations', job: 'Checks a hospital bill against the cover and the agreed prices, drafts the assessment and letter', release: 'R2', level: 2, maxLevel: 2, limitPaisa: 200_000_00, tools: ['draft_assessment', 'draft_letter', 'apply_price_cuts'], promptVersion: 'prices-v1', supervisorRole: 'CLAIMS_MANAGER', dailyBudgetMicroUsd: 10_000_000 },
   planned('fraud_investigator', 'Fraud investigator', 'জালিয়াতি তদন্তকারী', 'Operations', 'R5', 1, 'CLAIMS_MANAGER', 'Links people, bills, photos and accounts; writes the case'),
   { code: 'partner_desk', name: 'Partner desk', nameBn: 'পার্টনার ডেস্ক', department: 'Operations', job: 'Answers hospital and garage questions about their own cases and proposes surveyor visits', release: 'R2', level: 2, maxLevel: 2, limitPaisa: 0, tools: ['read_partner_cases', 'read_agreed_prices', 'schedule_survey_visit'], promptVersion: 'turn-v1', supervisorRole: 'CLAIMS_MANAGER', dailyBudgetMicroUsd: 5_000_000 },
-  planned('close_accountant', 'Reconciliation and close', 'হিসাব মিলানো', 'Finance', 'R3', 2, 'FINANCE_CHECKER', 'Matches payments, explains breaks, prepares month-end'),
-  planned('reserving_analyst', 'Reserving and reinsurance analyst', 'রিজার্ভ ও পুনর্বিমা বিশ্লেষক', 'Finance', 'R3', 1, 'FINANCE_CHECKER', 'Suggests case reserves, prepares cession statements and recoveries'),
-  planned('product_designer', 'Product designer', 'পণ্য ডিজাইনার', 'Control', 'R3', 1, 'PRODUCT_MANAGER', 'Turns a plain idea into a draft product, test cases and wording'),
-  planned('compliance_watcher', 'Compliance watcher', 'কমপ্লায়েন্স পর্যবেক্ষক', 'Control', 'R3', 1, 'COMPLIANCE', 'Checks limits, licences, SLAs and filings; drafts regulator returns'),
-  planned('challenger', 'Challenger', 'চ্যালেঞ্জার', 'Control', 'R3', 0, 'COMPLIANCE', 'Re-checks a sample of the other agents’ work and tries to break it'),
+  { code: 'close_accountant', name: 'Reconciliation and close', nameBn: 'হিসাব মিলানো', department: 'Finance', job: 'Reads unclear bank lines, proposes matches with the words as proof, drafts the note that explains the month', release: 'R3', level: 2, maxLevel: 2, limitPaisa: 500_000_00, tools: ['match_bank_line', 'draft_note'], promptVersion: 'bank-v1', supervisorRole: 'FINANCE_CHECKER', dailyBudgetMicroUsd: 10_000_000 },
+  { code: 'reserving_analyst', name: 'Reserving and reinsurance analyst', nameBn: 'রিজার্ভ ও পুনর্বিমা বিশ্লেষক', department: 'Finance', job: 'Finds signs in a claim that it will cost more or less, suggests a reserve, drafts the reinsurer’s letter', release: 'R3', level: 1, maxLevel: 1, limitPaisa: 20_000_000_00, tools: ['suggest_reserve', 'draft_note'], promptVersion: 'reserve-v1', supervisorRole: 'FINANCE_CHECKER', dailyBudgetMicroUsd: 5_000_000 },
+  { code: 'product_designer', name: 'Product designer', nameBn: 'পণ্য ডিজাইনার', department: 'Control', job: 'Turns a plain idea into a draft product with test cases, wording and a replay over past customers', release: 'R3', level: 1, maxLevel: 1, limitPaisa: 0, tools: ['draft_product'], promptVersion: 'idea-v1', supervisorRole: 'PRODUCT_MANAGER', dailyBudgetMicroUsd: 5_000_000 },
+  { code: 'compliance_watcher', name: 'Compliance watcher', nameBn: 'কমপ্লায়েন্স পর্যবেক্ষক', department: 'Control', job: 'Explains what the fixed checks found, turns a circular into a list of duties with quotes, drafts notes for returns', release: 'R3', level: 1, maxLevel: 1, limitPaisa: 0, tools: ['draft_note', 'list_duties'], promptVersion: 'circular-v1', supervisorRole: 'COMPLIANCE', dailyBudgetMicroUsd: 5_000_000 },
+  { code: 'challenger', name: 'Challenger', nameBn: 'চ্যালেঞ্জার', department: 'Control', job: 'Does a daily sample of the other agents’ work again without seeing their answers and reports every disagreement', release: 'R3', level: 0, maxLevel: 0, limitPaisa: 0, tools: ['repeat_work'], promptVersion: 'challenge-v1', supervisorRole: 'COMPLIANCE', dailyBudgetMicroUsd: 5_000_000 },
 ];

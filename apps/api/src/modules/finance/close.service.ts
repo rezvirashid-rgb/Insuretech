@@ -59,11 +59,20 @@ export class CloseService {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${tenantId}))`;
       const p = await this.plan(tx, tenantId, month, now);
       if (p.blockers.length) throw new ConflictException({ message: 'This month cannot be closed yet', blockers: p.blockers });
-      const data = { status: 'PREPARED', figures: p.figures as unknown as Prisma.InputJsonValue, figuresHash: p.hash, warnings: p.warnings as unknown as Prisma.InputJsonValue, preparedByUserId: a.userId, preparedAt: now };
+      const data = { status: 'PREPARED', figures: p.figures as unknown as Prisma.InputJsonValue, figuresHash: p.hash, warnings: p.warnings as unknown as Prisma.InputJsonValue, preparedByUserId: a.userId, preparedAt: now, note: null, noteRunId: null };
       const r = await tx.accountingPeriod.upsert({ where: { tenantId_month: { tenantId, month } }, create: { tenantId, month, ...data }, update: data });
       await this.audit.record(tx, { tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'month.prepared', entityType: 'accounting_period', entityId: r.id, after: { month, hash: p.hash, result: p.figures.total.result }, correlationId: cid });
       return { ...r, ...p };
     });
+  }
+
+  /** The words next to the figures. Preparing the month again removes them, because they may no longer be true. */
+  async note(a: AuthContext, cid: string, month: string, text: string) { return this.prisma.withTenant(a.tenantId!, (tx) => this.setNote(tx, a, cid, month, text)); }
+  async setNote(tx: Tx, a: AuthContext, cid: string, month: string, text: string, from?: { runId: string; figuresHash: string }) {
+    const n = await tx.accountingPeriod.updateMany({ where: { month, status: 'PREPARED', ...(from ? { figuresHash: from.figuresHash } : {}) }, data: { note: text, noteRunId: from?.runId ?? null } });
+    if (!n.count) throw new ConflictException('This month is not waiting to be closed, or it was prepared again');
+    await this.audit.record(tx, { tenantId: a.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'month.note_changed', entityType: 'accounting_period', entityId: month, after: { byAgent: !!from }, correlationId: cid });
+    return { month, note: text };
   }
 
   async close(a: AuthContext, cid: string, month: string, note: string) {

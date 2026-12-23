@@ -5,11 +5,11 @@ import { EVALUATED, runEvals } from './run';
 
 /**
  * node dist/modules/agents/evals/cli.js                             free, on the mock
- * node dist/modules/agents/evals/cli.js --provider claude --spend   120 paid calls on synthetic text
+ * node dist/modules/agents/evals/cli.js --provider claude --spend   220 paid calls on synthetic text
  */
 async function main() {
   const paid = process.argv.includes('claude');
-  if (paid && !process.argv.includes('--spend')) { console.error('This makes 120 paid API calls. Add --spend to confirm.'); process.exit(2); }
+  if (paid && !process.argv.includes('--spend')) { console.error('This makes 220 paid API calls. Add --spend to confirm.'); process.exit(2); }
   const ai = paid ? new ClaudeAdapter(claudeConfig(process.env)) : new MockAiAdapter();
   let cost = 0, bad = false;
   for (const code of EVALUATED) {

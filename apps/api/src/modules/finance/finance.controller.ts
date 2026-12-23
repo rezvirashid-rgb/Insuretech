@@ -24,6 +24,8 @@ const statement = z.object({ account: z.enum(['BANK', 'BKASH', 'NAGAD', 'ROCKET'
 const match = z.object({ entryIds: z.array(z.string().uuid()).min(1).max(100), reason: z.string().trim().min(3).max(300) });
 const setting = z.object({ key: z.enum(SETTING_KEYS), value: z.unknown(), effectiveFrom: at, reason: z.string().trim().min(5).max(500) });
 
+const longNote = z.object({ text: z.string().trim().min(3).max(4000) });
+
 @Controller('v1/tenant/finance')
 @RequireTenant()
 export class FinanceController {
@@ -33,6 +35,7 @@ export class FinanceController {
   @Get('periods') @Roles(...READERS) periods(@Auth() a: AuthContext) { return this.closing.overview(a.tenantId!); }
   @Get('periods/:month/preview') @Roles('FINANCE_MAKER', 'FINANCE_CHECKER') preview(@Auth() a: AuthContext, @CorrelationId() c: string, @Param('month', month) m: string) { return this.closing.preview(a.tenantId!, m, c); }
   @Post('periods/:month/prepare') @HttpCode(200) @Roles('FINANCE_MAKER') prepare(@Auth() a: AuthContext, @CorrelationId() c: string, @Param('month', month) m: string) { return this.closing.prepare(a, c, m); }
+  @Post('periods/:month/note') @HttpCode(200) @Roles('FINANCE_MAKER', 'FINANCE_CHECKER') periodNote(@Auth() a: AuthContext, @CorrelationId() c: string, @Param('month', month) m: string, @Body(new ZodPipe(longNote)) b: z.infer<typeof longNote>) { return this.closing.note(a, c, m, b.text); }
   @Post('periods/:month/close') @HttpCode(200) @Roles('FINANCE_CHECKER') close(@Auth() a: AuthContext, @CorrelationId() c: string, @Param('month', month) m: string, @Body(new ZodPipe(note)) b: z.infer<typeof note>) { return this.closing.close(a, c, m, b.note); }
 
   // ---- management accounts ----

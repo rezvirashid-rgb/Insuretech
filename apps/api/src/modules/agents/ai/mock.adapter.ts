@@ -1,3 +1,4 @@
+import { backOffice } from './mock.back-office';
 import { AiPort, type AiReply, type AiRequest } from './ai.port';
 import { latinDigits, type BillForm } from '../skills/bill';
 import type { PriceItem, PricesForm } from '../skills/prices';
@@ -14,7 +15,7 @@ const AMOUNT = /(?:tk\.?|bdt|৳)?\s*(\d[\d,]*(?:\.\d{1,2})?)\s*(?:\/[-=]|tk\.?|
 export class MockAiAdapter extends AiPort {
   readonly provider: string = 'mock-deterministic';
   async complete<T>(req: AiRequest<T>): Promise<AiReply<T>> {
-    const output = req.capability === 'next_step' ? this.turn(req.untrusted, req.context as unknown as TurnContext) : req.capability === 'match_prices' ? this.prices(req.untrusted, (req.context.items ?? []) as PriceItem[]) : req.capability === 'read_bill' ? this.bill(req.untrusted, (req.context.benefits ?? []) as Code[]) : this.question(req.untrusted, (req.context.benefits ?? []) as Code[], (req.context.exclusions ?? []) as Code[]);
+    const output = backOffice(req) ?? (req.capability === 'next_step' ? this.turn(req.untrusted, req.context as unknown as TurnContext) : req.capability === 'match_prices' ? this.prices(req.untrusted, (req.context.items ?? []) as PriceItem[]) : req.capability === 'read_bill' ? this.bill(req.untrusted, (req.context.benefits ?? []) as Code[]) : this.question(req.untrusted, (req.context.benefits ?? []) as Code[], (req.context.exclusions ?? []) as Code[]));
     return { output: req.schema.parse(output), model: null, inputTokens: Math.ceil((req.system.length + req.untrusted.length) / 4), outputTokens: Math.ceil(JSON.stringify(output).length / 4), costMicroUsd: 0 };
   }
 

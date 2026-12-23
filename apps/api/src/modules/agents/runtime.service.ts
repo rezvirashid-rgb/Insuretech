@@ -15,7 +15,8 @@ const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 /** Phone, NID and account numbers are not needed to read a bill or a question, so they never leave the building. */
 export const maskIdentifiers = (s: string) => s.replace(/(?:\+?88)?0?1[3-9]\d{8}\b|\b\d{10,17}\b/g, '[number removed]');
 
-export interface RunInput { agentCode: string; tenantId: string; userId: string; subject: { type: string; id: string }; cid: string }
+/** `userId` is empty for work the nightly run starts by itself. */
+export interface RunInput { agentCode: string; tenantId: string; userId?: string; subject: { type: string; id: string }; cid: string }
 export interface ActInput { tenantId: string; agentCode: string; runId: string; tool: string; input: unknown; amountPaisa?: number; subject: { type: string; id: string }; cid: string; now: Date }
 export interface ActResult { status: 'EXECUTED' | 'DRAFTED' | 'PENDING_APPROVAL' | 'BLOCKED'; actionId: string; blockReason?: BlockReason; result?: any; sms?: SmsMessageInput[] }
 

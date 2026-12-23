@@ -3,6 +3,7 @@ import type { Role } from '@rokkhok/shared';
 import type { SmsMessageInput } from '../../adapters/sms/sms.port';
 import type { AuthContext } from '../../platform/http/auth-context';
 import type { Tx } from '../../platform/prisma/prisma.service';
+import { BankService } from '../finance/bank.service';
 import { ClaimsService } from '../claims/claims.service';
 import { MotorLifeService } from '../claims/motor-life.service';
 import { tellPolicyholder } from './conversations/store';
@@ -21,7 +22,7 @@ const CLAIMS: Role[] = ['CLAIMS_OFFICER', 'CLAIMS_MANAGER'];
 @Injectable()
 export class ToolRegistry {
   private readonly tools = new Map<string, Tool>();
-  constructor(@Optional() private readonly claims?: ClaimsService, @Optional() private readonly motor?: MotorLifeService) {
+  constructor(@Optional() private readonly claims?: ClaimsService, @Optional() private readonly motor?: MotorLifeService, @Optional() private readonly bank?: BankService) {
     const read = (name: string, description: string) => this.register({ name, effect: 'READ', minLevel: 0, approverRoles: [], description });
     const draft = (name: string, description: string) => this.register({ name, effect: 'DRAFT', minLevel: 1, approverRoles: [], description });
     read('assess_cover', 'Ask the rules engine what the policy would pay');
@@ -33,6 +34,19 @@ export class ToolRegistry {
     draft('draft_claim_lines', 'Propose claim lines for a person to confirm');
     draft('draft_assessment', 'Compare a bill with the cover and the agreed prices, for a person to use');
     draft('draft_letter', 'Prepare a letter that only a person can send');
+    draft('draft_note', 'Draft a note or letter; our code puts in every figure and a person signs it');
+    draft('suggest_reserve', 'Suggest what an open claim may cost. A claims manager sets the reserve');
+    draft('draft_product', 'Prepare a draft product with tests and a replay. It cannot be submitted or published by an agent');
+    draft('list_duties', 'List the duties in a circular, each with the sentence it comes from');
+    read('repeat_work', 'Do another agent’s work again without seeing the answer');
+    this.register({
+      name: 'match_bank_line', effect: 'ACT', minLevel: 2, approverRoles: ['FINANCE_MAKER', 'FINANCE_CHECKER'], description: 'Say which payments an unclear bank line belongs to. Always approved by a person',
+      run: async (tx, i: { entryIds: string[]; evidence: string[] }, c) => {
+        if (!c.approvedBy) throw new ConflictException('A bank match needs a person');
+        const m = await this.bank!.matchIn(tx, { tenantId: c.tenantId, userId: c.approvedBy, now: c.now, cid: c.cid }, c.subjectId, i.entryIds, `Proposed by the close agent because the bank text says “${i.evidence.join('”, “')}”`, c.runId);
+        return { result: { bankLineId: m.id, entries: m.entries } };
+      },
+    });
     this.register({
       name: 'flag_claim_for_review', effect: 'ACT', minLevel: 2, approverRoles: CLAIMS, description: 'Add a review signal to a claim. It slows nothing down by itself and can be dismissed',
       run: async (tx, input: { code: string; message: string }, c) => {

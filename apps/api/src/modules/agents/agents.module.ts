@@ -1,5 +1,8 @@
 import { Module } from '@nestjs/common';
 import { ProductsModule } from '../products/products.module';
+import { ComplianceModule } from '../compliance/compliance.module';
+import { FinanceModule } from '../finance/finance.module';
+import { ReinsuranceModule } from '../reinsurance/reinsurance.module';
 import { ClaimsModule } from '../claims/claims.module';
 import { AgentsController, BillReadingController, CoverQuestionController, QuoteQuestionController } from './agents.controller';
 import { AgentsService } from './agents.service';
@@ -15,14 +18,22 @@ import { PartnerDesk } from './conversations/partner.desk';
 import { DocumentReaderService } from './document-reader.service';
 import { ExaminerService } from './examiner.service';
 import { PolicyExplainerService } from './policy-explainer.service';
+import { AccountantService } from './accountant.service';
+import { BackOfficeController } from './back-office.controller';
+import { ChallengerService } from './challenger.service';
+import { DesignerService } from './designer.service';
+import { NoteWriter } from './note-writer.service';
+import { ReservingService } from './reserving.service';
+import { WatcherService } from './watcher.service';
 import { AgentRuntime } from './runtime.service';
 import { ToolRegistry } from './tools';
 
 @Module({
-  imports: [ClaimsModule, ProductsModule],
-  controllers: [AgentsController, BillReadingController, CoverQuestionController, QuoteQuestionController, AssistantController, ConversationController, InboxController, HospitalAdmissionController],
+  imports: [ClaimsModule, ProductsModule, FinanceModule, ReinsuranceModule, ComplianceModule],
+  controllers: [AgentsController, BillReadingController, CoverQuestionController, QuoteQuestionController, AssistantController, ConversationController, InboxController, HospitalAdmissionController, BackOfficeController],
   providers: [{ provide: AiPort, useFactory: () => createAi(process.env) }, ToolRegistry, AgentRuntime, AgentsService, DocumentReaderService, PolicyExplainerService,
-    AdviserDesk, ConciergeDesk, PartnerDesk, ConversationService, AssistantService, AdmissionService, ExaminerService],
-  exports: [AgentRuntime],
+    AdviserDesk, ConciergeDesk, PartnerDesk, ConversationService, AssistantService, AdmissionService, ExaminerService,
+    NoteWriter, AccountantService, ReservingService, DesignerService, WatcherService, ChallengerService],
+  exports: [AgentRuntime, ChallengerService],
 })
 export class AgentsModule {}

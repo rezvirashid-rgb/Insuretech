@@ -29,6 +29,7 @@ export class AgentsService {
       const agents = await tx.agent.findMany({ orderBy: [{ release: 'asc' }, { code: 'asc' }] });
       const runs = await tx.agentRun.groupBy({ by: ['agentCode', 'status'], _count: true, _sum: { costMicroUsd: true } });
       const acts = await tx.agentAction.groupBy({ by: ['agentCode', 'status'], _count: true });
+      const second = await tx.challenge.groupBy({ by: ['agentCode', 'verdict'], _count: true });
       const confirmed = await tx.agentRun.findMany({ where: { humanOverride: { not: Prisma.DbNull } }, select: { agentCode: true, humanOverride: true } });
       const names = new Map((await tx.user.findMany({ where: { id: { in: agents.flatMap((a) => [a.signedByUserId, a.suspendedByUserId]).filter((x): x is string => !!x) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
       const provider = this.runtime.provider;
@@ -39,7 +40,7 @@ export class AgentsService {
         return {
           ...this.view(a), signedBy: a.signedByUserId ? names.get(a.signedByUserId) ?? null : null, suspendedBy: a.suspendedByUserId ? names.get(a.suspendedByUserId) ?? null : null, licenceExpired: !!a.licenceExpiresAt && a.licenceExpiresAt <= now,
           toolList: a.tools.map((t) => ({ name: t, description: this.tools.get(t)?.description ?? '' })), spentTodayMicroUsd: spent,
-          record: { runs: count('OK'), failed: count('FAILED'), blocked: count('BLOCKED') + ac('BLOCKED'), waitingApproval: ac('PENDING_APPROVAL'), checkedByPeople: mine.length, unchangedByPeople: same, totalCostMicroUsd: runs.filter((r) => r.agentCode === a.code).reduce((s, r) => s + Number(r._sum.costMicroUsd ?? 0), 0) },
+          record: { runs: count('OK'), failed: count('FAILED'), blocked: count('BLOCKED') + ac('BLOCKED'), waitingApproval: ac('PENDING_APPROVAL'), challenged: second.filter((c) => c.agentCode === a.code).reduce((s, c) => s + c._count, 0), disagreed: second.find((c) => c.agentCode === a.code && c.verdict === 'DISAGREE')?._count ?? 0, checkedByPeople: mine.length, unchangedByPeople: same, totalCostMicroUsd: runs.filter((r) => r.agentCode === a.code).reduce((s, r) => s + Number(r._sum.costMicroUsd ?? 0), 0) },
         };
       })) };
     });
@@ -53,7 +54,7 @@ export class AgentsService {
     return this.prisma.withTenant(tenantId, async (tx) => {
       const rows = await tx.agentAction.findMany({ where: { status, tool: { notIn: this.tools.names().filter((n) => this.tools.get(n)!.effect === 'READ') } }, orderBy: { createdAt: 'desc' }, take: 100 });
       const claims = new Map((await tx.claim.findMany({ where: { id: { in: rows.filter((r) => r.subjectType === 'claim').map((r) => r.subjectId!) } }, select: { id: true, claimNo: true } })).map((c) => [c.id, c.claimNo]));
-      return rows.map((r) => ({ ...r, amountPaisa: num(r.amountPaisa), subjectLabel: claims.get(r.subjectId ?? '') ?? r.subjectType, approverRoles: this.tools.get(r.tool)?.approverRoles ?? [] }));
+      return rows.map((r) => ({ ...r, amountPaisa: num(r.amountPaisa), subjectLabel: claims.get(r.subjectId ?? '') ?? (r.input as { line?: string } | null)?.line ?? r.subjectType, approverRoles: this.tools.get(r.tool)?.approverRoles ?? [] }));
     });
   }
 

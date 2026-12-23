@@ -5,7 +5,7 @@ import type { z } from 'zod';
  * no credentials, so the worst a fooled model can do is fill the form in wrongly, and our code checks the form.
  */
 export interface AiRequest<T> {
-  capability: 'read_bill' | 'understand_question' | 'next_step' | 'match_prices';
+  capability: 'read_bill' | 'understand_question' | 'next_step' | 'match_prices' | 'read_bank_line' | 'write_note' | 'read_claim_signs' | 'read_idea' | 'read_circular';
   system: string;
   /** Facts from our own database, kept apart from the untrusted text. */
   context: Record<string, unknown>;

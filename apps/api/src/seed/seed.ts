@@ -131,7 +131,7 @@ export async function seedDemo(prisma: PrismaClient) {
       await tx.agent.createMany({
         skipDuplicates: true,
         data: AGENT_ROSTER.map(({ limitPaisa, dailyBudgetMicroUsd, ...a }) => {
-          const live = ['R1', 'R2'].includes(a.release);
+          const live = ['R1', 'R2', 'R3'].includes(a.release);
           return { tenantId, ...a, status: live ? 'ACTIVE' : 'PLANNED', limitPaisa: BigInt(limitPaisa), dailyBudgetMicroUsd: BigInt(dailyBudgetMicroUsd), signedByUserId: live ? signer : null, licenceExpiresAt: live ? new Date('2027-12-31T18:00:00Z') : null };
         }),
       });

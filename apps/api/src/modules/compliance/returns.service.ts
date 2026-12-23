@@ -100,13 +100,12 @@ export class ReturnsService {
     });
   }
 
-  async notes(a: AuthContext, cid: string, id: string, notes: string, runId?: string) {
-    return this.prisma.withTenant(a.tenantId!, async (tx) => {
-      const r = await this.get(tx, id);
-      if (r.status !== 'DRAFT') throw new ConflictException(`This return is ${r.status}`);
-      await this.audit.record(tx, { tenantId: a.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'return.notes_changed', entityType: 'regulator_return', entityId: id, correlationId: cid });
-      return tx.regulatorReturn.update({ where: { id }, data: { notes, notesRunId: runId ?? null } });
-    });
+  async notes(a: AuthContext, cid: string, id: string, notes: string) { return this.prisma.withTenant(a.tenantId!, (tx) => this.notesIn(tx, a, cid, id, notes)); }
+  async notesIn(tx: Tx, a: AuthContext, cid: string, id: string, notes: string, runId?: string) {
+    const r = await this.get(tx, id);
+    if (r.status !== 'DRAFT') throw new ConflictException(`This return is ${r.status}`);
+    await this.audit.record(tx, { tenantId: a.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'return.notes_changed', entityType: 'regulator_return', entityId: id, after: { byAgent: !!runId }, correlationId: cid });
+    return tx.regulatorReturn.update({ where: { id }, data: { notes, notesRunId: runId ?? null } });
   }
 
   /** For the regulator: filed returns only, each checked against the ledger again at this moment. */

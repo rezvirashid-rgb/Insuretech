@@ -44,11 +44,11 @@ export function verifyPrices(f: PricesForm, lines: BillLine[], items: PriceItem[
     return l.eligiblePaisa > agreedPaisa ? { ...facts, agreedPaisa, proposedPaisa: agreedPaisa, verdict: 'ABOVE' as const } : { ...facts, agreedPaisa, verdict: 'WITHIN' as const };
   });
 }
-export const pricesRequest = (lines: BillLine[], items: PriceItem[]): AiRequest<PricesForm> => ({
-  capability: 'match_prices', system: SYSTEM, context: { items: items.map(({ code, name, unit }) => ({ code, name, unit })) },
+export const pricesRequest = (lines: BillLine[], items: PriceItem[], system = ''): AiRequest<PricesForm> => ({
+  capability: 'match_prices', system: system + SYSTEM, context: { items: items.map(({ code, name, unit }) => ({ code, name, unit })) },
   untrusted: lines.map((l, i) => `${i + 1}. ${l.description.replace(/\s+/g, ' ')}`).join('\n'), schema: PricesForm,
 });
-export async function matchPrices(ai: AiPort, lines: BillLine[], items: PriceItem[]): Promise<{ reply: AiReply<PricesForm>; checked: CheckedLine[] }> {
-  const reply = await ai.complete(pricesRequest(lines, items));
+export async function matchPrices(ai: AiPort, lines: BillLine[], items: PriceItem[], system = ''): Promise<{ reply: AiReply<PricesForm>; checked: CheckedLine[] }> {
+  const reply = await ai.complete(pricesRequest(lines, items, system));
   return { reply, checked: verifyPrices(reply.output, lines, items) };
 }

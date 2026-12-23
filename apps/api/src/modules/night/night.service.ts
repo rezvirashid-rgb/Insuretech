@@ -6,6 +6,7 @@ import { AuditService } from '../../platform/audit/audit.service';
 import { ClockService } from '../../platform/clock/clock.service';
 import { PrismaService } from '../../platform/prisma/prisma.service';
 import { BillingService } from '../billing/billing.service';
+import { ChallengerService } from '../agents/challenger.service';
 import { ChecksService } from '../compliance/checks.service';
 import { BankService } from '../finance/bank.service';
 import { CloseService } from '../finance/close.service';
@@ -25,7 +26,7 @@ export interface NightException { code: string; count: number; link: string; tex
 export class NightService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger('Night');
   private timer?: NodeJS.Timeout;
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly clock: ClockService, private readonly billing: BillingService, private readonly bank: BankService, private readonly cessions: CessionService, private readonly ledger: LedgerService, private readonly checks: ChecksService, private readonly seals: FingerprintService, private readonly close: CloseService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly clock: ClockService, private readonly billing: BillingService, private readonly bank: BankService, private readonly cessions: CessionService, private readonly ledger: LedgerService, private readonly checks: ChecksService, private readonly seals: FingerprintService, private readonly close: CloseService, private readonly challenger: ChallengerService) {}
 
   onModuleInit() {
     if (process.env.OUTBOX_POLL === 'off') return;
@@ -72,6 +73,7 @@ export class NightService implements OnModuleInit, OnModuleDestroy {
       ['REINSURANCE', () => this.cessions.run(tenantId, cid)],
       ['CHECKS', async () => { const c = await this.prisma.withTenant(tenantId, (tx) => this.ledger.checksIn(tx)); return { checks: c.length, failed: c.filter((x) => !x.ok).map((x) => x.name) }; }],
       ['COMPLIANCE', () => this.checks.run(tenantId)],
+      ['CHALLENGE', () => this.challenger.run(tenantId, cid, userId)],
       ['SEAL', () => this.seals.seal(tenantId)],
     ];
   }

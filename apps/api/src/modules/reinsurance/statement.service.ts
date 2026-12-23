@@ -52,13 +52,22 @@ export class StatementService {
       if (!closed || monthsOf(quarter)[2] > closed) throw new ConflictException('A statement needs all three months of the quarter closed');
       const parts = await this.parts(tx, reinsurer, quarter);
       if (!parts.length) throw new NotFoundException('Nothing was passed to this reinsurer in this quarter');
-      const s = this.sums(parts), data = { premiumPaisa: BigInt(s.premiumPaisa), commissionPaisa: BigInt(s.commissionPaisa), claimsPaisa: BigInt(s.claimsPaisa), balancePaisa: BigInt(s.balancePaisa), status: 'DRAFT', makerUserId: a.userId };
+      const s = this.sums(parts), data = { premiumPaisa: BigInt(s.premiumPaisa), commissionPaisa: BigInt(s.commissionPaisa), claimsPaisa: BigInt(s.claimsPaisa), balancePaisa: BigInt(s.balancePaisa), status: 'DRAFT', makerUserId: a.userId, letter: null, letterRunId: null };
       const old = await tx.reinsurerStatement.findUnique({ where: { tenantId_reinsurer_quarter: { tenantId, reinsurer, quarter } } });
       if (old?.status === 'SETTLED') throw new ConflictException('This statement is already settled');
       const r = old ? await tx.reinsurerStatement.update({ where: { id: old.id }, data }) : await tx.reinsurerStatement.create({ data: { tenantId, reinsurer, quarter, ...data } });
       await this.audit.record(tx, { tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'reinsurance.statement_prepared', entityType: 'reinsurer_statement', entityId: r.id, after: { reinsurer, quarter, ...s }, correlationId: cid });
       return { ...r, ...s };
     });
+  }
+
+  async letter(a: AuthContext, cid: string, id: string, text: string) { return this.prisma.withTenant(a.tenantId!, (tx) => this.setLetter(tx, a, cid, id, text)); }
+  /** A letter belongs to the figures it was written for: `balance` must still be the balance. */
+  async setLetter(tx: Tx, a: AuthContext, cid: string, id: string, text: string, runId?: string, balance?: number) {
+    const u = await tx.reinsurerStatement.updateMany({ where: { id, status: 'DRAFT', ...(balance === undefined ? {} : { balancePaisa: BigInt(balance) }) }, data: { letter: text, letterRunId: runId ?? null } });
+    if (!u.count) throw new ConflictException('This statement is settled or was prepared again');
+    await this.audit.record(tx, { tenantId: a.tenantId, actorUserId: a.userId, actorOrgId: a.orgId, action: 'reinsurance.letter_changed', entityType: 'reinsurer_statement', entityId: id, after: { byAgent: !!runId }, correlationId: cid });
+    return { id, letter: text };
   }
 
   async settle(a: AuthContext, cid: string, id: string, note: string) {

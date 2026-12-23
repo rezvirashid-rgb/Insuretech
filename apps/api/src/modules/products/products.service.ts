@@ -97,6 +97,20 @@ export class ProductsService {
     });
   }
 
+  /** The full rules of a base with changes on top, checked. */
+  resolved(base: unknown, overrides: Record<string, unknown>) { return this.mustBeValid(this.resolve(base, overrides)); }
+
+  /** A new draft product on top of a live one, with its own test cases. The person who asked for it is its maker. */
+  async draftFrom(tx: Tx, a: AuthContext, cid: string, sourceId: string, o: { code: string; overrides: Record<string, unknown>; tests: TestCase[]; note: string }) {
+    const src = await this.load(tx, sourceId);
+    if (src.status !== 'LIVE') throw new ConflictException('The product this draft starts from is no longer on sale');
+    const def = this.resolved(src.definition, o.overrides), p = await this.makeProduct(tx, a, o.code, def.line);
+    const v = await tx.productVersion.create({ data: { tenantId: a.tenantId!, productId: p.id, versionNo: 1, baseVersionId: src.id, overrides: json(o.overrides), definition: json(def), makerUserId: a.userId, changeNote: o.note } });
+    await tx.productTestCase.createMany({ data: o.tests.map((t) => ({ tenantId: a.tenantId!, productVersionId: v.id, name: t.name, input: json(t.input), expect: json(t.expect) })) });
+    await this.log(tx, a, cid, 'product.drafted_from_idea', v.id, { from: src.id, code: o.code });
+    return this.view(v);
+  }
+
   /** New DRAFT version of the same product, inheriting from the given version. */
   async revise(a: AuthContext, cid: string, sourceId: string) {
     return this.prisma.withTenant(a.tenantId!, async (tx) => {

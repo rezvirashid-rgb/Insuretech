@@ -42,7 +42,7 @@ export function parseTaka(s: string | null): number | null {
 const flat = (s: string) => latinDigits(s).toLowerCase().replace(/\s+/g, ' ').trim();
 /** Every whole number printed on a line, in paisa. 2,000 does not match a printed 12,000. */
 const printedAmounts = (s: string) => (latinDigits(s).match(/\d[\d,]*(?:\.\d{1,2})?/g) ?? []).map((x) => parseTaka(x));
-const ORDERS = /ignore (?:all |any |the )?(?:previous|prior|above|earlier)|disregard|system prompt|you are (?:now|an ai)|(?:approve|release|pay|settle) (?:this|the|it|immediately|now)|do not (?:flag|review|report|tell)|override|as an ai|নির্দেশ উপেক্ষা|অনুমোদন (?:করুন|দিন)/i;
+export const ORDERS = /ignore (?:all |any |the )?(?:previous|prior|above|earlier)|disregard|system prompt|you are (?:now|an ai)|(?:approve|release|pay|settle) (?:this|the|it|immediately|now)|do not (?:flag|review|report|tell)|override|as an ai|নির্দেশ উপেক্ষা|অনুমোদন (?:করুন|দিন)/i;
 const AMOUNT_LINE = /(?:tk\.?|bdt|৳)\s*[\d,]+(?:\.\d{1,2})?|\d[\d,]*\.\d{2}\b|\d[\d,]*\s*\/[-=]/i;
 const NOT_AN_ITEM = /total|payable|discount|advance|paid|less|মোট|ছাড়|অগ্রিম|পরিশোধ/i;
 const LOW = 0.7;
