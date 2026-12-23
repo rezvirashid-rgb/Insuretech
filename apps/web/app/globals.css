@@ -84,7 +84,7 @@ button.link { min-height:2.1rem; padding:.2rem 0; border:0; background:none; col
 td button:not(.link), .small { min-height:2.1rem; padding:.3rem .75rem; font-size:.9rem; border-radius:var(--r-s); }
 .seg { display:inline-flex; flex-wrap:wrap; max-width:100%; gap:.2rem; padding:.2rem; border-radius:var(--r-m); background:var(--sunken); }
 .seg button { border:0; min-height:2.2rem; padding:.3rem .95rem; border-radius:9px; background:transparent; color:var(--muted); } .seg button:hover { color:var(--ink); background:transparent; }
-.seg button.on { background:var(--card); color:var(--teal-800); box-shadow:var(--shadow-1); } .top .seg button { min-height:1.9rem; padding:.2rem .65rem; font-size:.88rem; }
+.seg button.on { background:var(--card); color:var(--teal-800); box-shadow:var(--shadow-1); } .top .seg { flex-wrap:nowrap; } .top .seg button { min-height:1.9rem; padding:.2rem .65rem; font-size:.88rem; }
 
 /* Layout helpers */
 .row { display:flex; gap:.75rem; flex-wrap:wrap; align-items:center; } .row > input { width:auto; flex:1 1 12rem; } .row > label { margin:0; }

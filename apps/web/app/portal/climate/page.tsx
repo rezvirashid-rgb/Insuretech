@@ -5,6 +5,7 @@ import { day, useDesk } from '@/lib/desk';
 import { Levels } from '@/components/chart';
 import { level } from '@/components/climate';
 import { Rules } from '@/components/rules';
+import { Events, HelpDesk } from '@/components/events';
 
 interface L { en: string; bn?: string }
 interface Pt { at: string; value: number }
@@ -28,11 +29,13 @@ export default function ClimatePage() {
   const say = (x: number) => level(sel?.p.danger ?? 'FLOOD', x), val = (r: Area['latest'][number]) => (r.metric === 'FLOODED' ? `${r.value}%` : say(r.value));
   return (
     <>
-      <section className="card"><h1>Climate</h1><p className="muted">Invented places, rivers and measurements. Cover pays a fixed amount when a measurement crosses its line. Our code decides that, never a person and never AI.</p>
+      <section className="card"><h1>Climate</h1><p className="muted">Invented places, rivers and measurements. Cover pays a fixed amount when a measurement crosses its line. Our code decides that, never a person and never AI. <a href="/events">The public page of past events</a></p>
         {err && <p className="err" role="alert">{err}</p>}
         {!!v?.silent && <p className="err" role="alert" data-testid="silent">{v.silent} measuring {v.silent === 1 ? 'point sends' : 'points send'} nothing. That is not the same as “no flood”. Call the source.</p>}
         <div className="cards">{v?.products.map((p) => <div className="card" key={p.code} data-testid={`climate-${p.code}`}><h2>{p.name.en}</h2><p>{p.families.toLocaleString('en-GB')} families covered</p><Meter label="We could owe in one event" used={p.paisa} of={p.ceilingPaisa} /></div>)}</div>
       </section>
+      <Events onChange={() => void run(load)} />
+      {can('CLAIMS_OFFICER', 'CLAIMS_MANAGER', 'FINANCE_MAKER', 'FINANCE_CHECKER', 'COMPLIANCE', 'EXECUTIVE') && <HelpDesk />}
       {v && areas.length === 0 && <section className="card"><p>No climate product is on sale.</p></section>}
       {sel && <section className="card">
         <div className="seg" role="group" aria-label="Area">{areas.map(({ a }) => <button key={a.station} className={a.station === sel.a.station ? 'on' : ''} aria-pressed={a.station === sel.a.station} data-testid={`area-${a.code}`} onClick={() => setPick(a.station)}>{a.name.en}</button>)}</div>
@@ -43,7 +46,7 @@ export default function ClimatePage() {
         <Levels testid="levels" title={sel.p.danger === 'FLOOD' ? 'River level, last 30 days' : 'Shaking, last 30 days'} line={sel.a.line} lineName="Line" say={say} curves={[{ name: 'Measured', points: sel.a.measured }, ...(sel.a.forecast.length ? [{ name: 'Forecast, highest in the next 5 days', points: sel.a.forecast }] : [])]} />
         <details><summary>Latest value from each source</summary><div className="scroll"><table><thead><tr><th>What</th><th>Source</th><th className="num">Value</th><th>When</th></tr></thead><tbody>{sel.a.latest.map((r) => <tr key={`${r.metric}${r.kind}${r.source}`}><td>{METRIC[r.metric]}{r.kind === 'FORECAST' ? ', forecast' : ''}</td><td>{r.source}</td><td className="num">{val(r)}{r.doubtful ? ' (doubtful)' : ''}</td><td>{new Date(r.at).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td></tr>)}</tbody></table></div></details>
       </section>}
-      {can('FINANCE_MAKER', 'FINANCE_CHECKER', 'COMPLIANCE', 'EXECUTIVE') && <Rules keys={['CLIMATE_CEILINGS']} onChange={() => void run(load)} />}
+      {can('FINANCE_MAKER', 'FINANCE_CHECKER', 'COMPLIANCE', 'EXECUTIVE') && <Rules keys={['CLIMATE_CEILINGS', 'QUAKE_PLAN', 'HELP_FUND']} onChange={() => void run(load)} />}
     </>
   );
 }

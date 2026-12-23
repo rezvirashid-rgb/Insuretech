@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ClimateEventService } from '../src/modules/climate/event.service';
 import { PayoutService } from '../src/modules/payouts/payout.service';
+import { resetWorld } from '../src/seed/reset';
 import { IDS } from '../src/seed/seed';
 import { openWorld, P, type World } from './world';
 
@@ -35,7 +36,8 @@ beforeAll(async () => {
   for (const s of ['RIVER_NODIPUR', 'RIVER_SONALI']) await level(s, 400);
   for (const s of ['SENSOR_DHAKA_NORTH', 'SENSOR_DHAKA_SOUTH']) await shake(s, 1).catch(() => null);
 }, 60_000);
-afterAll(async () => { await w.close(); });
+// A year passes and rivers stay high in this file: give the next one the world it expects.
+afterAll(async () => { await w.close(); await resetWorld(process.env.DATABASE_URL_OWNER!); }, 60_000);
 
 describe('a flood', () => {
   let policy: string;

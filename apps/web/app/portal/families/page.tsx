@@ -13,7 +13,7 @@ const SAMPLE = 'member_no,name,mobile,wallet_company,wallet_number\n' + Array.fr
 /** An organisation covers many families in one area. They pay nothing and get the money directly. */
 export default function Families() {
   const d = useDesk(), { session, get, post, run, router, err, msg, busy } = d;
-  const [list, setList] = useState<Choice[]>([]); const [mine, setMine] = useState<Cover[] | null>(null); const [f, setF] = useState({ code: '', area: '', payout: 'T10' }); const [csv, setCsv] = useState(SAMPLE); const [agreed, setAgreed] = useState(false);
+  const [list, setList] = useState<Choice[]>([]); const [mine, setMine] = useState<Cover[] | null>(null); const [f, setF] = useState({ code: '', area: '', payout: 'T10' }); const [csv, setCsv] = useState(SAMPLE); const [agreed, setAgreed] = useState(false); const [help, setHelp] = useState({ memberNo: '', story: '' });
   const load = useCallback(async () => { const c = await get<Choice[]>('/v1/tenant/climate/choices'); setList(c); setF((o) => (o.code ? o : { code: c[0]?.code ?? '', area: c[0]?.areas[0]?.code ?? '', payout: 'T10' })); setMine(await get<Cover[]>('/v1/tenant/family-policies')); }, [get]);
   useEffect(() => { if (session) void run(load); }, [session, load, run]);
   if (!session) return null;
@@ -37,6 +37,10 @@ export default function Families() {
       {mine?.length === 0 && <section className="card"><p>You have not covered any families yet.</p></section>}
       {mine?.map((c) => <section className="card" key={c.id} data-testid="family-policy"><h2>{name(c)}: {c.count.toLocaleString('en-GB')} families</h2><p><Status v={c.status} /> {c.number} · {formatTaka(c.premiumPaisa)}{c.startsAt && c.endsAt ? ` · ${day(c.startsAt)} to ${day(new Date(Date.parse(c.endsAt) - 1).toISOString())}` : ''}</p>
         {c.status === 'PAYMENT_PENDING' && <button className="primary" disabled={busy} data-testid="pay-families" onClick={() => void run(async () => router.push((await post<{ redirectUrl: string }>(`/v1/tenant/group-policies/${c.id}/pay`, { provider: 'SSLCOMMERZ' })).redirectUrl))}>Pay {formatTaka(c.premiumPaisa)}</button>}
+        {c.status === 'IN_FORCE' && <details><summary>Ask the help fund for a family that was hit and got nothing</summary>
+          <label htmlFor={`hm-${c.id}`}>Family number</label><input id={`hm-${c.id}`} value={help.memberNo} onChange={(e) => setHelp({ ...help, memberNo: e.target.value })} />
+          <label htmlFor={`hs-${c.id}`}>What happened</label><input id={`hs-${c.id}`} value={help.story} onChange={(e) => setHelp({ ...help, story: e.target.value })} />
+          <button data-testid="family-help" disabled={busy || !help.memberNo || help.story.trim().length < 10} onClick={() => void run(async () => { await post('/v1/tenant/family-help', { policyId: c.id, ...help }); setHelp({ memberNo: '', story: '' }); }, 'Sent. A person at the insurer decides.')}>Send</button></details>}
         <details><summary>The families{c.count > c.families.length ? `, first ${c.families.length}` : ''}</summary><div className="scroll"><table><thead><tr><th>No.</th><th>Name</th><th>Mobile</th><th>Money goes to</th></tr></thead><tbody>{c.families.map((m) => <tr key={m.memberNo}><td>{m.memberNo}</td><td>{m.name}</td><td>{m.mobile}</td><td>{m.walletProvider} {m.walletAccount}</td></tr>)}</tbody></table></div></details></section>)}
     </>
   );
