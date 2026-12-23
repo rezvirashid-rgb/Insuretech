@@ -6,6 +6,7 @@ import { api, ApiError } from '@/lib/api';
 import { SignedPhoto } from '@/components/SignedPhoto';
 import { Talk } from '@/components/Talk';
 import { useApp } from '@/lib/session';
+import { Status, Words, words } from '@/components/ui';
 
 interface Pol { id: string; number: string | null; status: string; line: string; productName?: { en: string } }
 interface Cl { id: string; claimNo: string; kind: string; status: string; claimedPaisa: number; approvedPaisa: number; policyId: string; details?: { contestable?: boolean; confirmation?: string; hospitalName?: string; summary?: string } }
@@ -45,11 +46,11 @@ export default function MyClaims() {
       <Talk agent="claim_concierge" token={token} bn={bn} refresh={bump} onChange={() => void load()} title={bn ? 'দাবি সহকারী' : 'Claim helper'} label="Tell us what happened" hint={bn ? 'যেমন: গতকাল ডেঙ্গু নিয়ে ভর্তি হয়েছি' : 'e.g. I was in hospital with dengue yesterday'} />
       <section className="card"><h2>{bn ? 'দাবি' : 'Claims'}</h2>
         {claims.length === 0 && <p className="muted">No claims yet.</p>}
-        <table><tbody>{claims.map((c) => <tr key={c.id} data-testid="my-claim"><td>{c.claimNo}</td><td>{c.kind}</td><td>{formatTaka(c.claimedPaisa)}</td><td>{formatTaka(c.approvedPaisa)}</td><td><span className="chip">{c.status}</span></td><td>{OPEN.includes(c.status) && <SignedPhoto policyId={c.policyId} token={token} bn={bn} label={bn ? 'ছবি যোগ করুন' : 'Add a signed photo'} onDone={async (id) => { await api(`/v1/me/claims/${c.id}/photos`, { body: { captureIds: [id] }, token }); }} />}</td></tr>)}</tbody></table>
+        <table className="stack"><tbody>{claims.map((c) => <tr key={c.id} data-testid="my-claim"><td>{c.claimNo}</td><td><Words v={c.kind} /></td><td><span className="muted">{bn ? 'দাবি' : 'Claimed'}</span> {formatTaka(c.claimedPaisa)}</td><td><span className="muted">{bn ? 'অনুমোদিত' : 'Approved'}</span> {formatTaka(c.approvedPaisa)}</td><td><Status v={c.status} /></td><td>{OPEN.includes(c.status) && <SignedPhoto policyId={c.policyId} token={token} bn={bn} label={bn ? 'ছবি যোগ করুন' : 'Add a signed photo'} onDone={async (id) => { await api(`/v1/me/claims/${c.id}/photos`, { body: { captureIds: [id] }, token }); }} />}</td></tr>)}</tbody></table>
       </section>
       {motor.length > 0 && <section className="card"><h2>Report a motor accident</h2>
         <label htmlFor="mp">Policy</label><select id="mp" value={polId} onChange={(e) => { setPolId(e.target.value); setShots([]); }}>{motor.map((p) => <option key={p.id} value={p.id}>{p.number} · {p.productName?.en}</option>)}</select>
-        <label htmlFor="md">What happened</label><input id="md" value={desc} onChange={(e) => setDesc(e.target.value)} style={{ width: '100%' }} />
+        <label htmlFor="md">What happened</label><input id="md" value={desc} onChange={(e) => setDesc(e.target.value)} />
         <label htmlFor="mg">Repair garage</label><select id="mg" value={garageId} onChange={(e) => setGarageId(e.target.value)}>{garages.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
         <p>{bn ? 'ছবি' : 'Photos'}: {shots.length} {bn ? 'টি স্বাক্ষরিত' : 'signed'} <SignedPhoto key={polId || motor[0].id} policyId={polId || motor[0].id} token={token} bn={bn} onDone={(id) => setShots((s) => [...s, id])} /></p>
         {shots.length === 0 && <><label htmlFor="mph">Or a photo without a signature (file name). Staff will see it as unsigned.</label><input id="mph" value={photo} onChange={(e) => setPhoto(e.target.value)} /></>}
@@ -60,10 +61,10 @@ export default function MyClaims() {
         <p className="muted">Death within 2 years of the start date triggers an insurer investigation before approval.</p>
       </section>
       <section className="card"><h2>Complaints</h2>
-        <div className="row"><select aria-label="Claim" value={cClaim} onChange={(e) => setCClaim(e.target.value)}>{claims.map((c) => <option key={c.id} value={c.id}>{c.claimNo} ({c.status})</option>)}</select>
-          <select aria-label="Category" value={cCat} onChange={(e) => setCCat(e.target.value)}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
+        <div className="row"><select aria-label="Claim" value={cClaim} onChange={(e) => setCClaim(e.target.value)}>{claims.map((c) => <option key={c.id} value={c.id}>{c.claimNo} ({words(c.status, bn)})</option>)}</select>
+          <select aria-label="Category" value={cCat} onChange={(e) => setCCat(e.target.value)}>{CATEGORIES.map((c) => <option key={c} value={c}>{words(c, bn)}</option>)}</select>
           <input aria-label="Complaint" style={{ flex: 1 }} value={cText} onChange={(e) => setCText(e.target.value)} /><button data-testid="complain" onClick={complain}>Raise complaint</button></div>
-        <table><tbody>{cps.map((c) => <tr key={c.id} data-testid="my-complaint"><td>{c.category}</td><td>{c.description}</td><td><span className="chip">{c.status} · L{c.level}</span></td><td className="muted">due {c.slaDueAt.slice(0, 16).replace('T', ' ')}</td></tr>)}</tbody></table>
+        <table className="stack"><tbody>{cps.map((c) => <tr key={c.id} data-testid="my-complaint"><td><Words v={c.category} /></td><td>{c.description}</td><td><Status v={c.status}> · L{c.level}</Status></td><td className="muted">due {c.slaDueAt.slice(0, 16).replace('T', ' ')}</td></tr>)}</tbody></table>
       </section>
     </>
   );

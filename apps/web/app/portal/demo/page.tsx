@@ -34,7 +34,7 @@ export default function DemoDirector() {
       </section>
       <section className="card"><h2>Embedded partner demo</h2>
         <p className="muted">The mini wallet app sells insurance through the partner API with its own sandbox key.</p>
-        <a href="/partner-demo" className="navlink">Open the mini wallet app</a>
+        <a href="/partner-demo" className="btn">Open the mini wallet app</a>
       </section>
     </>
   );

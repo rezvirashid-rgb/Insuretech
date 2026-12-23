@@ -64,7 +64,7 @@ const call = async (path, { token, body, method } = {}) => {
     await card.locator('[data-testid="evaluate"]').click(); await pg.waitForSelector('text=Test set finished'); assert.match(await card.locator('[data-testid="agent-eval"]').innerText(), /20 of 20/);
     await pg.fill('#reason', 'Demo of the off switch'); await card.locator('[data-testid="suspend"]').click(); await pg.waitForSelector('text=is suspended');
     const blocked = await call(`/v1/me/policies/${p.id}/ask`, { token: c, body: { question: 'Am I covered in hospital?' } }).then(() => null, (e) => e.message); assert.match(blocked, /409[\s\S]*SUSPENDED/);
-    await pg.reload(); await card.waitFor(); assert.match(await card.locator('[data-testid="agent-status"]').innerText(), /SUSPENDED/);
+    await pg.reload(); await card.waitFor(); assert.match(await card.locator('[data-testid="agent-status"]').innerText(), /Suspended/);
     await pg.screenshot({ path: 'e2e/out-agents.png', fullPage: true });
     await pg.fill('#reason', 'Checked'); await card.locator('[data-testid="resume"]').click(); await pg.waitForSelector('text=is working again');
     log('CEO ran the test set (20 of 20), suspended the agent, the next question was refused, then resumed it');
@@ -72,7 +72,7 @@ const call = async (path, { token, body, method } = {}) => {
 
     // 5. Finance: balanced books, drill-down, seal, public check.
     pg = await as('01700000008'); await pg.goto(WEB + '/portal/ledger'); await pg.waitForSelector('[data-testid="balanced"]');
-    assert.equal(await pg.locator('[data-testid="balanced"]').innerText(), 'BALANCED'); assert.equal(await pg.locator('[data-testid="control"].err').count(), 0);
+    assert.equal(await pg.locator('[data-testid="balanced"]').innerText(), 'Balanced'); assert.equal(await pg.locator('[data-testid="control"].err').count(), 0);
     await pg.locator('[data-testid="acc-4000"] button').click(); await pg.waitForSelector('text=Entries on account 4000'); await pg.locator('[data-testid="entry"] summary').first().click();
     await pg.click('[data-testid="seal"]'); await pg.waitForSelector('text=/Seal \\d+ made/');
     await pg.screenshot({ path: 'e2e/out-ledger.png', fullPage: true });

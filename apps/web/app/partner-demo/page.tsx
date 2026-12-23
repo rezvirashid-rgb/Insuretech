@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { API_URL } from '@/lib/api';
+import { words } from '@/components/ui';
 
 /** A tiny "wallet app" that sells health cover only through the public partner API (x-api-key). Sandbox, synthetic. */
 export default function PartnerDemo() {
@@ -25,13 +26,13 @@ export default function PartnerDemo() {
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <main style={{ maxWidth: 560, margin: '2rem auto', padding: '0 1rem' }}>
-      <h1>Demo Wallet <span className="chip">SANDBOX</span></h1>
+    <section className="card" style={{ maxWidth: 600, margin: '1rem auto' }}>
+      <h1>Demo Wallet <span className="chip warn">Sandbox</span></h1>
       <p className="muted">Embedded insurance: this page only talks to the public partner API. Synthetic data.</p>
       <button className="primary" disabled={busy} data-testid="buy" onClick={() => void buy()}>Buy family health cover</button>
       {err && <p className="err" role="alert">{err}</p>}
       <ol data-testid="partner-log">{log.map((l) => <li key={l}>{l}</li>)}</ol>
-      {policy && <p data-testid="partner-policy" role="status">Policy {policy.number}: {policy.status}</p>}
-    </main>
+      {policy && <p data-testid="partner-policy" role="status">Policy {policy.number}: {words(policy.status ?? '')}</p>}
+    </section>
   );
 }

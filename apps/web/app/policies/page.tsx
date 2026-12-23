@@ -1,13 +1,18 @@
 'use client';
+import { CarFront, HeartPulse, Umbrella } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { formatTaka } from '@rokkhok/shared';
 import { api, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/session';
 import { Billing, type Field } from './billing';
 import { CoverQuestion } from './cover-question';
+import { River, Status, words } from '@/components/ui';
 
 interface Pol { input: Record<string, unknown>; changeable: Field[]; id: string; number: string | null; status: string; line: string; premiumPaisa: number; productName?: { en: string; bn?: string }; insurer?: string; regulatorId?: string; ecardToken?: string; freeLookUntil?: string; endsAt?: string; uwReason?: string; payments: { id: string; status: string; receipt?: { number: string } | null }[] }
+
+const LINE_ICON: Record<string, ReactNode> = { HEALTH: <HeartPulse className="icon" aria-hidden="true" />, MOTOR: <CarFront className="icon" aria-hidden="true" />, LIFE: <Umbrella className="icon" aria-hidden="true" /> };
 
 export default function Policies() {
   const { session, ready, locale } = useApp();
@@ -24,14 +29,17 @@ export default function Policies() {
     <>
       <h1>{locale === 'bn' ? 'আমার পলিসি' : 'My policies'}</h1>
       {msg && <p role="status">{msg}</p>}{err && <p className="err" role="alert">{err}</p>}
-      {rows.length === 0 && <p className="muted">No policies yet.</p>}
+      {rows.length === 0 && !err && <section className="card"><p>{locale === 'bn' ? 'এখনও কোনো পলিসি নেই।' : 'No policies yet.'}</p><Link className="btn primary" href="/shop">{locale === 'bn' ? 'বীমা তুলনা করুন' : 'Compare insurance'}</Link></section>}
       {rows.map((p) => (
-        <article className="card" key={p.id} data-testid="policy">
-          <h2>{p.productName?.[locale] ?? p.productName?.en} <span className="chip" data-testid="status">{p.status}</span></h2>
-          <div className="muted">{p.insurer} · {p.line} · {formatTaka(p.premiumPaisa, locale)}</div>
-          {p.number && <div>Policy no. <strong data-testid="number">{p.number}</strong> · Regulator ID {p.regulatorId}</div>}
-          {p.payments.filter((x) => x.receipt).map((x) => <div key={x.id} className="muted">e-receipt {x.receipt!.number} ({x.status})</div>)}
-          {p.ecardToken && <div className="muted">e-card token {p.ecardToken} · <a href={`/verify/${p.number}`}>verify</a></div>}
+        <article className="card policy" key={p.id} data-testid="policy">
+          <header className="policy-head"><River />{LINE_ICON[p.line]}
+            <div><h2>{p.productName?.[locale] ?? p.productName?.en}</h2><p>{p.insurer} · {formatTaka(p.premiumPaisa, locale)} {locale === 'bn' ? 'বছরে' : 'a year'}</p>
+              {p.number && <p className="no"><strong data-testid="number">{p.number}</strong></p>}</div>
+            <Status v={p.status} data-testid="status" />
+          </header>
+          <div className="policy-body">
+          {p.regulatorId && <div className="muted">{locale === 'bn' ? 'নিয়ন্ত্রকের আইডি' : 'Regulator ID'} {p.regulatorId}{p.ecardToken && <> · {locale === 'bn' ? 'ই-কার্ড' : 'e-card'} {p.ecardToken} · <a href={`/verify/${p.number}`}>{locale === 'bn' ? 'যাচাই করুন' : 'verify'}</a></>}</div>}
+          {p.payments.filter((x) => x.receipt).map((x) => <div key={x.id} className="muted">{locale === 'bn' ? 'রসিদ' : 'Receipt'} {x.receipt!.number} ({words(x.status, locale === 'bn').toLowerCase()})</div>)}
           {p.status === 'UW_REFERRED' && <p className="muted">Under review by the underwriter.</p>}
           <div className="row" style={{ marginTop: '.5rem' }}>
             {p.status === 'PAYMENT_PENDING' && <button className="primary" onClick={() => void pay(p.id)}>Pay now</button>}
@@ -41,6 +49,7 @@ export default function Policies() {
           {p.status === 'LAPSED' && <p className="err">{locale === 'bn' ? 'কিস্তি না দেওয়ায় এই পলিসি শেষ হয়ে গেছে। আবার কভার চাইলে নতুন পলিসি কিনুন।' : 'This policy ended because an instalment was not paid. To be covered again, please buy a new policy.'}</p>}
           {p.number && <Billing key={`${p.id}-${JSON.stringify(p.input)}`} policyId={p.id} input={p.input} fields={p.changeable} onChange={() => void load()} />}
           {p.status === 'IN_FORCE' && <CoverQuestion policyId={p.id} token={token} locale={locale} />}
+          </div>
         </article>
       ))}
     </>

@@ -1,13 +1,15 @@
 'use client';
+import { Calculator, HeartHandshake, UserRound } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { PhonePanel } from '@/components/PhonePanel';
 import { api, ApiError, type Persona, type Session } from '@/lib/api';
 import { useApp } from '@/lib/session';
+import { Avatar, River, words } from '@/components/ui';
 
 export default function LoginPage() {
   const { t, locale, setSession, session, ready } = useApp();
-  const router = useRouter();
+  const router = useRouter(), bn = locale === 'bn';
   const [mobile, setMobile] = useState('');
   const [code, setCode] = useState('');
   const [step, setStep] = useState<'mobile' | 'otp'>('mobile');
@@ -34,7 +36,16 @@ export default function LoginPage() {
   });
 
   return (
-    <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))' }}>
+    <>
+      <div className="welcome">
+      <section className="hero"><River />
+        <p className="say">{bn ? 'আপনার কভার কী, আগে থেকেই জানুন।' : 'Know exactly what you’re covered for.'}</p>
+        <ul>
+          <li><Calculator className="icon" aria-hidden="true" />{bn ? 'কেনার আগে জানুন, টাকা পাবেন কি না' : 'Ask “Would I be paid?” before you buy'}</li>
+          <li><HeartHandshake className="icon" aria-hidden="true" />{bn ? 'প্রায় কোনো ফর্ম ছাড়াই দাবি' : 'Claims with almost no forms'}</li>
+          <li><UserRound className="icon" aria-hidden="true" />{bn ? 'চাইলেই একজন মানুষের সাথে কথা' : 'A person whenever you want one'}</li>
+        </ul>
+      </section>
       <section className="card">
         <h1>{t('login')}</h1>
         <form onSubmit={(e) => { e.preventDefault(); void (step === 'mobile' ? sendOtp() : verify()); }}>
@@ -54,23 +65,23 @@ export default function LoginPage() {
           </div>
           {error && <p className="err" role="alert">{error}</p>}
         </form>
-        <p className="muted">{t('tagline')}</p>
         <PhonePanel mobile={mobile} refreshKey={tick} />
       </section>
+      </div>
 
       {personas.length > 0 && (
         <section className="card">
           <h2>{t('persona')}</h2>
-          <div className="grid" style={{ gridTemplateColumns: '1fr' }}>
+          <div className="personas">
             {personas.map((p) => (
               <button className="persona" key={p.membershipId} onClick={() => void loginAs(p)} disabled={busy}>
-                {locale === 'bn' && p.nameBn ? p.nameBn : p.name}
-                <small>{p.organization} · {p.roles.join(', ')}</small>
+                <Avatar name={p.name} />
+                <span>{bn && p.nameBn ? p.nameBn : p.name}<small>{p.organization} · {p.roles.map((r) => words(r, bn)).join(', ')}</small></span>
               </button>
             ))}
           </div>
         </section>
       )}
-    </div>
+    </>
   );
 }

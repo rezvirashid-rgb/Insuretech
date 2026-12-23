@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { formatTaka } from '@rokkhok/shared';
 import { day, useDesk } from '@/lib/desk';
 import { PriceOf, type Preview, type Statement } from '../../policies/billing';
+import { Status, Words } from '@/components/ui';
 
 interface Group { id: string; number: string | null; status: string; premiumPaisa: number; input: { plan: string; employees: number }; paymentFrequency: string }
 interface Member { memberNo: string; name: string; age: number; ecardToken: string | null; joinedAt: string | null; leftAt: string | null; chargedToEnd: boolean }
@@ -26,7 +27,7 @@ export default function GroupPage() {
       <section className="card">
         <h1>Group health</h1>
         {err && <p className="err" role="alert">{err}</p>}{msg && <p role="status">{msg}</p>}
-        {groups.length > 0 && <div className="row">{groups.map((g) => <button key={g.id} className={g.id === gid ? 'primary' : ''} data-testid="group" onClick={() => void run(() => open(g.id))}>{g.number ?? 'New group'} · {g.input.plan} · {g.input.employees} people · {g.status}</button>)}</div>}
+        {groups.length > 0 && <div className="row">{groups.map((g) => <button key={g.id} className={g.id === gid ? 'primary' : ''} data-testid="group" onClick={() => void run(() => open(g.id))}>{g.number ?? 'New group'} · {g.input.plan} · {g.input.employees} people · <Words v={g.status} /></button>)}</div>}
         <details open={groups.length === 0}><summary>Start a new group policy</summary>
           <label htmlFor="csv">Employees (CSV: member_no,name,age)</label>
           <textarea id="csv" rows={8} style={{ width: '100%', fontFamily: 'monospace' }} value={csv} onChange={(e) => setCsv(e.target.value)} />
@@ -37,7 +38,7 @@ export default function GroupPage() {
           </div></details>
       </section>
       {data && <section className="card">
-        <p data-testid="group-status">Status: <strong>{data.policy.status}</strong> · {data.members.filter((m) => !m.leftAt).length} members · {formatTaka(data.policy.premiumPaisa)} a year</p>
+        <p data-testid="group-status"><Status v={data.policy.status} />{' '} {data.members.filter((m) => !m.leftAt).length} members · {formatTaka(data.policy.premiumPaisa)} a year</p>
         {data.policy.status === 'PAYMENT_PENDING' && <button className="primary" disabled={busy} onClick={() => void pay(`/v1/tenant/group-policies/${gid}/pay`)}>Pay invoice</button>}
         {bill?.next && <p data-testid="next-payment" className={bill.next.overdue ? 'err' : ''}>{bill.next.overdue ? `Instalment ${bill.next.seq} is overdue. Cover ends on ${day(bill.next.graceEndsAt)} if it is not paid.` : `Next payment ${formatTaka(bill.next.amountPaisa)} on ${day(bill.next.dueAt)}.`} <button disabled={busy} onClick={() => void pay(`/v1/me/obligations/${bill.next!.id}/pay`)}>Pay now</button></p>}
         {bill?.change && <p role="status" data-testid="pending-change">{bill.change.status === 'REFERRED' ? 'Your change is with our underwriter.' : `Your change is ready. Pay ${formatTaka(bill.change.deltaPaisa)} by ${day(bill.change.validUntil)} to start it.`} {bill.change.obligationId && <button className="primary" disabled={busy} data-testid="pay-change" onClick={() => void pay(`/v1/me/obligations/${bill.change!.obligationId}/pay`)}>Pay and start</button>}</p>}

@@ -25,24 +25,24 @@ export default function Buy() {
   return (
     <section className="card">
       <h1>{t('Proposal and payment', 'আবেদন ও পেমেন্ট')}</h1>
-      {q && <div data-testid="buy-summary"><p><strong>{(bn && q.name.bn) || q.name.en}</strong>{q.totalPaisa !== null && <> · {formatTaka(q.totalPaisa, locale)} {t('a year', 'বছরে')}</>} · <a href={`/wording/quote/${quoteId}`}>{t('Read the full policy', 'পুরো শর্ত পড়ুন')}</a></p>
+      {q && <div data-testid="buy-summary"><h2>{(bn && q.name.bn) || q.name.en}</h2>{q.totalPaisa !== null && <p className="price">{formatTaka(q.totalPaisa, locale)} <span className="muted">{t('a year', 'বছরে')}</span></p>}<p><a href={`/wording/quote/${quoteId}`}>{t('Read the full policy', 'পুরো শর্ত পড়ুন')}</a></p>
         {q.expired && <p className="err">{t('This quote has expired. Please get a new one.', 'এই কোটের মেয়াদ শেষ। নতুন কোট নিন।')}</p>}
         {q.payments.length > 1 && <><label htmlFor="often">{t('How do you want to pay?', 'কীভাবে দিতে চান?')}</label>
           <select id="often" value={often} onChange={(e) => setOften(e.target.value)}>{q.payments.map((p) => <option key={p.frequency} value={p.frequency}>{EVERY[p.frequency]?.[bn ? 1 : 0] ?? p.frequency}: {p.count > 1 ? `${p.count} × ${formatTaka(p.firstPaisa, locale)}` : formatTaka(p.firstPaisa, locale)}</option>)}</select>
-          <p className="muted" data-testid="pay-note">{pick && pick.count > 1 ? t(`No extra charge. If you miss a payment, your cover goes on for ${q.graceDays} days and then ends.`, `বাড়তি খরচ নেই। কিস্তি বাদ পড়লে কভার আরও ${q.graceDays} দিন চলে, তারপর শেষ হয়।`) : t(`You can cancel within ${q.freeLookDays} days for a full refund.`, `${q.freeLookDays} দিনের মধ্যে বাতিল করলে পুরো টাকা ফেরত।`)}</p></>}</div>}
+          <p className="muted" data-testid="pay-note">{pick && pick.count > 1 ? t(`No extra charge. If you miss a payment, your cover goes on for ${q.graceDays} days and then ends.`, `বাড়তি খরচ নেই। কিস্তি বাদ পড়লে কভার আরও ${q.graceDays.toLocaleString('bn-BD')} দিন চলে, তারপর শেষ হয়।`) : t(`You can cancel within ${q.freeLookDays} days for a full refund.`, `${q.freeLookDays.toLocaleString('bn-BD')} দিনের মধ্যে বাতিল করলে পুরো টাকা ফেরত।`)}</p></>}</div>}
       <label htmlFor="nid">NID (10/13/17 digits)</label><input id="nid" value={nid} onChange={(e) => setNid(e.target.value)} inputMode="numeric" />
       <label htmlFor="dob">{t('Date of birth', 'জন্ম তারিখ')}</label><input id="dob" type="date" value={dob} onChange={(e) => setDob(e.target.value)} />
       {q?.line === 'MOTOR' && <div className="grid"><div><label htmlFor="reg">{t('Registration number', 'রেজিস্ট্রেশন নম্বর')}</label><input id="reg" value={car.registration} onChange={(e) => setCar({ ...car, registration: e.target.value })} /></div><div><label htmlFor="chs">{t('Chassis number', 'চেসিস নম্বর')}</label><input id="chs" value={car.chassis} onChange={(e) => setCar({ ...car, chassis: e.target.value })} /></div></div>}
-      <h2 style={{ marginTop: '1rem' }}>{t('Nominee (optional for health and motor, required for life)', 'নমিনি (স্বাস্থ্য ও মোটরে ঐচ্ছিক, জীবন বীমায় আবশ্যক)')}</h2>
+      <h2 style={{ marginTop: '1.75rem' }}>{t('Nominee (optional for health and motor, required for life)', 'নমিনি (স্বাস্থ্য ও মোটরে ঐচ্ছিক, জীবন বীমায় আবশ্যক)')}</h2>
       <div className="grid">
         <div><label htmlFor="nn">{t('Name', 'নাম')}</label><input id="nn" value={nom.name} onChange={(e) => setNom({ ...nom, name: e.target.value })} /></div>
         <div><label htmlFor="nd">{t('Date of birth', 'জন্ম তারিখ')}</label><input id="nd" type="date" value={nom.dob} onChange={(e) => setNom({ ...nom, dob: e.target.value })} /></div>
         <div><label htmlFor="na">{t('Appointee (if minor)', 'অভিভাবক (নাবালক হলে)')}</label><input id="na" value={nom.appointeeName} onChange={(e) => setNom({ ...nom, appointeeName: e.target.value })} /></div>
       </div>
       <label htmlFor="prov">{t('Pay with', 'পেমেন্ট মাধ্যম')}</label>
-      <select id="prov" value={provider} onChange={(e) => setProvider(e.target.value)}><option>BKASH</option><option>NAGAD</option><option>SSLCOMMERZ</option></select>
-      <label style={{ display: 'flex', gap: '.5rem', alignItems: 'center', marginTop: '.8rem' }}>
-        <input type="checkbox" style={{ width: 'auto' }} checked={consent} onChange={(e) => setConsent(e.target.checked)} id="consent" />
+      <select id="prov" value={provider} onChange={(e) => setProvider(e.target.value)}><option value="BKASH">bKash</option><option value="NAGAD">Nagad</option><option value="SSLCOMMERZ">SSLCOMMERZ</option></select>
+      <label className="check">
+        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} id="consent" />
         {t('I consent to sharing my details with the insurer to issue this policy.', 'আমি পলিসি ইস্যুর জন্য আমার তথ্য বীমা কোম্পানিকে দেওয়ায় সম্মত।')}
       </label>
       {err && <p className="err" role="alert">{err}</p>}

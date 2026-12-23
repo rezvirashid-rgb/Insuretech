@@ -18,7 +18,7 @@ const { launch } = require('./lib.cjs');
     const ctx = await L.browser.newContext(); const p = await ctx.newPage(); p.on('pageerror', (e) => L.errors.push(e.message));
     await p.goto(L.WEB + '/partner-demo'); await p.click('[data-testid=buy]');
     await p.waitForSelector('[data-testid=partner-policy]', { timeout: 20000 });
-    const t = await p.textContent('[data-testid=partner-policy]'); if (!/IN_FORCE/.test(t)) throw new Error('partner policy not in force: ' + t);
+    const t = await p.textContent('[data-testid=partner-policy]'); if (!/In force/.test(t)) throw new Error('partner policy not in force: ' + t);
     L.log('Partner mini-app sold a policy end to end: ' + t);
     // Demo Director (platform admin = persona 1): clock advance works
     const admin = await L.as('01700000001'); await admin.goto(L.WEB + '/portal/demo'); await admin.waitForSelector('[data-testid=clock]');

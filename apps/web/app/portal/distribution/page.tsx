@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { formatTaka } from '@rokkhok/shared';
 import { api, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/session';
+import { Status, Words, words } from '@/components/ui';
 
 interface Rule { line: string; allowed: boolean; firstYearBps: number; renewalBps: number; reason: string | null }
 interface Prof { id: string; type: string; licenceNo: string; licenceExpiry: string; insurer: { name: string; code: string }; rules: Rule[] }
@@ -46,16 +47,16 @@ export default function Distribution() {
       </section>
       <section className="card"><h2>Assisted sale (customer confirms and pays on their phone)</h2>
         <div className="row"><label htmlFor="cm">Customer mobile</label><input id="cm" value={mobile} onChange={(e) => setMobile(e.target.value)} />
-          <label htmlFor="ln">Line</label><select id="ln" value={line} onChange={(e) => setLine(e.target.value as typeof line)}>{LINES.map((l) => <option key={l}>{l}</option>)}</select>
+          <label htmlFor="ln">Line</label><select id="ln" value={line} onChange={(e) => setLine(e.target.value as typeof line)}>{LINES.map((l) => <option key={l} value={l}>{words(l)}</option>)}</select>
           {line !== 'MOTOR' && <><label htmlFor="ag">Age</label><input id="ag" value={age} onChange={(e) => setAge(e.target.value)} style={{ width: '4rem' }} /></>}
           <button data-testid="get-quotes" onClick={getQuotes}>Get quotes</button></div>
         <table><tbody>{quotes.map((q) => <tr key={q.quoteId}><td>{q.insurer.name}</td><td>{q.name.en}</td><td>{q.premium ? formatTaka(q.premium.total) : ''}</td><td><button className="primary" data-testid={`sell-${q.insurer.code}`} onClick={() => sell(q)}>Sell</button></td></tr>)}</tbody></table>
         {pay && <p data-testid="pay-link">Payment link for the customer: <a href={pay}>{pay}</a></p>}
       </section>
       <section className="card"><h2>My sales</h2>
-        <table><tbody>{sales.map((s) => <tr key={s.id} data-testid="sale-row"><td>{s.number ?? '—'}</td><td>{s.line}</td><td>{formatTaka(s.premiumPaisa)}</td><td><span className="chip">{s.status}</span></td></tr>)}</tbody></table></section>
+        <table><tbody>{sales.map((s) => <tr key={s.id} data-testid="sale-row"><td>{s.number ?? '—'}</td><td>{s.line}</td><td>{formatTaka(s.premiumPaisa)}</td><td><Status v={s.status} /></td></tr>)}</tbody></table></section>
       <section className="card"><h2>Commission statement {st && <span className="chip" data-testid="commission-total">Total {formatTaka(st.totalPaisa)}</span>}</h2>
-        <table><tbody>{st?.lines.map((l) => <tr key={l.id} data-testid="commission-row"><td>{l.kind}</td><td>{l.policyNumber}</td><td>{l.rateBps / 100}%</td><td>{formatTaka(l.amountPaisa)}</td><td className="muted">{l.note}</td></tr>)}</tbody></table></section>
+        <table><tbody>{st?.lines.map((l) => <tr key={l.id} data-testid="commission-row"><td><Words v={l.kind} /></td><td>{l.policyNumber}</td><td>{l.rateBps / 100}%</td><td>{formatTaka(l.amountPaisa)}</td><td className="muted">{l.note}</td></tr>)}</tbody></table></section>
     </>
   );
 }

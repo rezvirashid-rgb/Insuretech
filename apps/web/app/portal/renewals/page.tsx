@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { formatTaka } from '@rokkhok/shared';
 import { api, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/session';
+import { Status, Words } from '@/components/ui';
 
 interface Due { policyId: string; number: string; line: string; daysToExpiry: number; premiumPaisa: number; renewalPremiumPaisa: number | null; channel: string; risk: { score: number; band: string; factors: { code: string; text: string; points: number }[] } }
 
@@ -25,9 +26,9 @@ export default function Renewals() {
       <section className="card"><div className="row"><label htmlFor="d">Due within (days)</label><input id="d" value={days} onChange={(e) => setDays(e.target.value)} style={{ width: '5rem' }} />
         <button onClick={() => void load()}>Refresh</button><button data-testid="reminders" onClick={() => post('run-reminders', 'Reminders:')}>Send reminders</button><button onClick={() => post('sweep-expired', 'Expired:')}>Mark expired</button></div>
         <table><thead><tr><th>Policy</th><th>Line</th><th>Days left</th><th>Premium</th><th>Renewal</th><th>Lapse risk</th><th /></tr></thead>
-          <tbody>{rows.map((r) => <tr key={r.policyId} data-testid="renewal-row"><td>{r.number}</td><td>{r.line}</td><td>{r.daysToExpiry}</td><td>{formatTaka(r.premiumPaisa)}</td><td>{r.renewalPremiumPaisa ? formatTaka(r.renewalPremiumPaisa) : '—'}</td>
-            <td title={r.risk.factors.map((f) => `${f.text} (${f.points >= 0 ? '+' : ''}${f.points})`).join('\n')}><span className="chip">{r.risk.band} {r.risk.score}</span> <span className="muted">{r.risk.factors.map((f) => f.code).join(', ')}</span></td>
-            <td><button className="primary" data-testid="offer" onClick={() => post(`${r.policyId}/offer`, 'Offer created:')}>Send renewal offer</button></td></tr>)}</tbody></table>
+          <tbody>{rows.map((r) => <tr key={r.policyId} data-testid="renewal-row"><td>{r.number}</td><td><Words v={r.line} /></td><td>{r.daysToExpiry}</td><td>{formatTaka(r.premiumPaisa)}</td><td>{r.renewalPremiumPaisa ? formatTaka(r.renewalPremiumPaisa) : '—'}</td>
+            <td title={r.risk.factors.map((f) => `${f.text} (${f.points >= 0 ? '+' : ''}${f.points})`).join('\n')}><Status v={r.risk.band}> {r.risk.score}</Status> <span className="muted">{r.risk.factors.map((f) => f.code).join(', ')}</span></td>
+            <td><button className="primary" data-testid="offer" onClick={() => post(`${r.policyId}/offer`, 'Offer created:')}>Send renewal offer</button></td></tr>)}</tbody></table>{rows.length === 0 && <p className="muted">Nothing is due in this period.</p>}
       </section>
     </>
   );

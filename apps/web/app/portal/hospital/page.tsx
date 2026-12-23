@@ -6,6 +6,7 @@ import { api, ApiError } from '@/lib/api';
 import { Talk } from '@/components/Talk';
 import { useApp } from '@/lib/session';
 import { BillReader } from './bill-reader';
+import { Status } from '@/components/ui';
 
 interface Adm { id: string; externalRef: string; memberName: string; reason: string; admittedAt: string; status: string; claimNo: string | null }
 interface Letter { id: string; claimNo: string; body: string; bodyBn: string; sentAt: string }
@@ -37,13 +38,13 @@ export default function Hospital() {
         <div className="row"><input id="card" style={{ flex: 1 }} value={token} onChange={(e) => setToken(e.target.value.trim())} />
           <button className="primary" onClick={() => { setErr(''); setElig(null); void api<Elig>('/v1/hospital/eligibility', { body: { ecardToken: token }, token: t }).then(setElig).catch(fail); }}>Check eligibility</button></div>
         {err && <p className="err" role="alert">{err}</p>}{msg && <p role="status">{msg}</p>}
-        {elig && <div data-testid="elig"><p><strong>{elig.memberName}</strong> · {elig.insurer} · {elig.policyNumber} · <span className="chip">{elig.eligible ? 'ELIGIBLE' : 'NOT ELIGIBLE'}</span></p>
+        {elig && <div data-testid="elig"><p><strong>{elig.memberName}</strong> · {elig.insurer} · {elig.policyNumber} · <Status v={elig.eligible ? 'ELIGIBLE' : 'NOT ELIGIBLE'} /></p>
           <p className="muted">Remaining hospitalisation limit: {formatTaka(elig.insurance[0].benefitBalance[0].financial[0].remaining)}</p>
           {elig.eligible && <div className="row"><input aria-label="Diagnosis" value={dx} onChange={(e) => setDx(e.target.value)} /><input aria-label="Estimate (Tk)" value={estimate} onChange={(e) => setEstimate(e.target.value)} style={{ width: '9rem' }} /><button onClick={req}>Request pre-authorisation</button><button data-testid="admit" onClick={admit}>Tell the insurer: patient admitted</button></div>}</div>}
       </section>
       <section className="card"><h2>Pre-authorisations</h2>
         <table><thead><tr><th>Member</th><th>Diagnosis</th><th>Estimate</th><th>Approved</th><th>Status</th><th /></tr></thead>
-          <tbody>{pas.map((p) => <tr key={p.id} data-testid="pa-row"><td>{p.memberName}</td><td>{p.diagnosis}</td><td>{formatTaka(p.estimatePaisa)}</td><td>{formatTaka(p.approvedPaisa)}</td><td>{p.status}</td>
+          <tbody>{pas.map((p) => <tr key={p.id} data-testid="pa-row"><td>{p.memberName}</td><td>{p.diagnosis}</td><td>{formatTaka(p.estimatePaisa)}</td><td>{formatTaka(p.approvedPaisa)}</td><td><Status v={p.status} /></td>
             <td>{['APPROVED', 'PARTIALLY_APPROVED'].includes(p.status) && <div className="row"><button data-testid="final-bill" onClick={() => bill(p.id, p.approvedPaisa)}>Submit final bill</button><button data-testid="open-reader" onClick={() => setReading(p.id)}>Read bill with AI</button></div>}</td></tr>)}</tbody></table>
         <button onClick={() => void load()}>Refresh</button>
       </section>
@@ -53,7 +54,7 @@ export default function Hospital() {
       <Talk agent="partner_desk" token={t} bn={bn} title={bn ? 'পার্টনার ডেস্ক' : 'Partner desk'} label="Ask the partner desk" hint={bn ? 'যেমন: আইসিইউ এর চুক্তির দাম কত?' : 'e.g. What is the agreed price for ICU?'} />
       <section className="card"><h2>Claims and payment status</h2>
         <table><thead><tr><th>Claim</th><th>Claimed</th><th>Approved</th><th>Status</th><th>Payment</th></tr></thead>
-          <tbody>{claims.map((c) => <tr key={c.id} data-testid="claim-row"><td>{c.claimNo}</td><td>{formatTaka(c.claimedPaisa)}</td><td>{formatTaka(c.approvedPaisa)}</td><td>{c.status}</td><td>{c.paymentStatus ?? '—'}</td></tr>)}</tbody></table>
+          <tbody>{claims.map((c) => <tr key={c.id} data-testid="claim-row"><td>{c.claimNo}</td><td>{formatTaka(c.claimedPaisa)}</td><td>{formatTaka(c.approvedPaisa)}</td><td><Status v={c.status} /></td><td>{c.paymentStatus ?? '—'}</td></tr>)}</tbody></table>
       </section>
     </>
   );

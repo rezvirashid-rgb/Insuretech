@@ -3,25 +3,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type Session } from '@/lib/api';
+import { NAV } from '@/lib/nav';
 import { useApp } from '@/lib/session';
+import { River, Status, words } from '@/components/ui';
 
-const NAV: Record<string, string[]> = {
-  customer: ['My policies', 'Buy insurance', 'Claims', 'Family & nominees', 'Complaints'],
-  insurer: ['Products', 'Underwriting', 'Policies', 'Claims', 'Complaints & fraud', 'Finance', 'Ledger', 'Billing & refunds', 'Staff inbox', 'Approval limits', 'AI staff', 'Dashboard', 'Renewals', 'Core sync'],
-  agent: ['Assisted sales', 'Commissions'],
-  partner: ['Eligibility', 'Pre-authorisation', 'Claims', 'Estimates', 'Surveys'],
-  corporate: ['Employees', 'Group policy', 'E-cards'],
-  regulator: ['Market statistics', 'Book check'],
-  admin: ['Tenants', 'Partners', 'Adapters', 'Demo Director', 'Audit'],
-};
 /** Same list as the API: other roles would only get a refusal. */
 const SEES_CUSTOMERS = ['INSURER_ADMIN', 'UNDERWRITER', 'CLAIMS_OFFICER', 'CLAIMS_MANAGER', 'COMPLIANCE', 'EXECUTIVE'];
-const HREF: Record<string, string> = {
-  'Finance': '/portal/claims', 'Pre-authorisation': '/portal/hospital', 'Eligibility': '/portal/hospital', 'Ledger': '/portal/ledger', 'AI staff': '/portal/agents', 'Book check': '/books/ALPHA', 'Products': '/portal/products', 'Employees': '/portal/group', 'Group policy': '/portal/group',
-  'My policies': '/policies', 'Complaints': '/claims', 'Complaints & fraud': '/portal/complaints', 'Estimates': '/portal/partner', 'Surveys': '/portal/partner', 'Core sync': '/portal/legacy', 'Demo Director': '/portal/demo', 'Dashboard': '/portal/dashboard', 'Renewals': '/portal/renewals',
-  'Assisted sales': '/portal/distribution', 'Commissions': '/portal/distribution', 'Market statistics': '/portal/regulator', 'Buy insurance': '/shop', 'Billing & refunds': '/portal/billing', 'Staff inbox': '/portal/inbox', 'Approval limits': '/portal/authority', 'Underwriting': '/portal/underwriting',
-};
-const hrefOf = (n: string, portal: string): string | undefined => (n === 'Claims' ? ({ insurer: '/portal/claims', customer: '/claims' } as Record<string, string>)[portal] : HREF[n]);
 interface Policyholder { id: string; insurerCustomerNo: string; ucid: string; fullName: string }
 
 export default function Portal() {
@@ -41,39 +28,32 @@ export default function Portal() {
   useEffect(() => { void load(); }, [load]);
 
   if (!session || !active) return null;
+  const bn = locale === 'bn';
   const switchTo = async (id: string) => setSession(await api<Session>('/v1/auth/switch', { body: { membershipId: id }, token: session.accessToken }));
-  const logout = async () => { try { await api('/v1/auth/logout', { method: 'POST', body: {}, token: session.accessToken }); } finally { setSession(null); router.replace('/login'); } };
 
   return (
     <>
-      <section className="card">
-        <div className="row" style={{ justifyContent: 'space-between' }}>
-          <div>
-            <h1>{t('welcome')}, {session.user.name}</h1>
-            <div className="muted">{t('organization')}: {active.organizationName} ({active.organizationType})</div>
-            <div>{t('roles')}: {active.roles.map((r) => <span className="chip" key={r}>{r}</span>)}</div>
-            <div className="muted">{t('portal')}: <strong>{active.portal}</strong></div>
-          </div>
-          <button onClick={() => void logout()}>{t('logout')}</button>
-        </div>
+      <section className="hero"><River />
+        <h1>{t('welcome')}, {session.user.name}</h1>
+        {active.portal !== 'customer' && <p>{active.organizationName}</p>}
+        <p>{active.roles.map((r) => <Status key={r} v={r} tone="" />)}</p>
         {session.memberships.length > 1 && (
-          <div className="row" style={{ marginTop: '.75rem' }}>
-            <label htmlFor="ctx" style={{ margin: 0 }}>{t('organization')}</label>
+          <div className="row" style={{ marginTop: '.9rem' }}>
+            <label htmlFor="ctx">{t('organization')}</label>
             <select id="ctx" value={active.id} onChange={(e) => void switchTo(e.target.value)}>
-              {session.memberships.map((m) => <option key={m.id} value={m.id}>{m.organizationName} — {m.roles.join(', ')}</option>)}
+              {session.memberships.map((m) => <option key={m.id} value={m.id}>{m.organizationName}: {m.roles.map((r) => words(r, bn)).join(', ')}</option>)}
             </select>
           </div>
         )}
       </section>
 
       <section className="card">
-        <nav className="side" aria-label="Portal navigation">
-          {(NAV[active.portal] ?? []).map((n) => (
-            hrefOf(n, active.portal) ? <Link key={n} href={hrefOf(n, active.portal)!} className="navlink">{n}</Link>
-              : <span key={n} title={t('comingSoon')}>{n}</span>
+        <nav className="side" aria-label={bn ? 'পোর্টাল' : 'Portal navigation'}>
+          {(NAV[active.portal] ?? []).flatMap((g) => g.items).sort((a, b) => Number(!a.href) - Number(!b.href)).map(({ icon: Icon, ...n }) => (
+            n.href ? <Link key={n.en} href={n.href}><Icon className="icon" aria-hidden="true" />{bn ? n.bn : n.en}</Link>
+              : <span key={n.en} className="soon" title={t('comingSoon')}><Icon className="icon" aria-hidden="true" /><span>{bn ? n.bn : n.en}<small style={{ display: 'block', fontWeight: 400 }}>{t('comingSoon')}</small></span></span>
           ))}
         </nav>
-        <p className="muted">{t('comingSoon')}</p>
       </section>
 
       {active.portal === 'insurer' && (

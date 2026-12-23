@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { formatTaka } from '@rokkhok/shared';
 import { api, ApiError, API_URL } from '@/lib/api';
 import { useApp } from '@/lib/session';
+import { Stat, Status, Words } from '@/components/ui';
 
 interface D { policiesInForce: number; grossWrittenPremiumPaisa: number; gwpByLine: Record<string, number>; gwpByChannel: Record<string, number>; lossRatio: number | null; note: string;
   funnel: { quotes: number; proposals: number; issued: number }; complaints: { open: number; overdue: number; escalated: number }; fraudOpen: Record<string, number>; commissionPayablePaisa: number;
@@ -33,18 +34,19 @@ export default function Dashboard() {
       {d && <>
         <section className="card" data-testid="attention"><h2>What needs my attention</h2>
           {d.attention.length === 0 && <p className="muted">Nothing urgent.</p>}
-          <ul>{d.attention.map((x, i) => <li key={i}><span className="chip">{x.severity}</span> <Link href={x.link}>{x.text}</Link></li>)}</ul></section>
-        <section className="card"><h2>Headlines</h2>
-          <div className="row" data-testid="kpis">
-            <span className="chip">In force {d.policiesInForce}</span><span className="chip">Written premium {formatTaka(d.grossWrittenPremiumPaisa)}</span>
-            <span className="chip">Settlement ratio {pct(d.claims.settlementRatio)}</span><span className="chip">Avg claim TAT {d.claims.avgTatHours === null ? '—' : `${d.claims.avgTatHours.toFixed(1)} h`}</span>
-            <span className="chip">SLA breaches {d.claims.slaBreaches}</span><span className="chip">Open complaints {d.complaints.open} ({d.complaints.overdue} overdue)</span>
-            <span className="chip">Fraud HIGH {d.fraudOpen.HIGH}</span><span className="chip">Commission payable {formatTaka(d.commissionPayablePaisa)}</span>
-            <span className="chip">Renewals due 30d {d.renewals.due30} ({d.renewals.highRisk} high risk)</span><span className="chip">Loss ratio {pct(d.lossRatio)}*</span>
+          <ul>{d.attention.map((x, i) => <li key={i}><Status v={x.severity} /> <Link href={x.link}>{x.text}</Link></li>)}</ul></section>
+        <section className="card"><h2>Key figures</h2>
+          <div className="stats" data-testid="kpis">
+            <Stat label="Policies in force" value={d.policiesInForce} /><Stat label="Written premium" value={formatTaka(d.grossWrittenPremiumPaisa)} />
+            <Stat label="Settlement ratio" value={pct(d.claims.settlementRatio)} /><Stat label="Average claim time" value={d.claims.avgTatHours === null ? '—' : `${d.claims.avgTatHours.toFixed(1)} h`} />
+            <Stat label="Claims past deadline" value={d.claims.slaBreaches} tone={d.claims.slaBreaches ? 'bad' : ''} /><Stat label={`Open complaints, ${d.complaints.overdue} overdue`} value={d.complaints.open} tone={d.complaints.overdue ? 'bad' : ''} />
+            <Stat label="High fraud alerts" value={d.fraudOpen.HIGH ?? 0} tone={d.fraudOpen.HIGH ? 'warn' : ''} /><Stat label="Commission payable" value={formatTaka(d.commissionPayablePaisa)} />
+            <Stat label={`Renewals in 30 days, ${d.renewals.highRisk} at high risk`} value={d.renewals.due30} /><Stat label="Loss ratio*" value={pct(d.lossRatio)} />
           </div><p className="muted">* {d.note}</p></section>
         <section className="card"><h2>Premium by line and channel</h2>
-          <div className="row">{Object.entries(d.gwpByLine).map(([k, v]) => <span key={k} className="chip">{k} {formatTaka(v)}</span>)}</div>
-          <div className="row">{Object.entries(d.gwpByChannel).map(([k, v]) => <span key={k} className="chip">{k} {formatTaka(v)}</span>)}</div>
+          {d.grossWrittenPremiumPaisa === 0 && <p className="muted">No premium written yet.</p>}
+          {Object.keys(d.gwpByLine).length > 0 && <div className="stats">{Object.entries(d.gwpByLine).map(([k, v]) => <Stat key={k} label={<Words v={k} />} value={formatTaka(v)} />)}</div>}
+          {Object.keys(d.gwpByChannel).length > 0 && <div className="stats">{Object.entries(d.gwpByChannel).map(([k, v]) => <Stat key={k} label={<>Sold by: <Words v={k} /></>} value={formatTaka(v)} />)}</div>}
           <p className="muted">Funnel: {d.funnel.quotes} quotes → {d.funnel.proposals} proposals → {d.funnel.issued} issued</p></section>
         <section className="card"><h2>Regulatory export (CSV, no personal identifiers)</h2>
           <div className="row">{['policies', 'claims', 'complaints'].map((s) => <button key={s} data-testid={`export-${s}`} onClick={() => void download(s)}>Download {s}</button>)}</div></section>

@@ -29,7 +29,7 @@ execSync(`PGPASSWORD=rokkhok psql -h localhost -U rokkhok rokkhok -c "delete fro
   await page.fill('#mobile', '01700000019');
   await page.click('button.primary');
   await page.waitForSelector('#otp');
-  assert.match(await page.locator('.phone').innerText(), /123456/);
+  await page.locator('.phone', { hasText: '123456' }).waitFor({ timeout: 10000 }); // the message arrives a moment after the form changes
   log('OTP arrived on the demo phone panel');
   await page.fill('#otp', '123456');
   await page.click('button.primary');

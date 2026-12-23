@@ -25,8 +25,8 @@ export function ClaimTools({ claim, onChange }: { claim: ClaimExtras; onChange: 
       {claim.member && <p>Employee: {claim.member.name} ({claim.member.memberNo})</p>}
       {stay && <p data-testid="stay-state">{stay}</p>}
       {signed.length + plain.length > 0 && <div data-testid="photos"><h3>Photos</h3><ul>
-        {signed.map((p) => <li key={p.id}><span className="chip">Signed</span> {p.capturedAt.slice(0, 16).replace('T', ' ')}{p.lat !== null && p.lng !== null ? ` · ${p.lat}, ${p.lng}` : ' · no place given'} {can('CLAIMS_OFFICER', 'CLAIMS_MANAGER', 'EXECUTIVE', 'COMPLIANCE') && <button data-testid="view-photo" onClick={() => void look(p.id)}>View</button>}</li>)}
-        {plain.map((p, i) => <li key={i} data-testid="unsigned"><span className="chip">Unsigned</span> {p.name}</li>)}</ul>
+        {signed.map((p) => <li key={p.id}><span className="chip ok">Signed</span> {p.capturedAt.slice(0, 16).replace('T', ' ')}{p.lat !== null && p.lng !== null ? ` · ${p.lat}, ${p.lng}` : ' · no place given'} {can('CLAIMS_OFFICER', 'CLAIMS_MANAGER', 'EXECUTIVE', 'COMPLIANCE') && <button data-testid="view-photo" onClick={() => void look(p.id)}>View</button>}</li>)}
+        {plain.map((p, i) => <li key={i} data-testid="unsigned"><span className="chip warn">Unsigned</span> {p.name}</li>)}</ul>
         {pic && <figure style={{ margin: 0 }}><img className="photo" src={pic.src} alt="Claim photo" data-testid="photo" /><figcaption className={pic.unchanged ? '' : 'err'} data-testid="photo-check">{pic.unchanged ? 'The file is unchanged since the phone signed it.' : 'WARNING: this file is not the one that was signed.'}</figcaption></figure>}
         <p className="muted">A signature proves the file, time and place reported by the phone have not changed. It does not prove the scene is real. Look at the photo.</p></div>}
       {claim.reservePaisa !== undefined && <details><summary data-testid="reserve">Money set aside for this claim: {formatTaka(claim.reservePaisa)}</summary>

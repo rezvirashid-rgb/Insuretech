@@ -5,6 +5,7 @@ Integrated insurance technology and services platform for Bangladesh: a Core Ins
 This repository holds the finished **Proof of Concept** ([`docs/poc-plan.md`](docs/poc-plan.md)) and the **core platform** growing out of it. Start with [`docs/core/core-plan.md`](docs/core/core-plan.md).
 
 - Core plan: [`core-plan`](docs/core/core-plan.md), [`future ideas`](docs/core/future-ideas.md), [`AI staff`](docs/core/agents.md), [`questions for counsel`](docs/core/licensing-questions.md)
+- Design system: [`docs/design-system.md`](docs/design-system.md), live at `/design`
 - Research: [`docs/research/market-and-competitors.md`](docs/research/market-and-competitors.md)
 - Compliance working docs: [`docs/compliance/`](docs/compliance)
 - Architecture decisions: [`docs/adr/`](docs/adr)

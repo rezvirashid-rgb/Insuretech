@@ -28,7 +28,7 @@ const call = async (path, { token, body, method } = {}) => {
     await call(`/v1/demo/payments/${ref}/complete`, { body: {} });
     log('Broker created an assisted sale; customer paid on their own phone (' + ref.slice(0, 10) + '…)');
     await pg.reload(); await pg.waitForSelector('[data-testid="commission-row"]');
-    assert.match(await pg.locator('[data-testid="commission-row"]').first().innerText(), /COMMISSION[\s\S]*15%/);
+    assert.match(await pg.locator('[data-testid="commission-row"]').first().innerText(), /Commission[\s\S]*15%/);
     log('Commission accrued at 15% and is on the broker statement');
     await pg.context().close();
 
@@ -50,7 +50,7 @@ const call = async (path, { token, body, method } = {}) => {
     await call('/v1/demo/clock/advance', { body: { days: 345 } });
     pg = await as('01700000004'); await pg.goto(WEB + '/portal/renewals');
     await pg.waitForSelector('[data-testid="renewal-row"]');
-    assert.match(await pg.locator('[data-testid="renewal-row"]').first().innerText(), /(LOW|MEDIUM|HIGH) \d+/);
+    assert.match(await pg.locator('[data-testid="renewal-row"]').first().innerText(), /(Low|Medium|High) \d+/);
     await pg.click('[data-testid="reminders"]'); await pg.waitForSelector('text=Reminders:');
     await pg.locator('[data-testid="offer"]').first().click(); await pg.waitForSelector('text=Offer created');
     log('Renewals due after time travel, lapse-risk scored, reminders sent, renewal offer created');

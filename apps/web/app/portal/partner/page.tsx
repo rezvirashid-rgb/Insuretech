@@ -5,6 +5,7 @@ import { formatTaka } from '@rokkhok/shared';
 import { api, ApiError } from '@/lib/api';
 import { Talk } from '@/components/Talk';
 import { useApp } from '@/lib/session';
+import { Status } from '@/components/ui';
 
 interface Asg { id: string; status: string; claimNo?: string; description?: string }
 interface GClaim { id: string; claimNo: string; status: string; vehicle?: string; estimateSubmitted: boolean; approvedPaisa: number; paymentStatus?: string | null }
@@ -33,10 +34,10 @@ export default function Partner() {
       {err && <p className="err" role="alert">{err}</p>}{msg && <p role="status">{msg}</p>}
       {surveyor && <section className="card"><h2>Assigned surveys</h2>
         <div className="row"><label htmlFor="as">Assessed loss (Tk)</label><input id="as" value={assessed} onChange={(e) => setAssessed(e.target.value)} style={{ width: '8rem' }} /><input aria-label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} style={{ flex: 1 }} /></div>
-        <table><tbody>{asg.map((a) => <tr key={a.id} data-testid="assignment"><td>{a.claimNo}</td><td>{a.description}</td><td><span className="chip">{a.status}</span></td><td>{a.status === 'ASSIGNED' && <button className="primary" data-testid="report" onClick={() => void report(a.id)}>Submit geotagged report</button>}</td></tr>)}</tbody></table></section>}
+        <table><tbody>{asg.map((a) => <tr key={a.id} data-testid="assignment"><td>{a.claimNo}</td><td>{a.description}</td><td><Status v={a.status} /></td><td>{a.status === 'ASSIGNED' && <button className="primary" data-testid="report" onClick={() => void report(a.id)}>Submit geotagged report</button>}</td></tr>)}</tbody></table></section>}
       {garage && <section className="card"><h2>Repair jobs</h2>
         <div className="row"><label htmlFor="pa">Parts (Tk)</label><input id="pa" value={parts} onChange={(e) => setParts(e.target.value)} style={{ width: '8rem' }} /><label htmlFor="la">Labour (Tk)</label><input id="la" value={labour} onChange={(e) => setLabour(e.target.value)} style={{ width: '8rem' }} /></div>
-        <table><tbody>{gc.map((c) => <tr key={c.id} data-testid="garage-claim"><td>{c.claimNo}</td><td>{c.vehicle}</td><td><span className="chip">{c.status}</span></td><td>{c.estimateSubmitted ? <span className="muted">Estimate sent{c.approvedPaisa ? ` · approved ${formatTaka(c.approvedPaisa)}` : ''}</span> : <button className="primary" data-testid="estimate" onClick={() => estimate(c.id)}>Submit estimate</button>}</td><td>{c.paymentStatus ?? ''}</td></tr>)}</tbody></table></section>}
+        <table><tbody>{gc.map((c) => <tr key={c.id} data-testid="garage-claim"><td>{c.claimNo}</td><td>{c.vehicle}</td><td><Status v={c.status} /></td><td>{c.estimateSubmitted ? <span className="muted">Estimate sent{c.approvedPaisa ? ` · approved ${formatTaka(c.approvedPaisa)}` : ''}</span> : <button className="primary" data-testid="estimate" onClick={() => estimate(c.id)}>Submit estimate</button>}</td><td>{c.paymentStatus ?? ''}</td></tr>)}</tbody></table></section>}
       {garage && <Talk agent="partner_desk" token={t} bn={locale === 'bn'} title={locale === 'bn' ? 'পার্টনার ডেস্ক' : 'Partner desk'} label="Ask the partner desk" hint={locale === 'bn' ? 'যেমন: CLM-… এর জন্য সার্ভেয়ার পাঠান' : 'e.g. Please send a surveyor for CLM-… tomorrow'} />}
     </>
   );

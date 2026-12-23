@@ -3,6 +3,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/session';
+import { Stat, Status } from '@/components/ui';
 
 interface Row { id: string; entityType: string; entityId: string; legacyRef: string | null; status: string; attempts: number; lastError: string | null }
 interface Rec { checked: number; mismatches: number; rows: { policyNumber: string; legacyRef: string; shadowPremium?: number; legacyPremium?: number; match: boolean }[] }
@@ -25,13 +26,13 @@ export default function Legacy() {
       <h1>Core system sync</h1>
       {err && <p className="err" role="alert">{err}</p>}{msg && <p role="status">{msg}</p>}
       {st && <section className="card"><h2>Mode: <span className="chip" data-testid="core-mode">{st.coreMode === 'LEGACY' ? 'Insurer legacy core is the system of record' : 'Rokkhok is the system of record'}</span></h2>
-        <div className="row" data-testid="sync-counts"><span className="chip">Synced {st.counts.SYNCED}</span><span className="chip">Pending {st.counts.PENDING}</span><span className="chip">Failed {st.counts.FAILED}</span></div>
+        <div className="stats" data-testid="sync-counts"><Stat label="Synced" value={st.counts.SYNCED ?? 0} /><Stat label="Pending" value={st.counts.PENDING ?? 0} /><Stat label="Failed" value={st.counts.FAILED ?? 0} tone={st.counts.FAILED ? 'bad' : ''} /></div>
         <div className="row"><button onClick={() => act('drain', 'Drained:')}>Sync now</button><button data-testid="retry" onClick={() => act('retry', 'Retried:')}>Retry failed</button><button data-testid="reconcile" onClick={() => act('reconcile', 'Reconciled.')}>Reconcile</button></div>
         <table><thead><tr><th>Type</th><th>Rokkhok ID</th><th>Legacy ref</th><th>Status</th><th>Attempts</th><th>Last error</th></tr></thead>
-          <tbody>{st.rows.map((r) => <tr key={r.id} data-testid="sync-row"><td>{r.entityType}</td><td className="muted">{r.entityId.slice(0, 8)}</td><td>{r.legacyRef ?? '—'}</td><td><span className="chip">{r.status}</span></td><td>{r.attempts}</td><td className="muted">{r.lastError ?? ''}</td></tr>)}</tbody></table>
+          <tbody>{st.rows.map((r) => <tr key={r.id} data-testid="sync-row"><td>{r.entityType}</td><td className="muted">{r.entityId.slice(0, 8)}</td><td>{r.legacyRef ?? '—'}</td><td><Status v={r.status} /></td><td>{r.attempts}</td><td className="muted">{r.lastError ?? ''}</td></tr>)}</tbody></table>
       </section>}
       {rec && <section className="card" data-testid="recon"><h2>Reconciliation: {rec.checked} checked, {rec.mismatches} mismatch(es)</h2>
-        <table><tbody>{rec.rows.map((r) => <tr key={r.legacyRef}><td>{r.policyNumber}</td><td>{r.legacyRef}</td><td>Tk {r.shadowPremium} vs Tk {r.legacyPremium}</td><td><span className="chip">{r.match ? 'MATCH' : 'MISMATCH'}</span></td></tr>)}</tbody></table></section>}
+        <table><tbody>{rec.rows.map((r) => <tr key={r.legacyRef}><td>{r.policyNumber}</td><td>{r.legacyRef}</td><td>Tk {r.shadowPremium} vs Tk {r.legacyPremium}</td><td><Status v={r.match ? 'MATCH' : 'MISMATCH'} /></td></tr>)}</tbody></table></section>}
     </>
   );
 }

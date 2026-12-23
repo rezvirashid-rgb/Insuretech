@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { formatTaka } from '@rokkhok/shared';
 import { day, useDesk } from '@/lib/desk';
+import { Stat } from '@/components/ui';
 
 interface Overview { receivablePaisa: number; overduePaisa: number; lapsedPolicies: number; overdue: { policyId: string; number: string; seq: number; dueAt: string; amountPaisa: number; graceEndsAt: string }[] }
 interface Refund { id: string; number: string; amountPaisa: number; status: string; makerUserId: string | null; createdAt: string }
@@ -18,7 +19,7 @@ export default function BillingPage() {
   return (
     <>
       <section className="card"><h1>Billing and refunds</h1>{err && <p className="err" role="alert">{err}</p>}{msg && <p role="status">{msg}</p>}
-        {o && <div className="row" data-testid="billing-metrics"><span className="chip">Still to receive {formatTaka(o.receivablePaisa)}</span><span className="chip">Overdue {formatTaka(o.overduePaisa)}</span><span className="chip">Lapsed policies {o.lapsedPolicies}</span></div>}
+        {o && <div className="stats" data-testid="billing-metrics"><Stat label="Still to receive" value={formatTaka(o.receivablePaisa)} /><Stat label="Overdue" value={formatTaka(o.overduePaisa)} tone={o.overduePaisa ? 'warn' : ''} /><Stat label="Lapsed policies" value={o.lapsedPolicies} /></div>}
         {can('FINANCE_MAKER', 'INSURER_ADMIN') && <p><button disabled={busy} data-testid="run-billing" onClick={() => void act(async () => setRan(await post<Ran>('/v1/tenant/billing/run')), 'The daily billing job has run.')}>Run the daily billing job</button> <span className="muted">Sends reminders, then ends cover that is unpaid after the grace days.</span></p>}
         {ran && <p role="status" data-testid="billing-ran">{ran.checked} checked · {ran.reminded} reminded · {ran.overdue} overdue · {ran.lapsed} lapsed · {ran.offersExpired} change offers expired</p>}</section>
       <section className="card"><h2>Overdue instalments</h2><div className="scroll"><table><thead><tr><th>Policy</th><th>Instalment</th><th>Was due</th><th>Amount</th><th>Cover ends if unpaid</th></tr></thead><tbody>{o?.overdue.map((x) => <tr key={x.policyId + x.seq} data-testid="overdue-row"><td>{x.number}</td><td>{x.seq}</td><td>{day(x.dueAt)}</td><td className="num">{formatTaka(x.amountPaisa)}</td><td>{day(x.graceEndsAt)}</td></tr>)}</tbody></table></div>{o?.overdue.length === 0 && <p className="muted">Nothing is overdue.</p>}</section>

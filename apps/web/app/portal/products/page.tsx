@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { formatTaka } from '@rokkhok/shared';
 import { api, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/session';
+import { Status, Words } from '@/components/ui';
 
 interface VerSummary { id: string; versionNo: number; status: string; name: { en: string; bn?: string } }
 interface Prod { id: string; code: string; line: string; versions: VerSummary[] }
@@ -64,15 +65,15 @@ export default function Products() {
         <table>
           <thead><tr><th>Code</th><th>Line</th><th>Versions</th></tr></thead>
           <tbody>{prods.map((p) => (
-            <tr key={p.id}><td>{p.code}</td><td>{p.line}</td>
-              <td>{p.versions.map((v) => <button key={v.id} style={{ margin: '0 .25rem .25rem 0', padding: '.2rem .5rem' }} onClick={() => void open(v.id)} data-testid={`ver-${p.code}-${v.versionNo}`}>v{v.versionNo} · {v.status}</button>)}</td></tr>
+            <tr key={p.id}><td>{p.code}</td><td><Words v={p.line} /></td>
+              <td>{p.versions.map((v) => <button key={v.id} style={{ margin: '0 .35rem .35rem 0' }} onClick={() => void open(v.id)} data-testid={`ver-${p.code}-${v.versionNo}`}>v{v.versionNo} · <Words v={v.status} /></button>)}</td></tr>
           ))}</tbody>
         </table>
       </section>
 
       {sel && (
         <section className="card" data-testid="detail">
-          <h2>{sel.definition.name.en} · v{sel.versionNo} <span className="chip">{sel.status}</span></h2>
+          <h2>{sel.definition.name.en} · v{sel.versionNo} <Status v={sel.status} /></h2>
           <p className="muted">{sel.changeNote}{sel.reviewNote ? ` · review: ${sel.reviewNote}` : ''}</p>
 
           <div className="row">
@@ -107,7 +108,7 @@ export default function Products() {
             {sel.baseVersionId && <button onClick={() => void api<{ changes: { path: string; kind: string }[] }>(`/v1/tenant/product-versions/${sel.id}/diff`, { token }).then((d) => setDiff(d.changes)).catch(fail)}>Diff vs base</button>}
           </div>
           {run && <p role="status" data-testid="test-result">{run.passed}/{run.total} passed{run.results.filter((r) => !r.passed).map((r) => <span key={r.name} className="err"> · {r.name}: {r.failures.join('; ')}</span>)}</p>}
-          {diff && <ul data-testid="diff">{diff.map((d, i) => <li key={i}><span className="chip">{d.kind}</span> {d.path}</li>)}{diff.length === 0 && <li>No changes</li>}</ul>}
+          {diff && <ul data-testid="diff">{diff.map((d, i) => <li key={i}><Status v={d.kind} /> {d.path}</li>)}{diff.length === 0 && <li>No changes</li>}</ul>}
 
           <h3>Preview quote</h3>
           <textarea aria-label="Preview input" rows={2} style={{ width: '100%', fontFamily: 'monospace' }} value={preview} onChange={(e) => setPreview(e.target.value)} />

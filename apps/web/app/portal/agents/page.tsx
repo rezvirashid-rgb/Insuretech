@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { formatTaka } from '@rokkhok/shared';
 import { api, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/session';
+import { Status, Words, words } from '@/components/ui';
 
 interface Card { id: string; code: string; name: string; nameBn: string; department: string; job: string; release: string; status: string; level: number; maxLevel: number; limitPaisa: number; supervisorRole: string; dailyBudgetMicroUsd: number; spentTodayMicroUsd: number; licenceExpiresAt: string | null; licenceExpired: boolean; signedBy: string | null; suspendedBy: string | null; suspendedReason: string | null; toolList: { name: string; description: string }[]; lastEval: { passed: number; total: number; provider: string } | null; record: { runs: number; failed: number; blocked: number; waitingApproval: number; checkedByPeople: number; unchangedByPeople: number; totalCostMicroUsd: number } }
 interface Action { id: string; agentCode: string; tool: string; status: string; blockReason: string | null; amountPaisa: number | null; subjectLabel: string; input: Record<string, any>; approverRoles: string[]; createdAt: string }
@@ -36,15 +37,15 @@ export default function Agents() {
       <section className="card"><h2>Waiting for approval ({inbox.length})</h2>
         {inbox.length === 0 && <p className="muted">Nothing is waiting.</p>}
         {inbox.map((a) => <div key={a.id} data-testid="approval"><p><strong>{a.agentCode}</strong> asks to use <code>{a.tool}</code> on {a.subjectLabel}: {wants(a)}</p>
-          {can(...a.approverRoles) ? <div className="row"><button className="primary" disabled={!why} data-testid="approve" onClick={() => void act(`actions/${a.id}/approve`, { note: reason }, 'Approved and carried out')}>Approve</button><button disabled={!why} onClick={() => void act(`actions/${a.id}/reject`, { note: reason }, 'Rejected')}>Reject</button></div> : <p className="muted">Needs one of: {a.approverRoles.join(', ')}</p>}</div>)}
+          {can(...a.approverRoles) ? <div className="row"><button className="primary" disabled={!why} data-testid="approve" onClick={() => void act(`actions/${a.id}/approve`, { note: reason }, 'Approved and carried out')}>Approve</button><button disabled={!why} onClick={() => void act(`actions/${a.id}/reject`, { note: reason }, 'Rejected')}>Reject</button></div> : <p className="muted">Needs one of: {a.approverRoles.map((r) => words(r)).join(', ')}</p>}</div>)}
       </section>
       {live.map((c) => <section className="card" key={c.id} data-testid={`agent-${c.code}`}>
-        <h2>{locale === 'bn' ? c.nameBn : c.name} <span className="chip" data-testid="agent-status">{c.licenceExpired ? 'LICENCE EXPIRED' : c.status}</span></h2><p>{c.job}</p>
+        <h2>{locale === 'bn' ? c.nameBn : c.name} <Status v={c.licenceExpired ? 'LICENCE EXPIRED' : c.status} data-testid="agent-status" /></h2><p>{c.job}</p>
         <table><tbody>
           <tr><th>Level</th><td>L{c.level}: {LEVEL[c.level]} <span className="muted">(may reach L{c.maxLevel})</span></td></tr>
           <tr><th>Money limit per action</th><td>{c.limitPaisa ? formatTaka(c.limitPaisa) : 'None: handles no money'}</td></tr>
           <tr><th>Tools</th><td>{c.toolList.map((x) => <div key={x.name}><code>{x.name}</code> <span className="muted">{x.description}</span></div>)}</td></tr>
-          <tr><th>Supervisor</th><td>{c.supervisorRole}</td></tr>
+          <tr><th>Supervisor</th><td><Words v={c.supervisorRole} /></td></tr>
           <tr><th>Licence</th><td>Signed by {c.signedBy ?? '—'}, ends {c.licenceExpiresAt?.slice(0, 10) ?? '—'}</td></tr>
           <tr><th>AI budget today</th><td>{usd(c.spentTodayMicroUsd)} of {usd(c.dailyBudgetMicroUsd)}</td></tr>
           <tr><th>Record</th><td data-testid="agent-record">{c.record.runs} runs, {c.record.failed} failed, {c.record.blocked} blocked{c.record.checkedByPeople > 0 && `; people kept ${c.record.unchangedByPeople} of ${c.record.checkedByPeople} drafts unchanged`}</td></tr>
@@ -55,7 +56,7 @@ export default function Agents() {
           {c.status === 'SUSPENDED' && can('EXECUTIVE') && <button className="primary" disabled={!why} data-testid="resume" onClick={() => void act(`${c.code}/resume`, { reason }, `${c.name} is working again`)}>Resume</button>}
           {can('EXECUTIVE', 'COMPLIANCE') && <button data-testid="evaluate" onClick={() => void act(`${c.code}/evaluate`, {}, 'Test set finished')}>Run test set (free)</button>}</div>
       </section>)}
-      <section className="card"><h2>Recent runs</h2><table><thead><tr><th>Time</th><th>Agent</th><th>Result</th><th>Confidence</th><th>Cost</th></tr></thead><tbody>{runs.map((r) => <tr key={r.id} data-testid="run-row"><td>{r.createdAt.slice(0, 16).replace('T', ' ')}</td><td>{r.agentCode}</td><td>{r.status}{r.blockReason && ` (${r.blockReason})`}</td><td>{r.confidence === null ? '—' : `${Math.round(r.confidence * 100)}%`}</td><td>{usd(r.costMicroUsd)}</td></tr>)}</tbody></table>
+      <section className="card"><h2>Recent runs</h2><table><thead><tr><th>Time</th><th>Agent</th><th>Result</th><th>Confidence</th><th>Cost</th></tr></thead><tbody>{runs.map((r) => <tr key={r.id} data-testid="run-row"><td>{r.createdAt.slice(0, 16).replace('T', ' ')}</td><td>{r.agentCode}</td><td><Status v={r.status} />{r.blockReason && ` (${r.blockReason})`}</td><td>{r.confidence === null ? '—' : `${Math.round(r.confidence * 100)}%`}</td><td>{usd(r.costMicroUsd)}</td></tr>)}</tbody></table>
         {blocked.length > 0 && <><h3>Blocked attempts</h3>{blocked.map((b) => <p key={b.id} data-testid="blocked">{b.agentCode} tried <code>{b.tool}</code>{b.amountPaisa !== null && ` for ${formatTaka(b.amountPaisa)}`}: {b.blockReason}</p>)}</>}</section>
       <section className="card"><h2>Planned AI staff ({later.length})</h2><table><tbody>{later.map((c) => <tr key={c.id} data-testid="planned"><td>{c.release}</td><td>{locale === 'bn' ? c.nameBn : c.name}</td><td className="muted">{c.job}</td></tr>)}</tbody></table></section>
     </>

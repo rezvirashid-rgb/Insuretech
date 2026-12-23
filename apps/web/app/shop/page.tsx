@@ -1,4 +1,5 @@
 'use client';
+import { Check } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -7,6 +8,7 @@ import { api, ApiError } from '@/lib/api';
 import { Talk } from '@/components/Talk';
 import { CoverQuestion } from '../policies/cover-question';
 import { useApp } from '@/lib/session';
+import { words } from '@/components/ui';
 
 interface L10n { en: string; bn?: string }
 interface Field { key: string; label: L10n; type: 'integer' | 'number' | 'money' | 'enum' | 'boolean'; required: boolean; min?: number; max?: number; options?: { value: string; label: L10n }[]; default?: string | number | boolean; help?: L10n }
@@ -64,13 +66,13 @@ export default function Shop() {
         <div className="grid" style={{ marginTop: '.5rem' }}>
           {fields.map((f) => (
             <div key={f.key}>
-              <label htmlFor={`f-${f.key}`}>{l(f.label)}{f.type === 'money' ? ' (Tk)' : ''}</label>
+              {f.type !== 'boolean' && <label htmlFor={`f-${f.key}`}>{l(f.label)}{f.type === 'money' ? ' (Tk)' : ''}</label>}
               {f.type === 'enum' ? (
                 <select id={`f-${f.key}`} value={String(values[f.key] ?? '')} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}>
                   <option value="">—</option>{f.options?.map((o) => <option key={o.value} value={o.value}>{l(o.label)}</option>)}
                 </select>
               ) : f.type === 'boolean' ? (
-                <input id={`f-${f.key}`} type="checkbox" style={{ width: 'auto' }} checked={!!values[f.key]} onChange={(e) => setValues({ ...values, [f.key]: e.target.checked })} />
+                <label className="check" htmlFor={`f-${f.key}`}><input id={`f-${f.key}`} type="checkbox" checked={!!values[f.key]} onChange={(e) => setValues({ ...values, [f.key]: e.target.checked })} />{l(f.label)}</label>
               ) : (
                 <input id={`f-${f.key}`} inputMode="numeric" value={String(values[f.key] ?? '')} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
               )}
@@ -78,7 +80,7 @@ export default function Shop() {
             </div>
           ))}
         </div>
-        <div className="row" style={{ marginTop: '.75rem' }}>
+        <div className="row" style={{ marginTop: '1rem' }}>
           <button className="primary" onClick={() => void submit()}>{locale === 'bn' ? 'কোট দেখুন' : 'Get quotes'}</button>
         </div>
         {error && <p className="err" role="alert">{error}</p>}
@@ -88,25 +90,24 @@ export default function Shop() {
       <Talk agent="adviser" token={session.accessToken} bn={locale === 'bn'} title={locale === 'bn' ? 'এআই সহকারী' : 'AI assistant'} label="Ask the assistant" hint={locale === 'bn' ? 'যেমন: স্বাস্থ্য বীমা ৩৫ বছর' : 'e.g. health insurance, 35 years old'}
         extra={(m) => Array.isArray(m.data.quotes) && m.data.quotes.length > 0 && <div className="row" style={{ marginTop: '.4rem' }}>{(m.data.quotes as { quoteId: string; productName: string }[]).map((q, i) => <Link key={q.quoteId} className="chip" href={`/buy/${q.quoteId}`}>{locale === 'bn' ? 'কিনুন' : 'Buy'} {i + 1}: {q.productName}</Link>)}</div>} />
       {results && shown.length === 0 && <p className="muted" role="status">{locale === 'bn' ? 'কোনো পণ্য পাওয়া যায়নি।' : 'No matching products.'}</p>}
-      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(300px,1fr))' }}>
+      <div className="cards">
         {shown.map((r) => (
           <article className="card" key={r.quoteId} data-testid={`quote-${r.productCode}`}>
             <div className="muted">{locale === 'bn' && r.insurer.nameBn ? r.insurer.nameBn : r.insurer.name}</div>
             <h2>{l(r.name)} {r.takaful && <span className="chip">Takaful</span>}</h2>
             {r.status === 'OK' && r.premium ? (
               <>
-                <div style={{ fontSize: '1.6rem', fontWeight: 700 }} data-testid="premium">{formatTaka(r.premium.total, locale)}</div>
-                <table><tbody>{r.premium.breakdown.map((b) => <tr key={b.id}><td>{l(b.label)}</td><td style={{ textAlign: 'right' }}>{formatTaka(b.amount, locale)}</td></tr>)}</tbody></table>
-                {r.underwriting?.decision !== 'ACCEPT' && r.underwriting && <p className="muted" role="note">⚠ {r.underwriting.decision}: {l(r.underwriting.reason ?? undefined)}</p>}
-                <h3 style={{ fontSize: '.9rem' }}>{locale === 'bn' ? 'কভারেজ' : 'Cover'}</h3>
-                <ul>{r.coverages.map((c) => <li key={c.code}>{l(c.name)}{c.limit ? ` — ${formatTaka(c.limit, locale)}` : ''}{c.waitingDays ? ` (${c.waitingDays}d wait)` : ''}</li>)}</ul>
-                <Link className="navlink" href={`/buy/${r.quoteId}`} data-testid={`buy-${r.productCode}`} style={{ display: 'inline-block', margin: '.5rem 0', padding: '.45rem .9rem', background: 'var(--brand)', color: '#fff', borderRadius: 8, textDecoration: 'none' }}>{locale === 'bn' ? 'কিনুন' : 'Buy'}</Link>
-                <a href={`/wording/quote/${r.quoteId}`} data-testid={`wording-${r.productCode}`} style={{ marginLeft: '.75rem' }}>{locale === 'bn' ? 'পুরো শর্ত পড়ুন' : 'Read the full policy'}</a>
+                <div className="price" data-testid="premium">{formatTaka(r.premium.total, locale)}</div>
+                {r.underwriting?.decision !== 'ACCEPT' && r.underwriting && <p role="note">{words(r.underwriting.decision)}: {l(r.underwriting.reason ?? undefined)}</p>}
+                <ul className="ticks" aria-label={locale === 'bn' ? 'কভারেজ' : 'Cover'}>{r.coverages.map((c) => <li key={c.code}><Check className="icon" aria-hidden="true" /><span>{l(c.name)}{c.limit ? `, ${formatTaka(c.limit, locale)}` : ''}{c.waitingDays ? <small>{locale === 'bn' ? `${c.waitingDays.toLocaleString('bn-BD')} দিন পর থেকে` : `Starts after ${c.waitingDays} days`}</small> : null}</span></li>)}</ul>
+                <div className="row" style={{ margin: '1rem 0 .75rem' }}><Link className="btn primary" href={`/buy/${r.quoteId}`} data-testid={`buy-${r.productCode}`}>{locale === 'bn' ? 'কিনুন' : 'Buy'}</Link>
+                  <a href={`/wording/quote/${r.quoteId}`} data-testid={`wording-${r.productCode}`}>{locale === 'bn' ? 'পুরো শর্ত পড়ুন' : 'Read the full policy'}</a></div>
+                <details><summary>{locale === 'bn' ? 'দাম কীভাবে হলো' : 'How the price is made up'}</summary><table><tbody>{r.premium.breakdown.map((b) => <tr key={b.id}><td>{l(b.label)}</td><td className="num">{formatTaka(b.amount, locale)}</td></tr>)}</tbody></table></details>
                 <CoverQuestion quoteId={r.quoteId} token={session.accessToken} locale={locale} />
                 {r.exclusions.length > 0 && <details><summary>{locale === 'bn' ? 'বহির্ভূত' : 'Exclusions'}</summary><ul>{r.exclusions.map((x) => <li key={x.code}>{l(x.text)}</li>)}</ul></details>}
               </>
             ) : (
-              <p className="muted">{r.status === 'INELIGIBLE' ? r.violations.map((v) => l(v.message)).join('; ') : r.status}</p>
+              <p className="muted">{r.status === 'INELIGIBLE' ? r.violations.map((v) => l(v.message)).join('; ') : words(r.status)}</p>
             )}
           </article>
         ))}

@@ -22,7 +22,7 @@ const call = async (path, { token, body, method } = {}) => {
     await pg.goto(WEB + '/portal/hospital');
     await pg.fill('#card', pol.ecardToken); await pg.click('text=Check eligibility');
     await pg.waitForSelector('[data-testid="elig"]');
-    assert.match(await pg.locator('[data-testid="elig"]').innerText(), /ELIGIBLE/);
+    assert.match(await pg.locator('[data-testid="elig"]').innerText(), / Eligible/);
     log('Hospital desk: QR/e-card eligibility check passed');
     await pg.click('text=Request pre-authorisation'); await pg.waitForSelector('text=Pre-authorisation requested');
     await pg.context().close();
@@ -38,7 +38,7 @@ const call = async (path, { token, body, method } = {}) => {
     pg = await as('01700000006'); await pg.goto(WEB + '/portal/claims');
     await pg.click('[data-testid="open-claim"]'); await pg.waitForSelector('[data-testid="claim-detail"]');
     await pg.click('[data-testid="approve"]'); await pg.waitForSelector('text=Approval recorded');
-    await pg.waitForFunction(() => document.querySelector('[data-testid="claim-status"]')?.textContent === 'APPROVED', null, { timeout: 10000 });
+    await pg.waitForFunction(() => document.querySelector('[data-testid="claim-status"]')?.textContent === 'Approved', null, { timeout: 10000 });
     log('Manager approved the claim within authority');
     await pg.context().close();
     pg = await as('01700000007'); await pg.goto(WEB + '/portal/claims');
