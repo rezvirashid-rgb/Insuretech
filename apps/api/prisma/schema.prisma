@@ -1800,3 +1800,40 @@ model CustomerArea {
 
   @@map("customer_area")
 }
+
+model PhoneCall {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  fromNumber     String   @map("from_number")
+  userId         String?  @map("user_id") @db.Uuid
+  status         String
+  state          Json     @default("{}")
+  turns          Json     @default("[]")
+  callBackReason String?  @map("call_back_reason")
+  createdAt      DateTime @map("created_at")
+  updatedAt      DateTime @map("updated_at")
+
+  @@index([tenantId, status, createdAt])
+  @@map("phone_call")
+}
+
+model RewardClaim {
+  id               String    @id @default(uuid()) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  partyId          String    @map("party_id") @db.Uuid
+  action           String
+  year             Int
+  proof            String
+  status           String
+  amountPaisa      BigInt?   @map("amount_paisa")
+  note             String?
+  decidedByUserId  String?   @map("decided_by_user_id") @db.Uuid
+  releasedByUserId String?   @map("released_by_user_id") @db.Uuid
+  decidedAt        DateTime? @map("decided_at")
+  paidAt           DateTime? @map("paid_at")
+  providerRef      String?   @map("provider_ref")
+  createdAt        DateTime  @map("created_at")
+
+  @@unique([partyId, action, year])
+  @@map("reward_claim")
+}

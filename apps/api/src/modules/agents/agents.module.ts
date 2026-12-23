@@ -27,13 +27,17 @@ import { ReservingService } from './reserving.service';
 import { WatcherService } from './watcher.service';
 import { AgentRuntime } from './runtime.service';
 import { ToolRegistry } from './tools';
+import { SpeechPort } from '../../adapters/speech/speech.port';
+import { MockSpeechAdapter } from '../../adapters/speech/mock-speech.adapter';
+import { DemoPhoneController, PhoneController } from './voice/voice.controller';
+import { VoiceService } from './voice/voice.service';
 
 @Module({
   imports: [ClaimsModule, ProductsModule, FinanceModule, ReinsuranceModule, ComplianceModule],
-  controllers: [AgentsController, BillReadingController, CoverQuestionController, QuoteQuestionController, AssistantController, ConversationController, InboxController, HospitalAdmissionController, BackOfficeController],
+  controllers: [AgentsController, BillReadingController, CoverQuestionController, QuoteQuestionController, AssistantController, ConversationController, InboxController, HospitalAdmissionController, BackOfficeController, DemoPhoneController, PhoneController],
   providers: [{ provide: AiPort, useFactory: () => createAi(process.env) }, ToolRegistry, AgentRuntime, AgentsService, DocumentReaderService, PolicyExplainerService,
     AdviserDesk, ConciergeDesk, PartnerDesk, ConversationService, AssistantService, AdmissionService, ExaminerService,
-    NoteWriter, AccountantService, ReservingService, DesignerService, WatcherService, ChallengerService],
+    { provide: SpeechPort, useClass: MockSpeechAdapter }, VoiceService, NoteWriter, AccountantService, ReservingService, DesignerService, WatcherService, ChallengerService],
   exports: [AgentRuntime, ChallengerService],
 })
 export class AgentsModule {}

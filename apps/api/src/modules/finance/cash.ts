@@ -19,7 +19,8 @@ export async function cashEntries(tx: Tx, ids?: string[], openOnly = false): Pro
     LEFT JOIN disbursement d ON d.id = e.source_id AND e.source_type = 'disbursement'
     LEFT JOIN reinsurer_statement r ON r.id = e.source_id AND e.source_type = 'reinsurer_statement'
     LEFT JOIN climate_help h ON h.id = e.source_id AND e.source_type = 'climate_help'
-    LEFT JOIN payout_try pt ON pt.reference = coalesce(o.provider_ref, d.provider_ref, h.provider_ref)
+    LEFT JOIN reward_claim rw ON rw.id = e.source_id AND e.source_type = 'reward_claim'
+    LEFT JOIN payout_try pt ON pt.reference = coalesce(o.provider_ref, d.provider_ref, h.provider_ref, rw.provider_ref)
     LEFT JOIN policy p ON p.id = e.policy_id
     LEFT JOIN bank_match m ON m.ledger_entry_id = e.id
     WHERE (${ids === undefined} OR e.id = ANY(${ids ?? []}::uuid[])) AND (NOT ${openOnly} OR m.id IS NULL) ORDER BY e.seq`;

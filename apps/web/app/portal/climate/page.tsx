@@ -6,6 +6,7 @@ import { Levels } from '@/components/chart';
 import { level } from '@/components/climate';
 import { Rules } from '@/components/rules';
 import { Events, HelpDesk } from '@/components/events';
+import { RewardDesk } from '@/components/rewards';
 
 interface L { en: string; bn?: string }
 interface Pt { at: string; value: number }
@@ -36,6 +37,7 @@ export default function ClimatePage() {
       </section>
       <Events onChange={() => void run(load)} />
       {can('CLAIMS_OFFICER', 'CLAIMS_MANAGER', 'FINANCE_MAKER', 'FINANCE_CHECKER', 'COMPLIANCE', 'EXECUTIVE') && <HelpDesk />}
+      <RewardDesk />
       {v && areas.length === 0 && <section className="card"><p>No climate product is on sale.</p></section>}
       {sel && <section className="card">
         <div className="seg" role="group" aria-label="Area">{areas.map(({ a }) => <button key={a.station} className={a.station === sel.a.station ? 'on' : ''} aria-pressed={a.station === sel.a.station} data-testid={`area-${a.code}`} onClick={() => setPick(a.station)}>{a.name.en}</button>)}</div>
@@ -46,7 +48,7 @@ export default function ClimatePage() {
         <Levels testid="levels" title={sel.p.danger === 'FLOOD' ? 'River level, last 30 days' : 'Shaking, last 30 days'} line={sel.a.line} lineName="Line" say={say} curves={[{ name: 'Measured', points: sel.a.measured }, ...(sel.a.forecast.length ? [{ name: 'Forecast, highest in the next 5 days', points: sel.a.forecast }] : [])]} />
         <details><summary>Latest value from each source</summary><div className="scroll"><table><thead><tr><th>What</th><th>Source</th><th className="num">Value</th><th>When</th></tr></thead><tbody>{sel.a.latest.map((r) => <tr key={`${r.metric}${r.kind}${r.source}`}><td>{METRIC[r.metric]}{r.kind === 'FORECAST' ? ', forecast' : ''}</td><td>{r.source}</td><td className="num">{val(r)}{r.doubtful ? ' (doubtful)' : ''}</td><td>{new Date(r.at).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td></tr>)}</tbody></table></div></details>
       </section>}
-      {can('FINANCE_MAKER', 'FINANCE_CHECKER', 'COMPLIANCE', 'EXECUTIVE') && <Rules keys={['CLIMATE_CEILINGS', 'QUAKE_PLAN', 'HELP_FUND']} onChange={() => void run(load)} />}
+      {can('FINANCE_MAKER', 'FINANCE_CHECKER', 'COMPLIANCE', 'EXECUTIVE') && <Rules keys={['CLIMATE_CEILINGS', 'QUAKE_PLAN', 'HELP_FUND', 'REWARDS']} onChange={() => void run(load)} />}
     </>
   );
 }

@@ -230,7 +230,7 @@ describe('licence cards: suspend, limits, budget', () => {
     await card({ provider: 'another-model', passed: 20, total: 20 }); await http.patch(DOC).set(ceo).send({ level: 3, reason: 'score of another model' }).expect(422);
     await card({ provider: ev.provider, passed: ev.passed, total: ev.total });
     await http.patch(DOC).set(ceo).send({ level: 3, reason: 'Passed its test set' }).expect(200); await http.patch(DOC).set(ceo).send({ level: 2, reason: 'Back to approvals' }).expect(200);
-    await http.patch('/v1/tenant/agents/voice_guide').set(ceo).send({ level: 1, reason: 'too early' }).expect(409);
+    await http.patch('/v1/tenant/agents/retention').set(ceo).send({ level: 1, reason: 'too early' }).expect(409);
     const own = await prisma.withTenant(IDS.tenantBeta, (tx) => tx.agentRun.count({ where: { tenantId: A } })); expect(own).toBe(0);
     const lic = await prisma.withTenant(A, (tx) => tx.decision.count({ where: { kind: 'AGENT_LICENCE', actorType: 'PERSON' } })); expect(lic).toBeGreaterThanOrEqual(6);
   });

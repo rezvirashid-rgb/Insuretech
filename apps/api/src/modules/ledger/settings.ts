@@ -44,6 +44,9 @@ export const eventCoverSchema = z.object({
   reinsurers: z.array(z.object({ code, name: z.string().min(2).max(120), shareBps: bps })).min(1).max(12),
 }).strict().refine((c) => c.reinsurers.reduce((s, r) => s + r.shareBps, 0) === 10000, 'The reinsurers’ shares must add up to 100%');
 
+/** Small payments for lowering a risk (ADR-027). Off until counsel agrees and two people switch them on. */
+export const rewardsSchema = z.object({ on: z.boolean(), perRewardPaisa: paisa, perYearPaisa: paisa }).strict();
+
 export const climateCeilingsSchema = z.object({ perAreaPaisa: paisa, perFloodPaisa: paisa, perQuakePaisa: paisa }).strict()
   .refine((c) => c.perAreaPaisa <= c.perFloodPaisa && c.perAreaPaisa <= c.perQuakePaisa, 'One area cannot lose more than the whole event');
 
@@ -64,6 +67,7 @@ export const SETTINGS = {
   WALLET_LIMITS: walletLimitsSchema,
   CLIMATE_CEILINGS: climateCeilingsSchema,
   EVENT_COVER: eventCoverSchema,
+  REWARDS: rewardsSchema,
   QUAKE_PLAN: quakePlanSchema,
   HELP_FUND: helpFundSchema,
 } as const;
@@ -88,6 +92,7 @@ export const STARTING_SETTINGS: { [K in SettingKey]: { value: SettingValue<K>; r
   WALLET_LIMITS: { value: { perPaymentPaisa: 50_000_00, perWalletDayPaisa: 100_000_00, perDayPaisa: 50_000_000_00 }, reason: 'Placeholder until the wallet contracts and Bangladesh Bank limits are confirmed' },
   CLIMATE_CEILINGS: { value: { perAreaPaisa: 60_000_000_00, perFloodPaisa: 100_000_000_00, perQuakePaisa: 100_000_000_00 }, reason: 'Placeholder until the cover above a limit is signed and the board accepts the loss we keep' },
   EVENT_COVER: { value: { name: 'Demo flood and quake cover above a limit', retentionPaisa: 2_00_00_000_00, limitPaisa: 8_00_00_000_00, monthlyPremiumPaisa: 1_00_000_00, acceptPaisa: 2_00_00_000_00, reinsurers: [{ code: 'DEMO_EVENT_RE', name: 'Demo Catastrophe Reinsurer', shareBps: 10000 }] }, reason: 'Placeholder until a reinsurance broker places the cover' },
+  REWARDS: { value: { on: false, perRewardPaisa: 100_00, perYearPaisa: 5_00_000_00 }, reason: 'Switched off until counsel confirms rewards are not a forbidden rebate' },
   QUAKE_PLAN: { value: { capPaisa: 1_00_00_000_00, until: '2028-12-31' }, reason: 'Placeholder until the board sets what may be paid before anyone looks' },
   HELP_FUND: { value: { perYearPaisa: 10_00_000_00, perFamilyPaisa: 3_000_00 }, reason: 'Placeholder until the board sets the yearly budget' },
   RETURN_LAYOUT: {

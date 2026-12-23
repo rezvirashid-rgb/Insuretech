@@ -1,5 +1,6 @@
 'use client';
 import { FloodQuestions } from '@/components/flood';
+import { MyRewards } from '@/components/rewards';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { formatTaka } from '@rokkhok/shared';
@@ -45,6 +46,7 @@ export default function MyClaims() {
         <div className="row"><button className="primary" data-testid="stay-yes" onClick={() => stay(c.id, true)}>{bn ? 'হ্যাঁ, এটি আমি' : 'Yes, that is me'}</button><button data-testid="stay-no" onClick={() => stay(c.id, false)}>{bn ? 'আমি নই' : 'Not me'}</button></div></section>)}
       {err && <p className="err" role="alert">{err}</p>}{msg && <p role="status">{msg}</p>}
       <FloodQuestions onChange={() => void load()} />
+      <MyRewards />
       <Talk agent="claim_concierge" token={token} bn={bn} refresh={bump} onChange={() => void load()} title={bn ? 'দাবি সহকারী' : 'Claim helper'} label={bn ? 'কী হয়েছে বলুন' : 'Tell us what happened'} hint={bn ? 'যেমন: গতকাল ডেঙ্গু নিয়ে ভর্তি হয়েছি' : 'e.g. I was in hospital with dengue yesterday'} />
       <section className="card"><h2>{bn ? 'দাবি' : 'Claims'}</h2>
         {claims.length === 0 && <p className="muted">{bn ? 'এখনও কোনো দাবি নেই।' : 'No claims yet.'}</p>}

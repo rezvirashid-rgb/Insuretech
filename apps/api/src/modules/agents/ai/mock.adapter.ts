@@ -83,6 +83,21 @@ export class MockAiAdapter extends AiPort {
     const next = (...want: (string | false)[]) => { const s = (want.filter(Boolean) as string[]).find((x) => steps.includes(x) && !c.done.includes(x)); return s ? out(s) : c.done.length ? out('FINISH') : out('UNCLEAR', 0.3); };
     const lone = t.trim().match(/^\D{0,12}(\d[\d,.]*)\s*(?:years?(?: old)?|cc|lakh|lac|crore|thousand|k|tk|taka|বছর|লাখ|হাজার|সিসি|টাকা)?\D{0,6}$/);
 
+    if (steps.includes('price')) {
+      pick('area', [[/char ?sonali|sonali|চর ?সোনালী|সোনালি/, 'CHAR_SONALI'], [/nodipur|নদীপুর/, 'NODIPUR']]);
+      pick('kind', [[/\bcar\b|bike|crash|accident|bumper|stolen|গাড়ি|গাড়ী|দুর্ঘটনা|এক্সিডেন্ট/, 'MOTOR'], [/hospital|admitted|surgery|operation|fever|dengue|typhoid|sick|হাসপাতাল|হাসপাতালে|ভর্তি|জ্বর|ডেঙ্গু|অপারেশন|বেমার/, 'HEALTH']]);
+      date();
+      put('amount', t.match(/(?:tk\.?|bdt|৳|taka)\s*[\d,]+|[\d.,]+\s*(?:lakh|thousand|taka|tk\b|লাখ|হাজার|টাকা)/));
+      const at = q.match(/(?:at|in) ((?:[A-Z][\w.]*\s?){1,4}(?:Hospital|Clinic))/), name = at ? q.match(at[1].trim()) : q.match(/[ঀ-৿]+(?: [ঀ-৿]+)? (?:হাসপাতালে|হাসপাতাল)/) ?? q.match(/(?:[A-Z][\w.]*\s){1,3}(?:Hospital|Clinic)/);
+      put('hospital', name);
+      put('what', t.match(/dengue(?: fever)?|typhoid|appendix(?: operation)?|fever|surgery|broken (?:leg|arm)|crash\w*|accident|ডেঙ্গু|জ্বর|অপারেশন|দুর্ঘটনা|এক্সিডেন্ট/));
+      const price = /price|cost|premium|how much is|দাম|কত খরচ|প্রিমিয়াম|দর কত/.test(t), buy = /\bbuy\b|i want (?:flood )?cover|কিনতে|কিনব|কিনমু|নিতে চাই/.test(t);
+      const covered = /covered|my cover|my policy|am i|কভার আছে|আমার পলিসি|আমার বীমা|কভার আছে কি/.test(t), money = /my money|where is|paid|payment|claim status|status|আমার টাকা|টাকা কই|টাকা কবে|টাকা কোথায়|দাবির অবস্থা/.test(t);
+      const claim = !money && !price && (fields.some((f) => f.key === 'what' || f.key === 'kind' || f.key === 'hospital') || /claim|দাবি|damaged|ক্ষতি/.test(t) || (c.asked.length > 0 && fields.some((f) => f.key !== 'area')));
+      if (c.asked[0] === 'area' && fields.some((f) => f.key === 'area')) return out(String(c.known.intent ?? 'price'));
+      if (c.asked.length === 1 && !fields.length && (asked === 'what' || asked === 'hospital') && t.length > 2 && !t.includes('…')) { put(asked, t.match(/.+/)); return out('open_claim'); }
+      return next(money && 'money', buy && 'buy', price && 'price', covered && 'covered', claim && 'open_claim');
+    }
     if (steps.includes('quote')) {
       pick('line', [[/health|hospital|medical|হেলথ|স্বাস্থ্য|হাসপাতাল|চিকিৎসা/, 'HEALTH'], [/motor(?!bike)|\bcar\b|vehicle|motorbike|motorcycle|\bbike\b|গাড়ি|মোটর/, 'MOTOR'], [/\blife\b|\bterm\b|জীবন|লাইফ/, 'LIFE']]);
       pick('plan', [[/bronze|cheapest|ব্রোঞ্জ/, 'BRONZE'], [/silver|সিলভার/, 'SILVER'], [/\bgold\b|গোল্ড/, 'GOLD']]);

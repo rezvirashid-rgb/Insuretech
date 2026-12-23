@@ -29,8 +29,9 @@ import { IdempotencyInterceptor } from './platform/idempotency/idempotency.inter
 import { OutboxModule } from './platform/outbox/outbox.module';
 import { PrismaModule } from './platform/prisma/prisma.module';
 
+import { RewardsModule } from './modules/rewards/rewards.module';
 @Module({
-  imports: [PrismaModule, HttpPlatformModule, AuditModule, OutboxModule, ClockModule, AdaptersModule, LedgerModule, AuthModule, PayoutsModule, ClimateModule, TenantModule, ProductsModule, PurchaseModule, ClaimsModule, AgentsModule, DistributionModule, IntegrationModule, PartnerModule, ReinsuranceModule, FinanceModule, ComplianceModule, NightModule, TwinModule, DemoModule],
+  imports: [PrismaModule, HttpPlatformModule, AuditModule, OutboxModule, ClockModule, AdaptersModule, LedgerModule, AuthModule, PayoutsModule, ClimateModule, RewardsModule, TenantModule, ProductsModule, PurchaseModule, ClaimsModule, AgentsModule, DistributionModule, IntegrationModule, PartnerModule, ReinsuranceModule, FinanceModule, ComplianceModule, NightModule, TwinModule, DemoModule],
   controllers: [HealthController],
   providers: [
     { provide: APP_GUARD, useClass: AuthGuard },

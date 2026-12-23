@@ -69,3 +69,20 @@ export const PARTNER: DeskSpec = {
     { key: 'visitDate', about: 'Date for the surveyor visit', type: 'date', future: true },
   ],
 };
+/** The phone line. Areas are chosen by name; numbers that matter are typed on the keypad. */
+export const VOICE: DeskSpec = {
+  code: 'voice_guide',
+  steps: [
+    { name: 'price', when: 'They ask what flood cover costs' },
+    { name: 'covered', when: 'They ask what cover they have or whether something is covered' },
+    { name: 'open_claim', when: 'They describe an illness, hospital stay, accident or damage, or want to make a claim' },
+    { name: 'money', when: 'They ask where their money is, or about a claim or payment' },
+    { name: 'buy', when: 'They want to buy cover' },
+  ],
+  fields: [
+    { key: 'area', about: 'River area', type: 'choice', options: [{ value: 'CHAR_SONALI', label: 'Char Sonali' }, { value: 'NODIPUR', label: 'Nodipur' }] },
+    { key: 'kind', about: 'What the claim is for', type: 'choice', options: [{ value: 'HEALTH', label: 'Illness or hospital' }, { value: 'MOTOR', label: 'Vehicle accident, theft or damage' }] },
+    { key: 'what', about: 'What happened or the illness', type: 'text' }, { key: 'lossDate', about: 'Date of admission or accident', type: 'date' },
+    { key: 'hospital', about: 'Name of the hospital', type: 'text' }, { key: 'amount', about: 'Total of the hospital bill', type: 'money' },
+  ],
+};

@@ -4,7 +4,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService, type Tx } from '../../platform/prisma/prisma.service';
 import { ACCOUNTS as A } from './chart';
 
-export type EntryKind = 'PREMIUM_RECEIVED' | 'PREMIUM_BILLED' | 'INSTALMENT_RECEIVED' | 'PREMIUM_WRITTEN_OFF' | 'ENDORSEMENT_CREDIT' | 'REFUND_PAID' | 'HELP_GIVEN' | 'COMMISSION_ACCRUED' | 'COMMISSION_CLAWED_BACK'
+export type EntryKind = 'PREMIUM_RECEIVED' | 'PREMIUM_BILLED' | 'INSTALMENT_RECEIVED' | 'PREMIUM_WRITTEN_OFF' | 'ENDORSEMENT_CREDIT' | 'REFUND_PAID' | 'HELP_GIVEN' | 'REWARD_PAID' | 'COMMISSION_ACCRUED' | 'COMMISSION_CLAWED_BACK'
   | 'RESERVE_CHANGED' | 'CLAIM_APPROVED' | 'CLAIM_PAID' | 'REVERSAL'
   | 'MONTH_END_PREMIUM' | 'MONTH_END_COMMISSION' | 'MONTH_END_UNREPORTED' | 'MONTH_END_REINSURANCE' | 'YEAR_END' | 'JOURNAL' | 'RI_CEDED' | 'RI_SETTLED';
 /** Entries made by the close itself. Management figures of a year leave YEAR_END out: it only moves the result to equity. */
@@ -159,6 +159,7 @@ export class LedgerService {
     const n = (v: bigint | null | undefined) => Number(v ?? 0);
     const ceded = await tx.riCession.aggregate({ _sum: { premiumPaisa: true, commissionPaisa: true, incurredPaisa: true, paidPaisa: true } });
     const helped = Number((await tx.climateHelp.aggregate({ where: { status: 'PAID' }, _sum: { amountPaisa: true } }))._sum.amountPaisa ?? 0);
+    const rewarded = Number((await tx.rewardClaim.aggregate({ where: { status: 'PAID' }, _sum: { amountPaisa: true } }))._sum.amountPaisa ?? 0);
     const settled = await tx.reinsurerStatement.aggregate({ where: { status: 'SETTLED' }, _sum: { premiumPaisa: true, commissionPaisa: true, claimsPaisa: true, balancePaisa: true } });
     const journals = (await tx.journalRequest.findMany({ where: { status: 'POSTED' }, select: { lines: true } })).flatMap((j) => j.lines as unknown as { account: string; debitPaisa: number; creditPaisa: number }[]).filter((l) => l.account === A.CASH).reduce((s, l) => s + l.debitPaisa - l.creditPaisa, 0);
     const [c, st] = [ceded._sum, settled._sum];
@@ -166,7 +167,7 @@ export class LedgerService {
     const of = (kind: string, ...st: string[]) => owed.filter((o) => o.kind === kind && st.includes(o.status)).reduce((s, o) => s + n(o._sum.totalPaisa), 0);
     const row = (name: string, books: number, operations: number) => ({ name, booksPaisa: books, operationsPaisa: operations, ok: books === operations });
     return [
-      row('Cash = premiums received − refunds − claims paid − help given ± journals and reinsurers', bal.get(A.CASH) ?? 0, n(pay._sum.amountPaisa) - n(pay._sum.refundedPaisa) - released - helped - of('REFUND', 'PAID') + journals - n(st.balancePaisa)),
+      row('Cash = premiums received − refunds − claims paid − help and rewards ± journals and reinsurers', bal.get(A.CASH) ?? 0, n(pay._sum.amountPaisa) - n(pay._sum.refundedPaisa) - released - helped - rewarded - of('REFUND', 'PAID') + journals - n(st.balancePaisa)),
       row('Premium receivable = instalments still due', bal.get(A.PREMIUM_RECEIVABLE) ?? 0, of('PREMIUM', 'DUE')),
       row('Refunds payable = refunds not yet paid', -(bal.get(A.REFUNDS_PAYABLE) ?? 0), of('REFUND', 'DUE', 'PENDING_RELEASE', 'SENDING')),
       row('Claims reserve = case reserves of open claims', -(bal.get(A.CLAIMS_RESERVE) ?? 0), n(res._sum.changePaisa)),
