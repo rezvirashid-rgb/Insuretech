@@ -67,7 +67,7 @@ export default function MyClaims() {
       <section className="card"><h2>{bn ? 'অভিযোগ' : 'Complaints'}</h2>
         <div className="row"><select aria-label={bn ? 'দাবি' : 'Claim'} value={cClaim} onChange={(e) => setCClaim(e.target.value)}>{claims.map((c) => <option key={c.id} value={c.id}>{c.claimNo} ({words(c.status, bn)})</option>)}</select>
           <select aria-label={bn ? 'অভিযোগের ধরন' : 'Category'} value={cCat} onChange={(e) => setCCat(e.target.value)}>{CATEGORIES.map((c) => <option key={c} value={c}>{words(c, bn)}</option>)}</select>
-          <input aria-label={bn ? 'অভিযোগ' : 'Complaint'} style={{ flex: 1 }} value={cText} onChange={(e) => setCText(e.target.value)} /><button data-testid="complain" onClick={complain}>{bn ? 'অভিযোগ করুন' : 'Raise complaint'}</button></div>
+          <input aria-label={bn ? 'অভিযোগ' : 'Complaint'} style={{ flex: 1 }} value={cText} onChange={(e) => setCText(e.target.value)} /><button data-testid="complain" disabled={!claims.length} onClick={complain}>{bn ? 'অভিযোগ করুন' : 'Raise complaint'}</button></div>
         <table className="stack"><tbody>{cps.map((c) => <tr key={c.id} data-testid="my-complaint"><td><Words v={c.category} /></td><td>{c.description}</td><td><Status v={c.status}> · {bn ? `ধাপ ${c.level.toLocaleString('bn-BD')}` : `L${c.level}`}</Status></td><td className="muted">{bn ? 'উত্তরের শেষ সময়' : 'due'} {new Date(c.slaDueAt).toLocaleString(bn ? 'bn-BD' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</td></tr>)}</tbody></table>
       </section>
     </>
