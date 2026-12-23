@@ -48,9 +48,8 @@ describe('purchase → payment → issuance', () => {
   it('payment callbacks are idempotent, signature-checked and amount-checked', async () => {
     const again = (await complete(ref).expect(200)).body;
     expect(again.idempotent).toBe(true);
-    const count = await prisma.withSystem('t', (tx) => tx.policy.count({ where: { number: { not: null } } }));
-    const nums = await prisma.withSystem('t', (tx) => tx.receipt.count({ where: { paymentId: { not: undefined } } }));
-    expect(nums).toBeLessThanOrEqual(count);
+    const receipts = await prisma.withSystem('t', (tx) => tx.receipt.count({ where: { payment: { providerRef: ref } } }));
+    expect(receipts).toBe(1); // the repeated callback made no second receipt
     await http.post('/v1/payments/callbacks/BKASH').send({ providerRef: ref, status: 'SUCCESS', amount: 954500 }).set('x-signature', 'bad').expect(403);
     await http.post('/v1/payments/callbacks/BKASH').send({ providerRef: ref, status: 'SUCCESS', amount: 1 }).set('x-signature', sign(ref, 'SUCCESS', 1)).expect(422);
   });

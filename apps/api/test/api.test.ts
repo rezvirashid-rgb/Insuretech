@@ -148,9 +148,10 @@ describe('writes: validation, idempotency, audit and outbox', () => {
     const outbox = app.get(OutboxService);
     const seen: string[] = [];
     outbox.bus.on('PolicyholderCreated', (e: any) => seen.push(e.payload.linkId));
-    await outbox.dispatchPending();
-    expect(seen).toContain(first.body.id);
-    expect(await outbox.dispatchPending()).toBe(0); // not published twice
+    // One call sends a batch of at most 50, and earlier test files may have left more than that waiting.
+    while ((await outbox.dispatchPending()) > 0) { /* next batch */ }
+    expect(await outbox.dispatchPending()).toBe(0);
+    expect(seen.filter((id) => id === first.body.id)).toHaveLength(1); // published, and not twice
   });
 
   it('rejects invalid input and duplicate customer numbers', async () => {

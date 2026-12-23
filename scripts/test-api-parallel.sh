@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs the API tests as N shards side by side. Each shard has its own database, so they cannot affect each other.
 # Same tests as `pnpm --filter @rokkhok/api test`, only faster. Needs local Postgres with the standard dev roles.
+# The split is for speed only: run `pnpm test` on one database, as GitHub does, before a push. Some faults show only there.
 set -u
 N="${1:-3}"; cd "$(dirname "$0")/../apps/api"; export PGPASSWORD=rokkhok
 logs=$(mktemp -d); pids=()
