@@ -89,6 +89,8 @@ export class NightService implements OnModuleInit, OnModuleDestroy {
       put('CHECKS_FAIL', (await this.ledger.checksIn(tx)).filter((c) => !c.ok).length, '/portal/ledger');
       put('COMPLIANCE_OPEN', await tx.complianceFinding.count({ where: { resolvedAt: null } }), '/portal/returns');
       put('PAYOUTS_STUCK', await tx.payout.count({ where: { OR: [{ status: { in: ['FAILED', 'UNCLEAR'] } }, { status: 'READY', hold: { not: null } }] } }), '/portal/payouts');
+      put('EVENTS_WAITING', await tx.climateEvent.count({ where: { status: { not: 'SIGNED' } } }), '/portal/climate');
+      put('HELP_WAITING', await tx.climateHelp.count({ where: { status: { in: ['ASKED', 'GIVEN'] } } }), '/portal/climate');
       put('RIVERS_SILENT', await this.climate.silent(tx, tenantId, await this.clock.now(tenantId)), '/portal/climate');
       put('JOURNALS_WAITING', await tx.journalRequest.count({ where: { status: 'PROPOSED' } }), '/portal/bank');
       put('RULES_WAITING', await tx.datedSetting.count({ where: { status: 'PROPOSED' } }), '/portal/close');

@@ -1756,7 +1756,7 @@ model ClimateStop {
 model ClimateHelp {
   id String @id @default(uuid()) @db.Uuid
   tenantId String @db.Uuid @map("tenant_id")
-  partyId String @db.Uuid @map("party_id")
+  partyId String? @db.Uuid @map("party_id")
   coverId String @unique @db.Uuid @map("cover_id")
   area String
   story String
@@ -1767,6 +1767,10 @@ model ClimateHelp {
   note String?
   createdAt DateTime  @map("created_at")
 
+  releasedByUserId String? @map("released_by_user_id") @db.Uuid
+  releasedAt DateTime? @map("released_at")
+  providerRef String? @map("provider_ref")
+  paidAt DateTime? @map("paid_at")
   @@map("climate_help")
 }
 

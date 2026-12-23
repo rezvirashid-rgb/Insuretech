@@ -46,9 +46,13 @@ export class ClimateEventService implements OnModuleInit, OnModuleDestroy {
     if (this.busy) return; this.busy = true;
     try {
       const tenants = await this.prisma.withSystem('covered insurers', (tx) => tx.climateCover.findMany({ where: { status: 'ACTIVE' }, distinct: ['tenantId'], select: { tenantId: true } }));
-      for (const { tenantId } of tenants) try { await this.detect(tenantId); await this.settleAll(tenantId); } catch (e) { this.log.error(`${tenantId}: ${(e as Error).message}`); }
+      for (const { tenantId } of tenants) try { await this.detect(tenantId); await this.settleAll(tenantId); for (const f of this.reached) await f(tenantId); } catch (e) { this.log.error(`${tenantId}: ${(e as Error).message}`); }
     } finally { this.busy = false; }
   }
+
+  private reached: ((tenantId: string) => Promise<unknown>)[] = [];
+  /** Called for each insurer after events were opened and paid. */
+  afterRun(f: (tenantId: string) => Promise<unknown>) { this.reached.push(f); }
 
   private covered(tenantId: string, danger: string, area: string, at: Date) { return { tenantId, danger, area, status: 'ACTIVE', startsAt: { lte: at }, endsAt: { gt: at } }; }
 

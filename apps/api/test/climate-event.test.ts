@@ -116,3 +116,39 @@ describe('an earthquake', () => {
     expect((await w.get(UW, '/v1/tenant/climate/events')).plan.live).toBe(false); expect(await paymentsOf(south)).toEqual([]);
   }, 60_000);
 });
+
+describe('people the event touched', () => {
+  const { RAHIMA, CHECKER, HOSPITAL } = P;
+  it('asks a health customer in the flooded area once; yes opens a claim that their bill then fills', async () => {
+    const health = await w.buy(RAHIMA, { age: 34, plan: 'SILVER' });
+    await w.http.put('/v1/me/area').set(await w.as(RAHIMA)).send({ area: 'CHAR_SONALI' }).expect(200);
+    await level('RIVER_SONALI', 800, 'FORECAST'); await w.advance(0.25); await level('RIVER_SONALI', 800, 'FORECAST');
+    await events.run(); await events.run();
+    const mine = await w.get(RAHIMA, '/v1/me/climate'), ask = mine.asks.filter((a: any) => a.policyNumber === health.number);
+    expect(ask).toHaveLength(1);
+    const yes = await w.post(RAHIMA, `/v1/me/climate/asks/${ask[0].id}`, { damaged: true }, 200);
+    await expect(w.post(RAHIMA, `/v1/me/climate/asks/${ask[0].id}`, { damaged: false })).rejects.toThrow(/already/);
+    expect((await db((tx) => tx.claim.findUnique({ where: { id: yes.claimId } }))).status).toBe('INTIMATED');
+    const billed = await w.bill(health.id, 2000, w.day(-1));
+    expect(billed.id).toBe(yes.claimId);
+    expect(HOSPITAL).toBeDefined();
+  }, 60_000);
+  it('a covered family that got nothing can ask for help; one person decides, another releases, and the books agree', async () => {
+    const g = await coverList({ n: 3, from: 44000000, code: 'FLOOD_CASH', area: 'NODIPUR' });
+    const ask = (memberNo: string) => w.post(HR, '/v1/tenant/family-help', { policyId: g, memberNo, story: 'Our house was under water for four days' });
+    const h = await ask('E44000000'); await ask('E44000001');
+    await expect(ask('E44000000')).rejects.toThrow(/already asked/);
+    await expect(w.post(MANAGER, `/v1/tenant/climate/help/${h.id}/decide`, { give: true, amountPaisa: 900_000_00, note: 'Visited and confirmed the damage' })).rejects.toThrow(/at most/);
+    await expect(w.post(OFFICER, `/v1/tenant/climate/help/${h.id}/decide`, { give: true, amountPaisa: 100_00, note: 'Visited and confirmed the damage' })).rejects.toThrow(/403/);
+    await w.post(MANAGER, `/v1/tenant/climate/help/${h.id}/decide`, { give: true, amountPaisa: 2_000_00, note: 'Visited and confirmed the damage' }, 200);
+    await w.post(CHECKER, `/v1/tenant/climate/help/${h.id}/release`, {}, 200);
+    await send();
+    expect((await db((tx) => tx.climateHelp.findUnique({ where: { id: h.id } }))).status).toBe('PAID');
+    const list = await w.get(CHECKER, '/v1/tenant/climate/help'); expect(list.usedPaisa).toBeGreaterThanOrEqual(2_000_00);
+    await w.booksAgree();
+  }, 60_000);
+  it('a family that was paid cannot also ask for help', async () => {
+    const c = await db((tx) => tx.climatePayment.findFirst()), cover = await db((tx) => tx.climateCover.findUnique({ where: { id: c.coverId } }));
+    await expect(w.post(HR, '/v1/tenant/family-help', { policyId: cover.policyId, memberNo: cover.memberNo, story: 'Our house was under water for four days' })).rejects.toThrow(/been paid|not started/);
+  });
+});

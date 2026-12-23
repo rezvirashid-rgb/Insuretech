@@ -261,7 +261,9 @@ export class ClaimsService implements OnModuleInit {
     const pol = party && (await tx.policy.findFirst({ where: { id: b.policyId, partyId: party.id } }));
     if (!pol) throw new NotFoundException('Policy not found');
     if (pol.line !== 'HEALTH') throw new UnprocessableEntityException('Only health reimbursement is supported here');
-    return this.createClaim(tx, { a, cid, policyId: pol.id, kind: 'REIMBURSEMENT', lines: b.lines, statedTotalPaisa: b.statedTotalPaisa, diagnosis: b.diagnosis, lossDate: new Date(b.admissionDate), provider: b.hospitalName, now });
+    // A claim we opened after asking about a flood is waiting for exactly this bill.
+    const open = await tx.claim.findFirst({ where: { policyId: pol.id, kind: 'REIMBURSEMENT', status: 'INTIMATED', details: { path: ['foundBy'], not: Prisma.AnyNull } } });
+    return this.createClaim(tx, { openClaimId: open?.id, a, cid, policyId: pol.id, kind: 'REIMBURSEMENT', lines: b.lines, statedTotalPaisa: b.statedTotalPaisa, diagnosis: b.diagnosis, lossDate: new Date(b.admissionDate), provider: b.hospitalName, now });
   }
   async myClaims(a: AuthContext) {
     return this.prisma.withSystem('my claims', async (tx) => {
