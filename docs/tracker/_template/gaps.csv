@@ -1,0 +1,2 @@
+ID,Type,Module ID,Story ID,Gap,Impact,What closes it,Status,Blocks go-live,Owner role,Source
+GAP-001,Technical,XX,,No staging environment yet,Cannot go live,Set one up,Open,Yes,DevOps engineer,

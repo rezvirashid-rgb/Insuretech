@@ -1,0 +1,3 @@
+ID,Feature ID,Persona,User story,Acceptance criteria,Priority,Release,Status,Requirement source,Notes
+XX-MOD-01-S1,XX-MOD-01,Customer,"As a customer, I want to <action>, so that <benefit>.","- One checkable result per line
+- Include how it should fail",Must,R1,Not started,link or file of the requirement,

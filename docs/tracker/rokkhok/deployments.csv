@@ -1,0 +1,45 @@
+ID,Release,Environment,Status,Version,Date,Rollback,Notes
+DEP-001,POC-1,Development,Deployed,20578a1,2026-12-13,Not tested,Local demo inside the development sandbox
+DEP-002,POC-1,CI,Passed,20578a1,2026-12-13,,GitHub build-test check on this commit (read 2026-12-26)
+DEP-003,POC-1,Staging,Not deployed,20578a1,,Not tested,No staging environment exists
+DEP-004,POC-1,Production,Not deployed,20578a1,,Not tested,No production environment exists
+DEP-005,POC-2,Development,Deployed,1057a7f,2026-12-13,Not tested,Local demo inside the development sandbox
+DEP-006,POC-2,CI,Passed,1057a7f,2026-12-13,,GitHub build-test check on this commit (read 2026-12-26)
+DEP-007,POC-2,Staging,Not deployed,1057a7f,,Not tested,No staging environment exists
+DEP-008,POC-2,Production,Not deployed,1057a7f,,Not tested,No production environment exists
+DEP-009,POC-3,Development,Deployed,beed4de,2026-12-13,Not tested,Local demo inside the development sandbox
+DEP-010,POC-3,CI,Passed,beed4de,2026-12-13,,GitHub build-test check on this commit (read 2026-12-26)
+DEP-011,POC-3,Staging,Not deployed,beed4de,,Not tested,No staging environment exists
+DEP-012,POC-3,Production,Not deployed,beed4de,,Not tested,No production environment exists
+DEP-013,POC-4,Development,Deployed,b37b8e5,2026-12-13,Not tested,Local demo inside the development sandbox
+DEP-014,POC-4,CI,Passed,b37b8e5,2026-12-13,,GitHub build-test check on this commit (read 2026-12-26)
+DEP-015,POC-4,Staging,Not deployed,b37b8e5,,Not tested,No staging environment exists
+DEP-016,POC-4,Production,Not deployed,b37b8e5,,Not tested,No production environment exists
+DEP-017,POC-5,Development,Deployed,359ec3e,2026-12-13,Not tested,Local demo inside the development sandbox
+DEP-018,POC-5,CI,Passed,359ec3e,2026-12-13,,GitHub build-test check on this commit (read 2026-12-26)
+DEP-019,POC-5,Staging,Not deployed,359ec3e,,Not tested,No staging environment exists
+DEP-020,POC-5,Production,Not deployed,359ec3e,,Not tested,No production environment exists
+DEP-021,POC-6,Development,Deployed,8b81019,2026-12-13,Not tested,Local demo inside the development sandbox
+DEP-022,POC-6,CI,Passed,8b81019,2026-12-13,,GitHub build-test check on this commit (read 2026-12-26)
+DEP-023,POC-6,Staging,Not deployed,8b81019,,Not tested,No staging environment exists
+DEP-024,POC-6,Production,Not deployed,8b81019,,Not tested,No production environment exists
+DEP-025,POC-7,Development,Deployed,f0de219,2026-12-14,Not tested,Local demo inside the development sandbox
+DEP-026,POC-7,CI,Passed,f0de219,2026-12-14,,GitHub build-test check on this commit (read 2026-12-26)
+DEP-027,POC-7,Staging,Not deployed,f0de219,,Not tested,No staging environment exists
+DEP-028,POC-7,Production,Not deployed,f0de219,,Not tested,No production environment exists
+DEP-029,R1,Development,Deployed,0dc41b2,2026-12-22,Not tested,Local demo inside the development sandbox
+DEP-030,R1,CI,Passed,0dc41b2,2026-12-22,,GitHub build-test check on this commit (read 2026-12-26)
+DEP-031,R1,Staging,Not deployed,0dc41b2,,Not tested,No staging environment exists
+DEP-032,R1,Production,Not deployed,0dc41b2,,Not tested,No production environment exists
+DEP-033,R2,Development,Deployed,823d2ad,2026-12-23,Not tested,Local demo inside the development sandbox
+DEP-034,R2,CI,Passed,823d2ad,2026-12-23,,GitHub build-test check on this commit (read 2026-12-26)
+DEP-035,R2,Staging,Not deployed,823d2ad,,Not tested,No staging environment exists
+DEP-036,R2,Production,Not deployed,823d2ad,,Not tested,No production environment exists
+DEP-037,R3,Development,Deployed,6904bb1,2026-12-23,Not tested,Local demo inside the development sandbox
+DEP-038,R3,CI,Passed,6904bb1,2026-12-23,,GitHub build-test check on 6904bb1 (read 2026-12-26)
+DEP-039,R3,Staging,Not deployed,6904bb1,,Not tested,No staging environment exists
+DEP-040,R3,Production,Not deployed,6904bb1,,Not tested,No production environment exists
+DEP-041,R4,Development,Deployed,fc1977d,2026-12-23,Not tested,Local demo inside the development sandbox
+DEP-042,R4,CI,Passed,fc1977d,2026-12-23,,GitHub build-test check on this commit (read 2026-12-26)
+DEP-043,R4,Staging,Not deployed,fc1977d,,Not tested,No staging environment exists
+DEP-044,R4,Production,Not deployed,fc1977d,,Not tested,No production environment exists

@@ -1,0 +1,504 @@
+ID,Story ID,Steps,Expected result,Tester role,Result,Signed off by,Sign-off date
+UAT-001,RK-IAM-01-S1,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open the screen or API for this feature.
+3. Try to sign in with my mobile number and a one-time code.
+4. Try each check in the next column, including the ways it should fail.","- A code is sent and signs me in
+- A new number gets a new customer record with one Universal Customer ID
+- Numbers in any common Bangladeshi format are accepted; invalid ones are refused",Customer,Not started,,
+UAT-002,RK-IAM-01-S2,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open the screen or API for this feature.
+3. Try to have my account protected against code guessing.
+4. Try each check in the next column, including the ways it should fail.","- Five wrong codes lock the attempt, even if the sixth is right
+- Code requests are limited per number
+- Missing or altered tokens are refused
+- Reusing an old refresh token ends every session",Customer,Not started,,
+UAT-003,RK-IAM-02-S1,"1. Start from a fresh demo reset. Sign in as a insurer admin.
+2. Open the screen or API for this feature.
+3. Try to be sure no other insurer can read or change my data.
+4. Try each check in the next column, including the ways it should fail.","- The database itself refuses cross-insurer reads and writes, not only the application
+- With no insurer context nothing is visible
+- The same person can be a customer of two insurers without either seeing the other",Insurer admin,Not started,,
+UAT-004,RK-IAM-02-S2,"1. Start from a fresh demo reset. Sign in as a insurer admin.
+2. Open the screen or API for this feature.
+3. Try to give each member of staff only the actions of their role.
+4. Try each check in the next column, including the ways it should fail.","- Hospital and customer users cannot use insurer functions
+- A claims officer can read but not create policyholders
+- Nobody can switch to another person's membership
+- Protected functions require sign-in",Insurer admin,Not started,,
+UAT-005,RK-IAM-02-S3,"1. Start from a fresh demo reset. Sign in as a claims officer.
+2. Open the screen or API for this feature.
+3. Try to create a policyholder once and reuse them.
+4. Try each check in the next column, including the ways it should fail.","- A known mobile number reuses the Universal Customer ID
+- Duplicate customer numbers and invalid input are refused",Claims officer,Not started,,
+UAT-006,RK-IAM-03-S1,"1. Start from a fresh demo reset. Sign in as a compliance officer.
+2. Open the screen or API for this feature.
+3. Try to have a record of every change that shows if anyone edited it.
+4. Try each check in the next column, including the ways it should fail.","- Each insurer has a hash-chained trail that verifies
+- An edited or deleted event is detected
+- The application cannot update or delete entries
+- Sensitive fields are removed before they are written",Compliance officer,Not started,,
+UAT-007,RK-PRD-01-S1,"1. Start from a fresh demo reset. Sign in as a product manager.
+2. Open the screen or API for this feature.
+3. Try to write price and eligibility rules as configuration.
+4. Try each check in the next column, including the ways it should fail.","- Arithmetic, comparisons, branches and rate tables work and are explained step by step
+- Missing data never counts as meeting a rule
+- Rules cannot run code, reach system objects or grow without limit
+- A missing rate fails loudly",Product manager,Not started,,
+UAT-008,RK-PRD-01-S2,"1. Start from a fresh demo reset. Sign in as a product manager.
+2. Open the screen or API for this feature.
+3. Try to have a product definition checked before it can be used.
+4. Try each check in the next column, including the ways it should fail.","- Every seeded product validates and passes its example cases
+- Unknown tables, missing inputs and forward references are refused
+- Premium always splits into net, VAT, stamp and fee that add up
+- Variants inherit from a base product and differences can be listed",Product manager,Not started,,
+UAT-009,RK-PRD-02-S1,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open /shop.
+3. Try to compare health plans from different insurers.
+4. Try each check in the next column, including the ways it should fail.","- Live products from both insurers are shown with price and main limits
+- Ineligible and referred cases are explained
+- Impossible values are refused",Customer,Not started,,
+UAT-010,RK-PRD-03-S1,"1. Start from a fresh demo reset. Sign in as a product manager.
+2. Open /portal/products.
+3. Try to make a variant of a product and submit it for approval.
+4. Try each check in the next column, including the ways it should fail.","- A copy with maternity cover can be created, tested and submitted
+- A draft cannot be published
+- A live version can never be edited; a change is a new revision",Product manager,Not started,,
+UAT-011,RK-PRD-03-S2,"1. Start from a fresh demo reset. Sign in as a head of underwriting.
+2. Open /portal/products.
+3. Try to approve only other people's work and publish only with a regulatory reference.
+4. Try each check in the next column, including the ways it should fail.","- The maker and submitter cannot approve
+- Publishing needs a regulatory approval reference
+- Suspending removes it from sale and resuming returns it
+- Other insurers and non-staff cannot use these functions",Head of underwriting,Not started,,
+UAT-012,RK-PRD-04-S1,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open /wording.
+3. Try to read policy wording that matches exactly what the system will do.
+4. Try each check in the next column, including the ways it should fail.","- Every cover, limit, waiting period, share and exclusion appears, in English and Bangla
+- Changing a rule changes the wording
+- The quote and the policy show the same document",Customer,Not started,,
+UAT-013,RK-PRD-04-S2,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open the screen or API for this feature.
+3. Try to ask whether a loss would be paid before I buy.
+4. Try each check in the next column, including the ways it should fail.","- The answer matches what the claim would get and states the waiting period
+- It agrees with the same question after buying
+- Expired or unusable quotes are refused",Customer,Not started,,
+UAT-014,RK-PRD-05-S1,"1. Start from a fresh demo reset. Sign in as a product manager.
+2. Open /portal/replay.
+3. Try to see who would pay more or lose cover before I change a product.
+4. Try each check in the next column, including the ways it should fail.","- Past quotes, customers and claims are replayed and differences shown in taka and by age
+- Publishing is refused without a current replay
+- New questions are shown as 'cannot price', never guessed
+- A product with no history says so",Product manager,Not started,,
+UAT-015,RK-PRD-05-S2,"1. Start from a fresh demo reset. Sign in as a compliance officer.
+2. Open the screen or API for this feature.
+3. Try to have pricing on religion, genetics or private messages refused.
+4. Try each check in the next column, including the ways it should fail.","- Such a question is refused when the draft is saved, also through an inherited product
+- Honest questions are not affected
+- Outsiders see no replay",Compliance officer,Not started,,
+UAT-016,RK-SAL-01-S1,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open /buy.
+3. Try to buy a health plan online and get my e-policy and e-card.
+4. Try each check in the next column, including the ways it should fail.","- Identity check, consent, payment and issue work end to end
+- Only a masked NID is stored
+- A failed identity check, missing consent or bad nominee is refused
+- A public check shows status only; another customer cannot read the policy",Customer,Not started,,
+UAT-017,RK-SAL-01-S2,"1. Start from a fresh demo reset. Sign in as a finance checker.
+2. Open the screen or API for this feature.
+3. Try to have each payment counted once and only when genuine.
+4. Try each check in the next column, including the ways it should fail.","- Callbacks must be signed and the amount must match
+- A repeated callback changes nothing
+- Two first payments issue one policy",Finance checker,Not started,,
+UAT-018,RK-SAL-01-S3,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open /policies.
+3. Try to change my nominee, or cancel in the free-look period for a full refund.
+4. Try each check in the next column, including the ways it should fail.
+Note: part of this has no screen yet (see Gaps).","- Nominee changes are audited
+- Free-look cancellation refunds in full
+- I can list and withdraw my consents",Customer,Not started,,
+UAT-019,RK-SAL-02-S1,"1. Start from a fresh demo reset. Sign in as a underwriter.
+2. Open /portal/underwriting.
+3. Try to accept or decline referred proposals before any money is taken.
+4. Try each check in the next column, including the ways it should fail.",- A referred proposal cannot be paid until accepted,Underwriter,Not started,,
+UAT-020,RK-SAL-03-S1,"1. Start from a fresh demo reset. Sign in as a corporate hr.
+2. Open /portal/group.
+3. Try to upload my employee list and pay one invoice.
+4. Try each check in the next column, including the ways it should fail.","- A list is validated and quoted from the live product
+- E-cards are released only after payment
+- HR sees its own groups with no health or claim data",Corporate HR,Not started,,
+UAT-021,RK-SAL-04-S1,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open the screen or API for this feature.
+3. Try to describe my family in words and get matching plans.
+4. Try each check in the next column, including the ways it should fail.","- It asks for missing details and answers only from live quotes, in English or Bangla",Customer,Not started,,
+UAT-022,RK-POL-01-S1,"1. Start from a fresh demo reset. Sign in as a claims manager.
+2. Open the screen or API for this feature.
+3. Try to see what a policy said on any past date.
+4. Try each check in the next column, including the ways it should fail.","- A change on day 20 leaves the day-10 view unchanged
+- A death is paid to the nominee of that date, with a decision record
+- A backdated change is invisible until recorded",Claims manager,Not started,,
+UAT-023,RK-POL-02-S1,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open /policies.
+3. Try to pay monthly instead of once a year.
+4. Try each check in the next column, including the ways it should fail.","- Twelve instalments add up to the yearly price to the paisa
+- Instalments are paid in order
+- Only products that allow it offer it
+- The buying page shows the first instalment",Customer,Not started,,
+UAT-024,RK-POL-02-S2,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open the screen or API for this feature.
+3. Try to be warned and given grace before cover lapses.
+4. Try each check in the next column, including the ways it should fail.","- Reminder, overdue notice, grace, then lapse
+- An unpaid offer expires after seven days",Customer,Not started,,
+UAT-025,RK-POL-03-S1,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open /policies.
+3. Try to change my cover part-way through and pay or get back only the difference.
+4. Try each check in the next column, including the ways it should fail.","- An upgrade starts when its price for the days left is paid
+- A loss before it, or in the new limit's waiting period, uses the old limit
+- No chain of changes can pay out more than was taken in
+- Screens offer only the details the owner may change",Customer,Not started,,
+UAT-026,RK-POL-03-S2,"1. Start from a fresh demo reset. Sign in as a finance checker.
+2. Open /portal/billing.
+3. Try to release refunds only with two finance signatures.
+4. Try each check in the next column, including the ways it should fail.","- A paid-in-full reduction refunds the rest after two signatures
+- A free-look cancellation returns every payment and the books end at zero",Finance checker,Not started,,
+UAT-027,RK-POL-03-S3,"1. Start from a fresh demo reset. Sign in as a corporate hr.
+2. Open /portal/group.
+3. Try to add joiners and remove leavers during the year.
+4. Try each check in the next column, including the ways it should fail.","- A joiner is covered after payment
+- A leaver who claimed stays in the premium as agreed",Corporate HR,Not started,,
+UAT-028,RK-POL-04-S1,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open /portal/renewals.
+3. Try to be reminded before expiry and renew in one step.
+4. Try each check in the next column, including the ways it should fail.
+Note: part of this has no screen yet (see Gaps).","- A reminder goes once, 25 days before expiry, with an explained lapse score
+- Paying the offer starts the new term at expiry
+- Expired policies are marked while the renewal continues",Customer,Not started,,
+UAT-029,RK-CLM-01-S1,"1. Start from a fresh demo reset. Sign in as a hospital desk.
+2. Open /portal/hospital.
+3. Try to check a patient's card and remaining limit.
+4. Try each check in the next column, including the ways it should fail.","- Returns cover status and remaining limit in the FHIR eligibility shape
+- An inactive card, unknown card or garage user is refused
+- An admission without a date counts from now",Hospital desk,Not started,,
+UAT-030,RK-CLM-01-S2,"1. Start from a fresh demo reset. Sign in as a claims officer.
+2. Open /portal/claims.
+3. Try to approve a pre-authorisation and final bill with each cut explained.
+4. Try each check in the next column, including the ways it should fail.","- Above the officer limit a manager is needed
+- Rules apply waiting period, co-pay and annual limit and explain every cut
+- A total mismatch is flagged for a person
+- Payment is impossible before approval",Claims officer,Not started,,
+UAT-031,RK-CLM-01-S3,"1. Start from a fresh demo reset. Sign in as a finance maker.
+2. Open /portal/claims.
+3. Try to instruct a payment that a different person releases.
+4. Try each check in the next column, including the ways it should fail.","- Maker instructs, a different checker releases
+- Reconciliation matches a clean file and flags mismatches and stray lines",Finance maker,Not started,,
+UAT-032,RK-CLM-02-S1,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open the reimbursement form (not built yet).
+3. Try to claim back a bill I paid myself.
+4. Try each check in the next column, including the ways it should fail.","- Payment is capped at the remaining annual limit; duplicates are flagged, not rejected
+- Two claims at the same moment cannot pass the limit",Customer,Not started,,
+UAT-033,RK-CLM-02-S2,"1. Start from a fresh demo reset. Sign in as a claims manager.
+2. Open /portal/claims.
+3. Try to reject with a reason and watch settlement figures.
+4. Try each check in the next column, including the ways it should fail.","- A rejection needs a reason and closes the claim
+- Other insurers and non-staff cannot see or act
+- Hospitals cannot decide; customers cannot use staff functions",Claims manager,Not started,,
+UAT-034,RK-CLM-03-S1,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open /claims.
+3. Try to report a car accident with photos from my phone.
+4. Try each check in the next column, including the ways it should fail.","- Registration and chassis are required when buying
+- A surveyor is assigned in turn
+- The claim goes to approval and payment to the garage",Customer,Not started,,
+UAT-035,RK-CLM-03-S2,"1. Start from a fresh demo reset. Sign in as a surveyor.
+2. Open /portal/partner.
+3. Try to record my report and see estimates compared with agreed prices.
+4. Try each check in the next column, including the ways it should fail.","- An estimate far above the tariff is flagged
+- Partners see only their own assigned cases",Surveyor,Not started,,
+UAT-036,RK-CLM-04-S1,"1. Start from a fresh demo reset. Sign in as a nominee.
+2. Open /claims.
+3. Try to file a death claim with the policy number and documents.
+4. Try each check in the next column, including the ways it should fail.","- A person who is not a nominee is refused
+- The claim waits for missing documents
+- Early death is investigated, then manager and executive approve
+- A repudiated investigation rejects the claim",Nominee,Not started,,
+UAT-037,RK-CLM-05-S1,"1. Start from a fresh demo reset. Sign in as a claims manager.
+2. Open /portal/claims.
+3. Try to see money set aside for each open claim.
+4. Try each check in the next column, including the ways it should fail.","- A reserve opens with the claim, can be changed by a manager and closes with it",Claims manager,Not started,,
+UAT-038,RK-CLM-05-S2,"1. Start from a fresh demo reset. Sign in as a chief executive.
+2. Open /portal/authority.
+3. Try to change approval limits only with two signatures.
+4. Try each check in the next column, including the ways it should fail.","- A weak or wrongly ordered setting is refused
+- Manager proposes, CEO approves, only new claims follow
+- Self-approval and edits to a proposal are refused by the database
+- One employee cannot use another's limit",Chief executive,Not started,,
+UAT-039,RK-CLM-06-S1,"1. Start from a fresh demo reset. Sign in as a claims officer.
+2. Open the screen or API for this feature.
+3. Try to know a claim photo was taken in our app, then and there.
+4. Try each check in the next column, including the ways it should fail.","- A changed picture, place or time is refused
+- Used, expired or old requests are refused
+- The same picture used twice raises a signal
+- A car claim can require signed photos",Claims officer,Not started,,
+UAT-040,RK-CLM-07-S1,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open the screen or API for this feature.
+3. Try to start a claim in a conversation and confirm it.
+4. Try each check in the next column, including the ways it should fail.","- The assistant shows the claim and opens it only after my yes
+- A model that claims I said yes opens nothing
+- I only see my own claims
+- Over its money limit it stops and a person opens the claim",Customer,Not started,,
+UAT-041,RK-CLM-07-S2,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open the screen or API for this feature.
+3. Try to have a claim opened for me when a hospital admits me.
+4. Try each check in the next column, including the ways it should fail.","- One admission creates one claim after my yes; the bill lands in it
+- 'Not me' closes it and calls a person
+- If the assistant is off, a person opens it and nothing is lost",Customer,Not started,,
+UAT-042,RK-CLM-07-S3,"1. Start from a fresh demo reset. Sign in as a claims officer.
+2. Open the screen or API for this feature.
+3. Try to get a proposed decision that I still have to make myself.
+4. Try each check in the next column, including the ways it should fail.","- The examiner can propose a cut but a person cuts and sends
+- No letter goes without a sender
+- A suspended examiner does nothing and the claim can still be approved",Claims officer,Not started,,
+UAT-043,RK-CLM-07-S4,"1. Start from a fresh demo reset. Sign in as a hospital desk.
+2. Open the screen or API for this feature.
+3. Try to ask about my own cases and book a surveyor visit through an assistant.
+4. Try each check in the next column, including the ways it should fail.","- Answers cover only the partner's own cases and agreed prices
+- A proposed visit needs a claims officer to confirm
+- HR has no access to a hospital's desk",Hospital desk,Not started,,
+UAT-044,RK-FRD-01-S1,"1. Start from a fresh demo reset. Sign in as a claims manager.
+2. Open /portal/complaints.
+3. Try to be warned about reused photos and documents with the reason.
+4. Try each check in the next column, including the ways it should fail.","- Photo reuse is flagged high and approval then needs an override
+- Signals explain themselves and never reject on their own
+- Signals are visible only to that insurer",Claims manager,Not started,,
+UAT-045,RK-FRD-02-S1,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open /portal/complaints.
+3. Try to complain about a claim or policy and have it escalate if ignored.
+4. Try each check in the next column, including the ways it should fail.","- A complaint on a rejected claim is flagged as an appeal
+- A missed deadline escalates automatically
+- The highest level needs an executive or compliance",Customer,Not started,,
+UAT-046,RK-DST-01-S1,"1. Start from a fresh demo reset. Sign in as a compliance officer.
+2. Open /portal/distribution.
+3. Try to block commission to anyone not licensed for that line.
+4. Try each check in the next column, including the ways it should fail.","- An individual agent cannot sell or earn on non-life
+- A seller sells only for insurers that authorised them
+- An insurer can suspend a seller",Compliance officer,Not started,,
+UAT-047,RK-DST-01-S2,"1. Start from a fresh demo reset. Sign in as a broker.
+2. Open /portal/distribution.
+3. Try to sell a policy for a customer and see my commission.
+4. Try each check in the next column, including the ways it should fail.","- Commission accrues at the configured rate, rounded down to the paisa
+- A free-look cancellation takes it back
+- A bank relationship manager has no claims authority",Broker,Not started,,
+UAT-048,RK-INT-01-S1,"1. Start from a fresh demo reset. Sign in as a insurer admin.
+2. Open /portal/legacy.
+3. Try to keep my existing core and still use the platform.
+4. Try each check in the next column, including the ways it should fail.","- A policy is queued, survives an outage and is retried
+- Claims carry the old system's ID
+- Differences between the two records are detected
+- Other insurers are unaffected",Insurer admin,Not started,,
+UAT-049,RK-INT-02-S1,"1. Start from a fresh demo reset. Sign in as a partner developer.
+2. Open /portal/partner.
+3. Try to quote, bind and pay through an API and receive signed notices.
+4. Try each check in the next column, including the ways it should fail.","- Only the platform admin creates API clients; the key is shown once
+- Missing or wrong keys are refused
+- A failing receiver is retried
+- A partner sees only its own policies and claims",Partner developer,Not started,,
+UAT-050,RK-FIN-01-S1,"1. Start from a fresh demo reset. Sign in as a finance checker.
+2. Open /portal/ledger.
+3. Try to have books that always balance and cannot be edited.
+4. Try each check in the next column, including the ways it should fail.","- Unbalanced, mixed-fund or one-line entries are refused
+- Posted entries cannot be edited or deleted
+- Claim money needs a decision record
+- Numbers never repeat under load; no insurer sees another's",Finance checker,Not started,,
+UAT-051,RK-FIN-01-S2,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open /books.
+3. Try to check that the insurer's books have not been altered.
+4. Try each check in the next column, including the ways it should fail.","- A public daily seal verifies online and offline with no personal data
+- A single changed amount is detected",Customer,Not started,,
+UAT-052,RK-FIN-02-S1,"1. Start from a fresh demo reset. Sign in as a finance maker.
+2. Open /portal/close.
+3. Try to close each month with a second person approving.
+4. Try each check in the next column, including the ways it should fail.","- A month cannot close early or half-way
+- One prepares, another closes
+- Figures changed after preparation must be prepared again
+- A late item goes to the next open month
+- Unearned premium is exactly the days left",Finance maker,Not started,,
+UAT-053,RK-FIN-02-S2,"1. Start from a fresh demo reset. Sign in as a finance maker.
+2. Open /portal/bank.
+3. Try to match the bank statement to our records.
+4. Try each check in the next column, including the ways it should fail.","- Matches by reference and exact amount and names every break
+- Re-loading a file adds nothing twice
+- Unclear lines are matched only by a person when they add up
+- 5,000 lines load in one go",Finance maker,Not started,,
+UAT-054,RK-FIN-02-S3,"1. Start from a fresh demo reset. Sign in as a finance checker.
+2. Open /portal/night.
+3. Try to have the routine run every night and see only the exceptions.
+4. Try each check in the next column, including the ways it should fail.","- The night run repeats safely and a half-failed step does not stop the rest
+- Exceptions are listed for a person",Finance checker,Not started,,
+UAT-055,RK-FIN-03-S1,"1. Start from a fresh demo reset. Sign in as a finance maker.
+2. Open the screen or API for this feature.
+3. Try to get suggested matches and plain explanations from AI that cannot post anything.
+4. Try each check in the next column, including the ways it should fail.","- A match is proposed only from words that name a payment; a person approves
+- A lying model cannot invent a match or a figure
+- Over its limit or suspended it does nothing
+- Explanations cannot add, remove or play down findings",Finance maker,Not started,,
+UAT-056,RK-REI-01-S1,"1. Start from a fresh demo reset. Sign in as a finance maker.
+2. Open /portal/reinsurance.
+3. Try to have the reinsurers' share of premium, reserves and claims booked automatically.
+4. Try each check in the next column, including the ways it should fail.","- Booked once however often it runs and adds up to the paisa
+- A rejected claim leaves nothing with reinsurers
+- A statement is settled once by a second person
+- A treaty change needs two signatures and moves no existing policy",Finance maker,Not started,,
+UAT-057,RK-REI-02-S1,"1. Start from a fresh demo reset. Sign in as a chief executive.
+2. Open /portal/climate.
+3. Try to buy protection for what an event costs above a limit.
+4. Try each check in the next column, including the ways it should fail.","- The reinsurer takes only what is above the limit, up to its own limit
+- Parts always add up and a price is charged once a month",Chief executive,Not started,,
+UAT-058,RK-REG-01-S1,"1. Start from a fresh demo reset. Sign in as a chief executive.
+2. Open /portal/dashboard.
+3. Try to see what needs my attention and the loss ratio.
+4. Try each check in the next column, including the ways it should fail.","- Policies, premium, claims speed and complaints are shown",Chief executive,Not started,,
+UAT-059,RK-REG-01-S2,"1. Start from a fresh demo reset. Sign in as a regulator viewer.
+2. Open /portal/regulator.
+3. Try to see each insurer's totals without any personal data.
+4. Try each check in the next column, including the ways it should fail.","- Exports are audited and contain no personal identifiers
+- The regulator sees totals only and nobody else sees them",Regulator viewer,Not started,,
+UAT-060,RK-REG-02-S1,"1. Start from a fresh demo reset. Sign in as a compliance officer.
+2. Open /portal/returns.
+3. Try to file a return built only from closed months that I sign.
+4. Try each check in the next column, including the ways it should fail.","- Built from closed months, signed by compliance, filed by a second person
+- AI may draft notes but cannot change or file it",Compliance officer,Not started,,
+UAT-061,RK-REG-02-S2,"1. Start from a fresh demo reset. Sign in as a compliance officer.
+2. Open the screen or API for this feature.
+3. Try to get duties read out of a circular with the sentence that proves each.
+4. Try each check in the next column, including the ways it should fail.","- A duty is listed only with a sentence really in the circular
+- A second AI finds planted mistakes and a person decides",Compliance officer,Not started,,
+UAT-062,RK-CLI-01-S1,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open /wording.
+3. Try to buy flood cover for my family for the season and see the line that triggers payment.
+4. Try each check in the next column, including the ways it should fail.","- The line, its history and days of cover are shown
+- One cover per family per season
+- No bill or claim is taken against it and the page says how it pays
+- Money returns at once if the river rose between offer and payment",Customer,Not started,,
+UAT-063,RK-CLI-01-S2,"1. Start from a fresh demo reset. Sign in as a organisation.
+2. Open /portal/climate.
+3. Try to cover thousands of families from one list.
+4. Try each check in the next column, including the ways it should fail.","- A list with mistakes is refused row by row
+- 5,000 families are covered and told once",Organisation,Not started,,
+UAT-064,RK-CLI-01-S3,"1. Start from a fresh demo reset. Sign in as a chief executive.
+2. Open /portal/climate.
+3. Try to stop sales before an event could cost more than we accept.
+4. Try each check in the next column, including the ways it should fail.","- The ceiling holds when ten lists arrive together
+- Reinsurers get their part and books agree
+- Cover starts after a waiting time and nobody can cancel into a loss for others
+- Sales close and an alarm is raised if measurements stop",Chief executive,Not started,,
+UAT-065,RK-CLI-02-S1,"1. Start from a fresh demo reset. Sign in as a claims manager.
+2. Open /portal/climate.
+3. Try to have an event opened only when the data is solid.
+4. Try each check in the next column, including the ways it should fail.","- Old, missing or doubtful data neither pays nor counts against
+- A forecast needs two in a row
+- One earthquake sensor alone is never enough
+- A stored reading is never edited",Claims manager,Not started,,
+UAT-066,RK-CLI-02-S2,"1. Start from a fresh demo reset. Sign in as a chief executive.
+2. Open /portal/climate.
+3. Try to release flood money only after two people sign.
+4. Try each check in the next column, including the ways it should fail.","- Two different people sign; the second needs authority for the amount
+- Every covered family is paid its first part exactly once, the rest on the real crossing
+- The database refuses money for an unsigned event",Chief executive,Not started,,
+UAT-067,RK-CLI-02-S3,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open the screen or API for this feature.
+3. Try to receive earthquake money within minutes under a plan signed in advance.
+4. Try each check in the next column, including the ways it should fail.","- The first part is paid at once under the plan
+- It stays under the cap and one press stops it until two people sign again",Customer,Not started,,
+UAT-068,RK-CLI-02-S4,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open /events.
+3. Try to see publicly what was measured and paid.
+4. Try each check in the next column, including the ways it should fail.","- A public page shows measurements and totals with no names
+- An earthquake shows as confirmed only after checking",Customer,Not started,,
+UAT-069,RK-CLI-03-S1,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open /portal/climate.
+3. Try to be asked whether I need help after a flood, and ask for help if nothing was paid.
+4. Try each check in the next column, including the ways it should fail.","- A health customer in the area is asked once; yes opens a claim
+- A covered family that got nothing can ask; one person decides
+- A paid family cannot also ask",Customer,Not started,,
+UAT-070,RK-PAY-01-S1,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open /wallet.
+3. Try to receive claim money in my mobile wallet.
+4. Try each check in the next column, including the ways it should fail.","- It goes to the number I sign in with and the claim is paid once
+- A new wallet needs a code and the old number is told
+- A blocked wallet asks me for another",Customer,Not started,,
+UAT-071,RK-PAY-01-S2,"1. Start from a fresh demo reset. Sign in as a finance checker.
+2. Open /portal/payouts.
+3. Try to never pay twice, even when the wallet company does not answer.
+4. Try each check in the next column, including the ways it should fail.","- No answer means ask, never resend
+- A new attempt only after confirmed non-arrival; a crash asks first
+- A recently changed or differently named wallet waits for a person
+- Large amounts go by bank; daily limits wait for the next day
+- A paid payout is final",Finance checker,Not started,,
+UAT-072,RK-PAY-02-S1,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open the screen or API for this feature.
+3. Try to get a small yearly reward for preventing a loss.
+4. Try each check in the next column, including the ways it should fail.","- Off until two people switch it on
+- Paid once a year for one person, within a budget",Customer,Not started,,
+UAT-073,RK-AIS-01-S1,"1. Start from a fresh demo reset. Sign in as a chief executive.
+2. Open /portal/agents.
+3. Try to control what each AI worker may do and switch it off at once.
+4. Try each check in the next column, including the ways it should fail.","- Suspended, expired, planned or out-of-budget agents are stopped, even mid-call
+- Rejecting, cancelling, paying and posting cannot be granted at any level
+- A higher level must be earned on a test set and signed
+- A key alone never switches to the paid provider",Chief executive,Not started,,
+UAT-074,RK-AIS-02-S1,"1. Start from a fresh demo reset. Sign in as a claims officer.
+2. Open the screen or API for this feature.
+3. Try to have bill lines drafted for me to correct.
+4. Try each check in the next column, including the ways it should fail.","- A person corrects the draft and the correction is kept
+- Hidden instructions or inflated figures do not change the amount and are flagged
+- Over its limit it is blocked and recorded
+- Numbers that identify people are masked",Claims officer,Not started,,
+UAT-075,RK-AIS-02-S2,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open /policies.
+3. Try to ask what my cover pays and get the rule's answer with the clause.
+4. Try each check in the next column, including the ways it should fail.","- The amount comes from the rules engine, in English or Bangla
+- Waiting periods, exclusions and nominees are covered
+- It passes me to a person when unsure and cannot promise",Customer,Not started,,
+UAT-076,RK-AIS-03-S1,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open the screen or API for this feature.
+3. Try to talk to an adviser that asks what it needs and never invents.
+4. Try each check in the next column, including the ways it should fail.","- It asks, remembers, and says what it assumed
+- A hostile model cannot name a price, product or tool
+- If nobody fits, a person is asked",Customer,Not started,,
+UAT-077,RK-AIS-03-S2,"1. Start from a fresh demo reset. Sign in as a claims officer.
+2. Open /portal/inbox.
+3. Try to take over a conversation and give it back.
+4. Try each check in the next column, including the ways it should fail.","- A person answers, keeps or returns it; two misunderstandings pass to a person",Claims officer,Not started,,
+UAT-078,RK-AIS-04-S1,"1. Start from a fresh demo reset. Sign in as a product manager.
+2. Open the screen or API for this feature.
+3. Try to turn an idea into a tested product draft.
+4. Try each check in the next column, including the ways it should fail.","- A draft with tests, wording and replay, which still needs approval
+- Red lines stop it before any AI is asked
+- It cannot invent a price or a boast
+- Claim sorting suggestions change nothing",Product manager,Not started,,
+UAT-079,RK-AIS-05-S1,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open /phone-demo.
+3. Try to call and ask about price, cover, claims and money in Bangla.
+4. Try each check in the next column, including the ways it should fail.","- It says it is an AI, asks consent and ends without it
+- Price for anyone; nothing personal before the code
+- A claim opens only from the keypad
+- Unclear speech or wrong codes pass to a person
+- One caller never hears another's details",Customer,Not started,,
+UAT-080,RK-PLT-01-S1,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open the screen or API for this feature.
+3. Try to use clear, readable screens with a consistent brand.
+4. Try each check in the next column, including the ways it should fail.",- Text and field borders meet contrast targets,Customer,Not started,,
+UAT-081,RK-PLT-02-S1,"1. Start from a fresh demo reset. Sign in as a customer.
+2. Open the screen or API for this feature.
+3. Try to see screens and refusals in Bangla.
+4. Try each check in the next column, including the ways it should fail.","- Customer refusals are translated and never shown in English
+- Staff messages are left as they are",Customer,Not started,,
+UAT-082,RK-PLT-03-S1,"1. Start from a fresh demo reset. Sign in as a demo presenter.
+2. Open /portal/demo.
+3. Try to switch people, move the clock and reset the data.
+4. Try each check in the next column, including the ways it should fail.","- Personas sign in without codes; time can be moved and reset
+- All demo functions disappear when demo mode is off
+- Health check and security headers are present",Demo presenter,Not started,,
+UAT-083,RK-PLT-04-S1,"1. Start from a fresh demo reset. Sign in as a chief executive.
+2. Open /portal/stress.
+3. Try to see what a bad flood or illness year would cost.
+4. Try each check in the next column, including the ways it should fail.","- Same seed gives the same result, always labelled invented
+- Scenarios add only their own causes and money adds up
+- It runs beside the app without slowing it and refuses sizes that would block",Chief executive,Not started,,

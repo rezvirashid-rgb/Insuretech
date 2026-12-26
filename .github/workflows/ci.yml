@@ -20,6 +20,8 @@ jobs:
       DATABASE_URL_OWNER: postgresql://rokkhok:rokkhok@localhost:5432/rokkhok_test
     steps:
       - uses: actions/checkout@v4
+      - name: Check the delivery tracker links
+        run: python3 scripts/tracker.py check
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }

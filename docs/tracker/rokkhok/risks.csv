@@ -1,0 +1,12 @@
+ID,Risk,Likelihood,Impact,Mitigation,Owner role,Status
+RSK-01,"Law or regulator does not allow a planned model (platform, voice sale, automatic payout)",Medium,High,Get counsel's opinion before building further; use the IDRA sandbox,Legal counsel,Open
+RSK-02,Prices or reserves are wrong and the insurer loses money,High,High,Actuary before any sale; start with small limits and reinsurance,Actuary,Open
+RSK-03,One flood or quake costs more than capital and reinsurance,Medium,High,Keep the sales ceiling; place real reinsurance; run the stress test with real data,Business owner,Open
+RSK-04,A customer's personal or health data leaks,Medium,High,"Encrypt, narrow database access, penetration test, monitoring",Security engineer,Open
+RSK-05,A real AI model behaves worse than the stand-in,Medium,Medium,Paid evaluation before raising any level; people decide every claim,AI engineer,Open
+RSK-06,Sending data to an offshore AI is not permitted,Medium,Medium,Counsel view; keep the stand-in or host in country,Legal counsel,Open
+RSK-07,Small team: knowledge sits with very few people,High,Medium,"Keep this tracker, decision records and tests current; hire early",Business owner,Open
+RSK-08,Scope keeps growing before anything goes live,High,High,"Fix a first-launch scope (one product, one channel) and close blocking gaps first",Product manager,Open
+RSK-09,"Wallet, payment or speech partners take long to sign",High,Medium,Start contracts early; keep adapters replaceable,Business owner,Open
+RSK-10,Hospitals are slow to join cashless claims,High,Medium,Start with one hospital; keep reimbursement working,Business owner,Open
+RSK-11,Work was built fast and reviewed by no second person,Medium,High,Independent code and security review before go-live,Business owner,Open

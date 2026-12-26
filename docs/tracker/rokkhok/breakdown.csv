@@ -1,0 +1,70 @@
+ID,Level,Parent ID,Name,Description,Release
+RK,Product,,Rokkhok,"AI-enabled insurance core for our own insurer in Bangladesh: distribution, claims, payments, partners",
+RK-IAM,Module,RK,"Identity, access and audit","Sign-in, roles, keeping insurers apart, and a record nobody can alter",
+RK-IAM-01,Feature,RK-IAM,Sign-in and sessions,Mobile number and one-time code,POC-1
+RK-IAM-02,Feature,RK-IAM,Roles and tenant isolation,Each insurer and partner sees only its own data,POC-1
+RK-IAM-03,Feature,RK-IAM,Tamper-evident audit trail,Every change is recorded and cannot be altered,POC-1
+RK-PRD,Module,RK,Product engine and pricing,"Products are configuration: rules, rates, tests, approval and wording",
+RK-PRD-01,Feature,RK-PRD,Rules and rating engine,A safe calculator for premiums and eligibility,POC-2
+RK-PRD-02,Feature,RK-PRD,Quote and compare,Customer sees live prices,POC-2
+RK-PRD-03,Feature,RK-PRD,Product lifecycle,Maker-checker from draft to live,POC-2
+RK-PRD-04,Feature,RK-PRD,Wording and answers before buying,Wording generated from the rules; would I be paid,R2
+RK-PRD-05,Feature,RK-PRD,Replay before launch,Run a new price or rule over history first,R3
+RK-SAL,Module,RK,Sales and purchase,"Identity check, consent, payment, issue and group cover",
+RK-SAL-01,Feature,RK-SAL,Buy online,"e-KYC, consent, pay, e-policy",POC-3
+RK-SAL-02,Feature,RK-SAL,Underwriting queue,Referred proposals are decided by a person,POC-3
+RK-SAL-03,Feature,RK-SAL,Group health,Employer enrols staff,POC-3
+RK-SAL-04,Feature,RK-SAL,Sales assistant,Answers from the live catalogue,POC-3
+RK-POL,Module,RK,Policy and billing,"Versions, instalments, lapse, changes and refunds",
+RK-POL-01,Feature,RK-POL,Policy versions and decisions,Nothing is overwritten,R1
+RK-POL-02,Feature,RK-POL,"Instalments, grace and lapse","Pay monthly, with fair warnings",R2
+RK-POL-03,Feature,RK-POL,Mid-term changes and refunds,"Upgrade, downgrade, joiners, leavers",R2
+RK-POL-04,Feature,RK-POL,Renewals,"Reminders, new price, expiry",POC-6
+RK-CLM,Module,RK,Claims,"Health, motor and life claims, approval, reserves and evidence",
+RK-CLM-01,Feature,RK-CLM,Cashless hospital claims,"Eligibility, pre-authorisation, bill, decision",POC-4
+RK-CLM-02,Feature,RK-CLM,Reimbursement and control,"Customer claims, rejection, duplicates",POC-4
+RK-CLM-03,Feature,RK-CLM,Motor claims,"First notice with photos, survey, estimate, garage payout",POC-5
+RK-CLM-04,Feature,RK-CLM,Life death claims,"Nominee files, checks, repudiation",POC-5
+RK-CLM-05,Feature,RK-CLM,Reserves and approval limits,Money set aside; who may approve how much,R2
+RK-CLM-06,Feature,RK-CLM,Signed photo evidence,Photos proven at the moment of capture,R2
+RK-CLM-07,Feature,RK-CLM,AI-assisted claims,Agents prepare; people decide,R2
+RK-FRD,Module,RK,Fraud signals and complaints,"Explainable warnings, never automatic refusal; complaints with deadlines",
+RK-FRD-01,Feature,RK-FRD,Fraud signals,"Duplicate documents and photos, unusual prices",POC-5
+RK-FRD-02,Feature,RK-FRD,Complaints,Deadlines and escalation,POC-5
+RK-DST,Module,RK,Distribution and commissions,"Agents, banks and brokers, with commission rules as configuration",
+RK-DST-01,Feature,RK-DST,Sellers and commission,Licence checks and accrual,POC-6
+RK-INT,Module,RK,Partner and legacy connections,Work with an insurer's old system and let partners sell through an API,
+RK-INT-01,Feature,RK-INT,Legacy core adapter,Run beside an insurer's existing system,POC-7
+RK-INT-02,Feature,RK-INT,Partner API,"API keys, quotes, policies and signed notices",POC-7
+RK-FIN,Module,RK,Ledger and finance,"Double-entry books, month close, bank matching and returns",
+RK-FIN-01,Feature,RK-FIN,Ledger with funds,Every money movement is balanced and permanent,R1
+RK-FIN-02,Feature,RK-FIN,Month end,Earned premium and close,R3
+RK-FIN-03,Feature,RK-FIN,AI help for finance,Proposals that a person approves,R3
+RK-REI,Module,RK,Reinsurance,Sharing risk and settling with reinsurers,
+RK-REI-01,Feature,RK-REI,Quota share,A fixed share of everything,R3
+RK-REI-02,Feature,RK-REI,Cover above a limit,Protection against a very large event,R4
+RK-REG,Module,RK,Regulator and compliance,"Dashboards, exports, returns, licences",
+RK-REG-01,Feature,RK-REG,Dashboard and export,What needs attention; data for the regulator,POC-6
+RK-REG-02,Feature,RK-REG,Returns,"Prepared from closed months, signed and filed",R3
+RK-CLI,Module,RK,Climate and event cover,Flood and earthquake cover that pays on measured events,
+RK-CLI-01,Feature,RK-CLI,Buy flood and quake cover,Families and organisations,R4
+RK-CLI-02,Feature,RK-CLI,Events and payment,From measurement to wallet,R4
+RK-CLI-03,Feature,RK-CLI,Help in a disaster,Health claims question and help fund,R4
+RK-PAY,Module,RK,Wallet payouts and rewards,"Money to mobile wallets once, and small rewards",
+RK-PAY-01,Feature,RK-PAY,Wallet payouts,bKash-style payouts through a stand-in,R4
+RK-PAY-02,Feature,RK-PAY,Prevention rewards,"Rewards for raising goods, check-ups, safe driving",R4
+RK-AIS,Module,RK,AI staff and phone line,"Fifteen AI roles with licence cards, limits and tests; Bangla by phone",
+RK-AIS-01,Feature,RK-AIS,Agent platform,"Licence card, level, limit, supervisor, off switch",R1
+RK-AIS-02,Feature,RK-AIS,Document reader and explainer,First two agents,R1
+RK-AIS-03,Feature,RK-AIS,Conversations and staff inbox,"One loop, with a person always reachable",R2
+RK-AIS-04,Feature,RK-AIS,Product designer and drafting agents,Drafts that people approve,R3
+RK-AIS-05,Feature,RK-AIS,Bangla phone line,"Speak to buy, ask and claim",R4
+RK-PLT,Module,RK,"Platform, design and demo","Brand, language, demo tools, stress test",
+RK-PLT-01,Feature,RK-PLT,Brand and design,One design system,R3
+RK-PLT-02,Feature,RK-PLT,Customer Bangla,Customer screens and messages in Bangla,R3
+RK-PLT-03,Feature,RK-PLT,Demo and test tools,"Personas, fake phone, business clock, reset",POC-1
+RK-PLT-04,Feature,RK-PLT,Stress test,Simulated bad years,R3
+RK-NXT,Module,RK,Planned: releases 5 and 6,Not started. Waits for your go-ahead,
+RK-NXT-01,Feature,RK-NXT,Motor in depth and recoveries,Release 5,R5
+RK-NXT-02,Feature,RK-NXT,Open insurance and more agents,Release 5,R5
+RK-NXT-03,Feature,RK-NXT,"Life company, community and capital products",Release 6,R6

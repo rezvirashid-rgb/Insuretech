@@ -1,0 +1,144 @@
+ID,Story ID,Gap ID,Task,Owner role,Depends on,Size,Status,Deadline,Release,Commit
+TSK-001,RK-IAM-01-S1,,Build and test: sign in with my mobile number and a one-time code,Backend engineer,,,Done,,POC-1,20578a1
+TSK-002,RK-IAM-01-S2,,Build and test: have my account protected against code guessing,Backend engineer,,,Done,,POC-1,20578a1
+TSK-003,RK-IAM-02-S1,,Build and test: be sure no other insurer can read or change my data,Backend engineer,,,Done,,POC-1,20578a1
+TSK-004,RK-IAM-02-S2,,Build and test: give each member of staff only the actions of their role,Backend engineer,,,Done,,POC-1,20578a1
+TSK-005,RK-IAM-02-S3,,Build and test: create a policyholder once and reuse them,Backend engineer,,,Done,,POC-1,20578a1
+TSK-006,RK-IAM-03-S1,,Build and test: have a record of every change that shows if anyone edited it,Backend engineer,,,Done,,POC-1,20578a1
+TSK-007,RK-PRD-01-S1,,Build and test: write price and eligibility rules as configuration,Backend engineer,,,Done,,POC-2,1057a7f
+TSK-008,RK-PRD-01-S2,,Build and test: have a product definition checked before it can be used,Backend engineer,,,Done,,POC-2,1057a7f
+TSK-009,RK-PRD-02-S1,,Build and test: compare health plans from different insurers,Backend engineer,,,Done,,POC-2,1057a7f
+TSK-010,RK-PRD-03-S1,,Build and test: make a variant of a product and submit it for approval,Backend engineer,,,Done,,POC-2,1057a7f
+TSK-011,RK-PRD-03-S2,,Build and test: approve only other people's work and publish only with a regulatory reference,Backend engineer,,,Done,,POC-2,1057a7f
+TSK-012,RK-PRD-04-S1,,Build and test: read policy wording that matches exactly what the system will do,Backend engineer,,,Done,,R2,823d2ad
+TSK-013,RK-PRD-04-S2,,Build and test: ask whether a loss would be paid before I buy,Backend engineer,,,Done,,R2,823d2ad
+TSK-014,RK-PRD-05-S1,,Build and test: see who would pay more or lose cover before I change a product,Backend engineer,,,Done,,R3,6904bb1
+TSK-015,RK-PRD-05-S2,,"Build and test: have pricing on religion, genetics or private messages refused",Backend engineer,,,Done,,R3,6904bb1
+TSK-016,RK-SAL-01-S1,,Build and test: buy a health plan online and get my e-policy and e-card,Full-stack engineer,,,Done,,POC-3,beed4de
+TSK-017,RK-SAL-01-S2,,Build and test: have each payment counted once and only when genuine,Full-stack engineer,,,Done,,POC-3,beed4de
+TSK-018,RK-SAL-01-S3,,"Build and test: change my nominee, or cancel in the free-look period for a full refund",Full-stack engineer,,,Done,,POC-3,beed4de
+TSK-019,RK-SAL-02-S1,,Build and test: accept or decline referred proposals before any money is taken,Full-stack engineer,,,Done,,POC-3,beed4de
+TSK-020,RK-SAL-03-S1,,Build and test: upload my employee list and pay one invoice,Full-stack engineer,,,Done,,POC-3,beed4de
+TSK-021,RK-SAL-04-S1,,Build and test: describe my family in words and get matching plans,Full-stack engineer,,,Done,,POC-3,beed4de
+TSK-022,RK-POL-01-S1,,Build and test: see what a policy said on any past date,Backend engineer,,,Done,,R1,0dc41b2
+TSK-023,RK-POL-02-S1,,Build and test: pay monthly instead of once a year,Backend engineer,,,Done,,R2,823d2ad
+TSK-024,RK-POL-02-S2,,Build and test: be warned and given grace before cover lapses,Backend engineer,,,Done,,R2,823d2ad
+TSK-025,RK-POL-03-S1,,Build and test: change my cover part-way through and pay or get back only the difference,Backend engineer,,,Done,,R2,823d2ad
+TSK-026,RK-POL-03-S2,,Build and test: release refunds only with two finance signatures,Backend engineer,,,Done,,R2,823d2ad
+TSK-027,RK-POL-03-S3,,Build and test: add joiners and remove leavers during the year,Backend engineer,,,Done,,R2,823d2ad
+TSK-028,RK-POL-04-S1,,Build and test: be reminded before expiry and renew in one step,Backend engineer,,,Done,,POC-6,8b81019
+TSK-029,RK-CLM-01-S1,,Build and test: check a patient's card and remaining limit,Full-stack engineer,,,Done,,POC-4,b37b8e5
+TSK-030,RK-CLM-01-S2,,Build and test: approve a pre-authorisation and final bill with each cut explained,Full-stack engineer,,,Done,,POC-4,b37b8e5
+TSK-031,RK-CLM-01-S3,,Build and test: instruct a payment that a different person releases,Full-stack engineer,,,Done,,POC-4,b37b8e5
+TSK-032,RK-CLM-02-S1,,Build and test: claim back a bill I paid myself,Full-stack engineer,,,Done,,POC-4,b37b8e5
+TSK-033,RK-CLM-02-S2,,Build and test: reject with a reason and watch settlement figures,Full-stack engineer,,,Done,,POC-4,b37b8e5
+TSK-034,RK-CLM-03-S1,,Build and test: report a car accident with photos from my phone,Full-stack engineer,,,Done,,POC-5,359ec3e
+TSK-035,RK-CLM-03-S2,,Build and test: record my report and see estimates compared with agreed prices,Full-stack engineer,,,Done,,POC-5,359ec3e
+TSK-036,RK-CLM-04-S1,,Build and test: file a death claim with the policy number and documents,Full-stack engineer,,,Done,,POC-5,359ec3e
+TSK-037,RK-CLM-05-S1,,Build and test: see money set aside for each open claim,Full-stack engineer,,,Done,,R2,823d2ad
+TSK-038,RK-CLM-05-S2,,Build and test: change approval limits only with two signatures,Full-stack engineer,,,Done,,R2,823d2ad
+TSK-039,RK-CLM-06-S1,,"Build and test: know a claim photo was taken in our app, then and there",Full-stack engineer,,,Done,,R2,823d2ad
+TSK-040,RK-CLM-07-S1,,Build and test: start a claim in a conversation and confirm it,Full-stack engineer,,,Done,,R2,823d2ad
+TSK-041,RK-CLM-07-S2,,Build and test: have a claim opened for me when a hospital admits me,Full-stack engineer,,,Done,,R2,823d2ad
+TSK-042,RK-CLM-07-S3,,Build and test: get a proposed decision that I still have to make myself,Full-stack engineer,,,Done,,R2,823d2ad
+TSK-043,RK-CLM-07-S4,,Build and test: ask about my own cases and book a surveyor visit through an assistant,Full-stack engineer,,,Done,,R2,823d2ad
+TSK-044,RK-FRD-01-S1,,Build and test: be warned about reused photos and documents with the reason,Backend engineer,,,Done,,POC-5,359ec3e
+TSK-045,RK-FRD-02-S1,,Build and test: complain about a claim or policy and have it escalate if ignored,Backend engineer,,,Done,,POC-5,359ec3e
+TSK-046,RK-DST-01-S1,,Build and test: block commission to anyone not licensed for that line,Backend engineer,,,Done,,POC-6,8b81019
+TSK-047,RK-DST-01-S2,,Build and test: sell a policy for a customer and see my commission,Backend engineer,,,Done,,POC-6,8b81019
+TSK-048,RK-INT-01-S1,,Build and test: keep my existing core and still use the platform,Integration engineer,,,Done,,POC-7,f0de219
+TSK-049,RK-INT-02-S1,,"Build and test: quote, bind and pay through an API and receive signed notices",Integration engineer,,,Done,,POC-7,f0de219
+TSK-050,RK-FIN-01-S1,,Build and test: have books that always balance and cannot be edited,Backend engineer,,,Done,,R1,0dc41b2
+TSK-051,RK-FIN-01-S2,,Build and test: check that the insurer's books have not been altered,Backend engineer,,,Done,,R1,0dc41b2
+TSK-052,RK-FIN-02-S1,,Build and test: close each month with a second person approving,Backend engineer,,,Done,,R3,6904bb1
+TSK-053,RK-FIN-02-S2,,Build and test: match the bank statement to our records,Backend engineer,,,Done,,R3,6904bb1
+TSK-054,RK-FIN-02-S3,,Build and test: have the routine run every night and see only the exceptions,Backend engineer,,,Done,,R3,6904bb1
+TSK-055,RK-FIN-03-S1,,Build and test: get suggested matches and plain explanations from AI that cannot post anything,Backend engineer,,,Done,,R3,6904bb1
+TSK-056,RK-REI-01-S1,,"Build and test: have the reinsurers' share of premium, reserves and claims booked automatically",Backend engineer,,,Done,,R3,6904bb1
+TSK-057,RK-REI-02-S1,,Build and test: buy protection for what an event costs above a limit,Backend engineer,,,Done,,R4,fc1977d
+TSK-058,RK-REG-01-S1,,Build and test: see what needs my attention and the loss ratio,Backend engineer,,,Done,,POC-6,8b81019
+TSK-059,RK-REG-01-S2,,Build and test: see each insurer's totals without any personal data,Backend engineer,,,Done,,POC-6,8b81019
+TSK-060,RK-REG-02-S1,,Build and test: file a return built only from closed months that I sign,Backend engineer,,,Done,,R3,6904bb1
+TSK-061,RK-REG-02-S2,,Build and test: get duties read out of a circular with the sentence that proves each,Backend engineer,,,Done,,R3,6904bb1
+TSK-062,RK-CLI-01-S1,,Build and test: buy flood cover for my family for the season and see the line that triggers payment,Full-stack engineer,,,Done,,R4,fc1977d
+TSK-063,RK-CLI-01-S2,,Build and test: cover thousands of families from one list,Full-stack engineer,,,Done,,R4,fc1977d
+TSK-064,RK-CLI-01-S3,,Build and test: stop sales before an event could cost more than we accept,Full-stack engineer,,,Done,,R4,fc1977d
+TSK-065,RK-CLI-02-S1,,Build and test: have an event opened only when the data is solid,Full-stack engineer,,,Done,,R4,fc1977d
+TSK-066,RK-CLI-02-S2,,Build and test: release flood money only after two people sign,Full-stack engineer,,,Done,,R4,fc1977d
+TSK-067,RK-CLI-02-S3,,Build and test: receive earthquake money within minutes under a plan signed in advance,Full-stack engineer,,,Done,,R4,fc1977d
+TSK-068,RK-CLI-02-S4,,Build and test: see publicly what was measured and paid,Full-stack engineer,,,Done,,R4,fc1977d
+TSK-069,RK-CLI-03-S1,,"Build and test: be asked whether I need help after a flood, and ask for help if nothing was paid",Full-stack engineer,,,Done,,R4,fc1977d
+TSK-070,RK-PAY-01-S1,,Build and test: receive claim money in my mobile wallet,Integration engineer,,,Done,,R4,fc1977d
+TSK-071,RK-PAY-01-S2,,"Build and test: never pay twice, even when the wallet company does not answer",Integration engineer,,,Done,,R4,fc1977d
+TSK-072,RK-PAY-02-S1,,Build and test: get a small yearly reward for preventing a loss,Integration engineer,,,Done,,R4,fc1977d
+TSK-073,RK-AIS-01-S1,,Build and test: control what each AI worker may do and switch it off at once,AI engineer,,,Done,,R1,0dc41b2
+TSK-074,RK-AIS-02-S1,,Build and test: have bill lines drafted for me to correct,AI engineer,,,Done,,R1,0dc41b2
+TSK-075,RK-AIS-02-S2,,Build and test: ask what my cover pays and get the rule's answer with the clause,AI engineer,,,Done,,R1,0dc41b2
+TSK-076,RK-AIS-03-S1,,Build and test: talk to an adviser that asks what it needs and never invents,AI engineer,,,Done,,R2,823d2ad
+TSK-077,RK-AIS-03-S2,,Build and test: take over a conversation and give it back,AI engineer,,,Done,,R2,823d2ad
+TSK-078,RK-AIS-04-S1,,Build and test: turn an idea into a tested product draft,AI engineer,,,Done,,R3,6904bb1
+TSK-079,RK-AIS-05-S1,,"Build and test: call and ask about price, cover, claims and money in Bangla",AI engineer,,,Done,,R4,fc1977d
+TSK-080,RK-PLT-01-S1,,"Build and test: use clear, readable screens with a consistent brand",Front-end engineer,,,Done,,R3,6904bb1
+TSK-081,RK-PLT-02-S1,,Build and test: see screens and refusals in Bangla,Front-end engineer,,,Done,,R4,fc1977d
+TSK-082,RK-PLT-03-S1,,"Build and test: switch people, move the clock and reset the data",Front-end engineer,,,Done,,POC-1,20578a1
+TSK-083,RK-PLT-04-S1,,Build and test: see what a bad flood or illness year would cost,Front-end engineer,,,Done,,R3,6904bb1
+TSK-084,RK-NXT-01-S1,,"Design, build and test: have third-party, total-loss and salvage motor claims handled",Product manager,,M,Not started,,R5,
+TSK-085,RK-NXT-01-S2,,"Design, build and test: record money recovered from third parties and salvage",Product manager,,M,Not started,,R5,
+TSK-086,RK-NXT-02-S1,,"Design, build and test: switch cover on and off by trip, shift or season",Product manager,,M,Not started,,R5,
+TSK-087,RK-NXT-02-S2,,"Design, build and test: let an AI assistant buy within a signed spending limit",Product manager,,M,Not started,,R5,
+TSK-088,RK-NXT-02-S3,,"Design, build and test: ask other insurers whether a bill was already claimed without sharing data",Product manager,,M,Not started,,R5,
+TSK-089,RK-NXT-02-S4,,"Design, build and test: have renewal and retention help that I approve",Product manager,,M,Not started,,R5,
+TSK-090,RK-NXT-02-S5,,"Design, build and test: have an underwriting assistant prepare referred cases",Product manager,,M,Not started,,R5,
+TSK-091,RK-NXT-02-S6,,"Design, build and test: have a fraud investigator agent gather evidence",Product manager,,M,Not started,,R5,
+TSK-092,RK-NXT-03-S1,,"Design, build and test: run life insurance with its own reserves",Product manager,,L,Not started,,R6,
+TSK-093,RK-NXT-03-S2,,"Design, build and test: run a community pool that votes on hardship cases",Product manager,,L,Not started,,R6,
+TSK-094,RK-NXT-03-S3,,"Design, build and test: fund part of my home district's flood risk",Product manager,,L,Not started,,R6,
+TSK-095,RK-NXT-03-S4,,"Design, build and test: insure costly mistakes made by my AI agents",Product manager,,L,Not started,,R6,
+TSK-096,,GAP-001,Counsel answers docs/compliance/legal-questions.md and docs/core/licensing-questions.md,Legal counsel,,L,Not started,,Go-live,
+TSK-097,,GAP-002,"Confirm with IDRA, Bangladesh Bank, BFIU and counsel",Compliance officer,,M,Not started,,Go-live,
+TSK-098,,GAP-003,Appoint an actuary to set prices and reserves,Actuary,,L,Not started,,Go-live,
+TSK-099,,GAP-004,A broker places and signs the real cover,Business owner,,L,Not started,,Go-live,
+TSK-100,,GAP-005,"Legal and native-reader review, then IDRA filing",Legal counsel,,M,Not started,,Go-live,
+TSK-101,,GAP-006,Official data source and actuarial pricing; product approval,Actuary,,L,Not started,,Go-live,
+TSK-102,,GAP-007,Get the official form and change the dated setting,Compliance officer,,S,Not started,,Go-live,
+TSK-103,,GAP-008,"Counsel view, then consent step and duplicate check",Product manager,,M,Not started,,Go-live,
+TSK-104,RK-POL-04-S2,GAP-009,Carry served waiting periods into the renewal,Backend engineer,,S,Not started,,Go-live,
+TSK-105,RK-CLM-02-S1,GAP-010,Add the form to My claims,Front-end engineer,,S,Not started,,Go-live,
+TSK-106,,GAP-011,Add rules to the claim engine with tests,Backend engineer,,M,Not started,,Go-live,
+TSK-107,,GAP-012,File upload with scanning and a reading service,Full-stack engineer,,L,Not started,,Go-live,
+TSK-108,,GAP-013,Release 5,Backend engineer,,L,Not started,,Later,
+TSK-109,,GAP-014,Licensed e-KYC provider and documents,Integration engineer,,L,Not started,,Go-live,
+TSK-110,,GAP-015,Connect refunds to payouts,Integration engineer,,M,Not started,,Go-live,
+TSK-111,,GAP-016,Send a one-time code to the customer,Backend engineer,,S,Not started,,Go-live,
+TSK-112,,GAP-017,Seller management module,Backend engineer,,L,Not started,,Later,
+TSK-113,,GAP-018,Add climate cover to seller and adviser flows,Backend engineer,,M,Not started,,Later,
+TSK-114,,GAP-019,Book a reserve when the line is crossed,Backend engineer,,S,Not started,,Go-live,
+TSK-115,,GAP-020,Release 6 with an actuary and accountant,Actuary,,L,Not started,,Go-live,
+TSK-116,,GAP-021,Translate staff screens,UX writer,,M,Not started,,Later,
+TSK-117,,GAP-022,Form editor and rate table grid,Front-end engineer,,M,Not started,,Later,
+TSK-118,,GAP-028,Contracts and adapters for each,Integration engineer,,L,Not started,,Go-live,
+TSK-119,,GAP-029,Merchant accounts and live adapters,Integration engineer,,L,Not started,,Go-live,
+TSK-120,,GAP-030,Wallet and bank contracts and adapters,Integration engineer,,L,Not started,,Go-live,
+TSK-121,,GAP-031,Choose and test a Bangla speech supplier,Integration engineer,,L,Not started,,Go-live,
+TSK-122,,GAP-032,Paid test run after your approval and counsel's view on data,AI engineer,TSK-096,M,Not started,,Go-live,
+TSK-123,,GAP-033,Onboard one hospital and one core with contract tests,Integration engineer,,L,Not started,,Go-live,
+TSK-124,,GAP-034,Generate it from the code and publish for partners,Backend engineer,,M,Not started,,Later,
+TSK-125,,GAP-035,"Choose hosting (after data-location advice), build pipelines",DevOps engineer,TSK-096,L,Not started,,Go-live,
+TSK-126,,GAP-036,"Backup plan, restore drill, rollback steps",DevOps engineer,TSK-125,M,Not started,,Go-live,
+TSK-127,,GAP-037,"Add metrics, logs, alerts and a runbook",DevOps engineer,TSK-125,M,Not started,,Go-live,
+TSK-128,,GAP-038,Move to a real queue,Backend engineer,,M,Not started,,Go-live,
+TSK-129,,GAP-039,Object storage with virus scan,Backend engineer,,M,Not started,,Go-live,
+TSK-130,,GAP-040,Load test with realistic volumes,QA lead,TSK-125,M,Not started,,Go-live,
+TSK-131,,GAP-041,Tag each release from now on,DevOps engineer,,S,Not started,,Later,
+TSK-132,,GAP-042,Run the UAT sheet with insurer staff,QA lead,TSK-125,L,Not started,,Go-live,
+TSK-133,,GAP-043,One full pass at phone and desktop width,QA lead,,S,Not started,,Later,
+TSK-134,,GAP-044,External penetration test,Security engineer,TSK-125,M,Not started,,Go-live,
+TSK-135,,GAP-045,Field encryption with managed keys,Security engineer,,M,Not started,,Go-live,
+TSK-136,,GAP-046,Narrow database rights for customer paths,Security engineer,,M,Not started,,Go-live,
+TSK-137,,GAP-047,Upgrade and re-run the audit,Security engineer,,S,Not started,,Go-live,
+TSK-138,,GAP-048,Use secure cookies with request-forgery protection,Security engineer,,S,Not started,,Go-live,
+TSK-139,,GAP-049,Shared limiter,Security engineer,,S,Not started,,Later,
+TSK-140,RK-POL-04-S1,GAP-050,Add renewal offers to My policies,Front-end engineer,,M,Not started,,Go-live,
+TSK-141,RK-SAL-01-S3,GAP-051,Add nominee and consent screens,Front-end engineer,,M,Not started,,Go-live,
+TSK-142,RK-CLM-04-S1,GAP-052,Add an upload step to the claim,Front-end engineer,,S,Not started,,Go-live,
+TSK-143,RK-INT-02-S1,GAP-053,Add an admin screen for API clients,Front-end engineer,,S,Not started,,Later,

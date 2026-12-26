@@ -1,0 +1,48 @@
+ID,Type,Title,Path
+DOC-001,Requirements,Rokkhok: Proof of Concept Master Plan,docs/poc-plan.md
+DOC-002,Requirements,Core insurance platform: plan and status,docs/core/core-plan.md
+DOC-003,Requirements,AI staff,docs/core/agents.md
+DOC-004,Requirements,The 18 future ideas,docs/core/future-ideas.md
+DOC-005,Requirements,Pilot proposal outline (for a design-partner insurer),docs/pilot-proposal.md
+DOC-006,Decision record,ADR-001: Modular monolith,docs/adr/ADR-001-modular-monolith.md
+DOC-007,Decision record,ADR-002: Multi-tenancy with Postgres row-level security,docs/adr/ADR-002-postgres-rls-tenancy.md
+DOC-008,Decision record,ADR-003: Money as integer paisa,docs/adr/ADR-003-money-as-integer-paisa.md
+DOC-009,Decision record,ADR-004: In-house rules and safe expression engine,docs/adr/ADR-004-rules-engine.md
+DOC-010,Decision record,ADR-005: Transactional outbox and BullMQ,docs/adr/ADR-005-outbox-and-bullmq.md
+DOC-011,Decision record,ADR-006: FHIR-shaped health messages,docs/adr/ADR-006-fhir-shaped-health-messages.md
+DOC-012,Decision record,ADR-007: Ports and adapters for all external systems,docs/adr/ADR-007-ports-and-adapters.md
+DOC-013,Decision record,ADR-008: AI human-in-the-loop policy,docs/adr/ADR-008-ai-human-in-the-loop.md
+DOC-014,Decision record,ADR-009: Funds-flow principle,docs/adr/ADR-009-funds-flow-principle.md
+DOC-015,Decision record,"ADR-010: PWA first, native later",docs/adr/ADR-010-pwa-first.md
+DOC-016,Decision record,ADR-011: Policies are chains of versions,docs/adr/ADR-011-policy-versions.md
+DOC-017,Decision record,"ADR-012: A double-entry ledger inside Postgres, with funds",docs/adr/ADR-012-ledger-and-funds.md
+DOC-018,Decision record,"ADR-013: One decision record for people, rules and AI, with evidence",docs/adr/ADR-013-decisions-and-evidence.md
+DOC-019,Decision record,"ADR-014: How AI agents run, and what stops them",docs/adr/ADR-014-agent-runtime.md
+DOC-020,Decision record,"ADR-015: Instalments, mid-term changes and refunds",docs/adr/ADR-015-obligations-and-changes.md
+DOC-021,Decision record,ADR-016: Case reserves and approval limits as a setting,docs/adr/ADR-016-reserves-and-authority.md
+DOC-022,Decision record,ADR-017: One conversation loop for every agent that talks,docs/adr/ADR-017-agent-conversations.md
+DOC-023,Decision record,"ADR-018: Signed photos, and policy wording made from the rules",docs/adr/ADR-018-signed-photos-and-wording.md
+DOC-024,Decision record,"ADR-019: Earning premium, closing months and the night run",docs/adr/ADR-019-earning-and-closing.md
+DOC-025,Decision record,ADR-020: Reinsurance as it happens,docs/adr/ADR-020-reinsurance.md
+DOC-026,Decision record,"ADR-021: Test a price on the past, and stress the company on an invented country",docs/adr/ADR-021-replay-and-stress-test.md
+DOC-027,Decision record,"ADR-022: Returns for the regulator, and fixed checks",docs/adr/ADR-022-returns-and-checks.md
+DOC-028,Decision record,ADR-023: Paying people through mobile wallets,docs/adr/ADR-023-wallet-payouts.md
+DOC-029,Decision record,ADR-024: Climate cover that pays on a measurement,docs/adr/ADR-024-climate-cover.md
+DOC-030,Decision record,ADR-025: From a crossed line to money in a wallet,docs/adr/ADR-025-events-and-payout.md
+DOC-031,Decision record,ADR-026: Reinsurance above a limit,docs/adr/ADR-026-cover-above-a-limit.md
+DOC-032,Decision record,"ADR-027: The Bangla phone line, and rewards",docs/adr/ADR-027-phone-line-and-rewards.md
+DOC-033,Technical,Architecture one-pager,docs/architecture.md
+DOC-034,Technical,Rokkhok design system,docs/design-system.md
+DOC-035,Technical,Domain glossary (EN / BN),docs/glossary.md
+DOC-036,Release notes,Phase 1: Foundation (status),docs/phase-1.md
+DOC-037,Release notes,"Phase 2: Product Configuration Engine, rating and quotation",docs/phase-2.md
+DOC-038,Release notes,"Phase 3: onboarding, purchase, payments, issuance",docs/phase-3.md
+DOC-039,Release notes,Phase 4: health claims and the hospital portal,docs/phase-4.md
+DOC-040,Release notes,"Phase 5: motor and life claims, fraud signals, complaints",docs/phase-5.md
+DOC-041,Release notes,"Phase 6: distribution, commissions, renewals, dashboards, regulatory",docs/phase-6.md
+DOC-042,Release notes,"Phase 7: system of engagement, partner API, demo director, hardening",docs/phase-7.md
+DOC-043,Compliance,Open legal questions for Bangladeshi counsel,docs/compliance/legal-questions.md
+DOC-044,Compliance,Regulatory matrix (working document),docs/compliance/regulatory-matrix.md
+DOC-045,Compliance,"Questions for counsel, IDRA, Bangladesh Bank and BFIU",docs/core/licensing-questions.md
+DOC-046,Security,"Security checklist (OWASP ASVS L1, POC level)",docs/security-asvs-l1.md
+DOC-047,Runbook,"Demo script v1 (20 minutes, insurer audience)",docs/demo-script.md

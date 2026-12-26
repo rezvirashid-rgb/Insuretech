@@ -1,0 +1,385 @@
+ID,Story ID,Type,File,Test case,Result,Last run,Release
+T.api.agents-01,RK-AIS-01-S1,Automated,apps/api/test/agents.test.ts,"stops a suspended, expired, planned or out-of-budget agent",Pass,2026-12-26,R1
+T.api.agents-02,RK-AIS-01-S1,Automated,apps/api/test/agents.test.ts,"blocks on tool, level and amount, and level decides between draft, approval and acting alone",Pass,2026-12-26,R1
+T.api.agents-03,RK-AIS-01-S1,Automated,apps/api/test/agents.test.ts,"no forbidden tool can be registered, granted or used at any level",Pass,2026-12-26,R1
+T.api.agents-04,RK-AIS-01-S1,Automated,apps/api/test/agents.test.ts,%s passes all 20 cases,Pass,2026-12-26,R1
+T.api.agents-05,RK-AIS-02-S1,Automated,apps/api/test/agents.test.ts,"a fooled model cannot invent, inflate or relabel a charge, or hide an instruction",Pass,2026-12-26,R1
+T.api.agents-06,RK-AIS-02-S1,Automated,apps/api/test/agents.test.ts,reads Bangladeshi amounts exactly and masks numbers that identify people,Pass,2026-12-26,R1
+T.api.agents-07,RK-AIS-02-S1,Automated,apps/api/test/agents.test.ts,"refuses a cut-off or refused answer, prices the call and keeps the document inside its fence",Pass,2026-12-26,R1
+T.api.agents-08,RK-AIS-01-S1,Automated,apps/api/test/agents.test.ts,a key alone never switches to the paid provider; real prices and a clearance are required,Pass,2026-12-26,R1
+T.api.agents-09,RK-AIS-02-S1,Automated,apps/api/test/agents.test.ts,setup: a policy past its waiting period,Pass,2026-12-26,R1
+T.api.agents-10,RK-AIS-02-S1,Automated,apps/api/test/agents.test.ts,"drafts the lines, a person corrects them, and the correction is kept as the reader’s record",Pass,2026-12-26,R1
+T.api.agents-11,RK-AIS-02-S1,Automated,apps/api/test/agents.test.ts,"a bill with hidden orders changes nothing: same amount, normal approval, no payment, and the insurer is asked to look",Pass,2026-12-26,R1
+T.api.agents-12,RK-AIS-02-S1,Automated,apps/api/test/agents.test.ts,a hijacked model that inflates the bill is caught by the document check,Pass,2026-12-26,R1
+T.api.agents-13,RK-AIS-02-S1,Automated,apps/api/test/agents.test.ts,over its money limit the reader is blocked and the attempt is recorded,Pass,2026-12-26,R1
+T.api.agents-14,RK-AIS-02-S1,Automated,apps/api/test/agents.test.ts,"asking the runtime for a payment tool is refused and recorded, whatever the agent’s card says",Pass,2026-12-26,R1
+T.api.agents-15,RK-AIS-02-S2,Automated,apps/api/test/agents.test.ts,"answers with the rules engine’s number and the clause, in both languages",Pass,2026-12-26,R1
+T.api.agents-16,RK-AIS-02-S2,Automated,apps/api/test/agents.test.ts,"knows waiting periods, dates before cover, exclusions and nominees",Pass,2026-12-26,R1
+T.api.agents-17,RK-AIS-02-S2,Automated,apps/api/test/agents.test.ts,"hands over to a person when unsure, and a hijacked model cannot promise cover",Pass,2026-12-26,R1
+T.api.agents-18,RK-AIS-01-S1,Automated,apps/api/test/agents.test.ts,"a suspended agent stops at once, before any model call; only an executive can start it again",Pass,2026-12-26,R1
+T.api.agents-19,RK-AIS-01-S1,Automated,apps/api/test/agents.test.ts,a suspension during the model call still stops the next step,Pass,2026-12-26,R1
+T.api.agents-20,RK-AIS-01-S1,Automated,apps/api/test/agents.test.ts,the daily budget and the expiry date stop the agent,Pass,2026-12-26,R1
+T.api.agents-21,RK-AIS-01-S1,Automated,apps/api/test/agents.test.ts,a higher level must be earned on the test set and signed by an executive,Pass,2026-12-26,R1
+T.api.api-01,RK-IAM-01-S1,Automated,apps/api/test/api.test.ts,sends an OTP to the mock SMS gateway and logs the user in,Pass,2026-12-26,POC-1
+T.api.api-02,RK-IAM-01-S1,Automated,apps/api/test/api.test.ts,normalises mobile formats and rejects invalid numbers,Pass,2026-12-26,POC-1
+T.api.api-03,RK-IAM-01-S2,Automated,apps/api/test/api.test.ts,"locks a challenge after 5 wrong attempts, even if the right code is then supplied",Pass,2026-12-26,POC-1
+T.api.api-04,RK-IAM-01-S2,Automated,apps/api/test/api.test.ts,rate-limits OTP requests per mobile,Pass,2026-12-26,POC-1
+T.api.api-05,RK-IAM-01-S1,Automated,apps/api/test/api.test.ts,auto-registers a new customer with a Universal Customer ID,Pass,2026-12-26,POC-1
+T.api.api-06,RK-IAM-01-S2,Automated,apps/api/test/api.test.ts,rotates refresh tokens and revokes all sessions when an old token is replayed,Pass,2026-12-26,POC-1
+T.api.api-07,RK-IAM-01-S2,Automated,apps/api/test/api.test.ts,"rejects missing, malformed and tampered tokens",Pass,2026-12-26,POC-1
+T.api.api-08,RK-IAM-02-S2,Automated,apps/api/test/api.test.ts,refuses to switch to someone else's membership,Pass,2026-12-26,POC-1
+T.api.api-09,RK-IAM-02-S2,Automated,apps/api/test/api.test.ts,requires authentication,Pass,2026-12-26,POC-1
+T.api.api-10,RK-IAM-02-S1,Automated,apps/api/test/api.test.ts,"each insurer sees only its own policyholders (one UCID, two insurers)",Pass,2026-12-26,POC-1
+T.api.api-11,RK-IAM-02-S2,Automated,apps/api/test/api.test.ts,hospital and customer users cannot use insurer endpoints,Pass,2026-12-26,POC-1
+T.api.api-12,RK-IAM-02-S2,Automated,apps/api/test/api.test.ts,enforces roles within an insurer (claims officer may read but not create),Pass,2026-12-26,POC-1
+T.api.api-13,RK-IAM-02-S1,Automated,apps/api/test/api.test.ts,organization list excludes other insurers,Pass,2026-12-26,POC-1
+T.api.api-14,RK-IAM-02-S3,Automated,apps/api/test/api.test.ts,"creates a policyholder, reuses the UCID for a known mobile, audits and emits an event exactly once",Pass,2026-12-26,POC-1
+T.api.api-15,RK-IAM-02-S3,Automated,apps/api/test/api.test.ts,rejects invalid input and duplicate customer numbers,Pass,2026-12-26,POC-1
+T.api.api-16,RK-IAM-03-S1,Automated,apps/api/test/api.test.ts,"keeps an intact, tamper-evident audit chain per tenant",Pass,2026-12-26,POC-1
+T.api.api-17,RK-IAM-03-S1,Automated,apps/api/test/api.test.ts,redacts sensitive fields before they reach the audit trail,Pass,2026-12-26,POC-1
+T.api.api-18,RK-PLT-03-S1,Automated,apps/api/test/api.test.ts,lists seeded personas and logs in as one,Pass,2026-12-26,POC-1
+T.api.api-19,RK-PLT-03-S1,Automated,apps/api/test/api.test.ts,time-travels the business clock and resets it,Pass,2026-12-26,POC-1
+T.api.api-20,RK-PLT-03-S1,Automated,apps/api/test/api.test.ts,is invisible (404) when DEMO_MODE is off,Pass,2026-12-26,POC-1
+T.api.api-21,RK-PLT-03-S1,Automated,apps/api/test/api.test.ts,health check and security headers,Pass,2026-12-26,POC-1
+T.api.audit-chain-01,RK-IAM-03-S1,Automated,apps/api/test/audit-chain.test.ts,verifies an intact chain,Pass,2026-12-26,POC-1
+T.api.audit-chain-02,RK-IAM-03-S1,Automated,apps/api/test/audit-chain.test.ts,detects an edited event,Pass,2026-12-26,POC-1
+T.api.audit-chain-03,RK-IAM-03-S1,Automated,apps/api/test/audit-chain.test.ts,detects a deleted event,Pass,2026-12-26,POC-1
+T.api.audit-chain-04,RK-IAM-03-S1,Automated,apps/api/test/audit-chain.test.ts,is insensitive to JSON key order,Pass,2026-12-26,POC-1
+T.api.billing-01,RK-POL-02-S1,Automated,apps/api/test/billing.test.ts,starts on the first of twelve instalments that add up to the yearly price; the books know what is still owed,Pass,2026-12-26,R2
+T.api.billing-02,RK-POL-02-S1,Automated,apps/api/test/billing.test.ts,the second instalment is paid; a later one cannot jump the queue; paying twice gives the money back,Pass,2026-12-26,R2
+T.api.billing-03,RK-POL-03-S1,Automated,apps/api/test/billing.test.ts,an upgrade starts only when its price for the days left is paid,Pass,2026-12-26,R2
+T.api.billing-04,RK-POL-03-S1,Automated,apps/api/test/billing.test.ts,"a loss before the upgrade, and one in the new limit’s waiting period, get the old limit; later ones the new limit",Pass,2026-12-26,R2
+T.api.billing-05,RK-POL-02-S2,Automated,apps/api/test/billing.test.ts,"a missed instalment: reminder, overdue notice, grace, then lapse. A loss in grace is covered, one after it is not",Pass,2026-12-26,R2
+T.api.billing-06,RK-SAL-01-S2,Automated,apps/api/test/billing.test.ts,"two first payments issue one policy, not two",Pass,2026-12-26,POC-3
+T.api.billing-07,RK-POL-02-S1,Automated,apps/api/test/billing.test.ts,monthly payment only where the product allows it,Pass,2026-12-26,R2
+T.api.billing-08,RK-POL-03-S2,Automated,apps/api/test/billing.test.ts,"paid in full: the rest is refunded, and only with two finance signatures",Pass,2026-12-26,R2
+T.api.billing-09,RK-POL-03-S1,Automated,apps/api/test/billing.test.ts,paid monthly: later instalments go down and nothing is refunded,Pass,2026-12-26,R2
+T.api.billing-10,RK-POL-03-S2,Automated,apps/api/test/billing.test.ts,a free-look cancellation returns every payment and leaves the books at zero,Pass,2026-12-26,R2
+T.api.billing-11,RK-POL-02-S2,Automated,apps/api/test/billing.test.ts,an unpaid offer expires after seven days; a referred change waits for an underwriter,Pass,2026-12-26,R2
+T.api.billing-12,RK-CLM-05-S2,Automated,apps/api/test/billing.test.ts,one employee cannot use another’s limit,Pass,2026-12-26,R2
+T.api.billing-13,RK-POL-03-S3,Automated,apps/api/test/billing.test.ts,a joiner is covered after payment; a leaver who claimed stays in the price; another leaver lowers it,Pass,2026-12-26,R2
+T.api.billing-14,RK-CLM-02-S1,Automated,apps/api/test/billing.test.ts,two claims approved at the same moment cannot pass the yearly limit together; running the rules again repairs the second,Pass,2026-12-26,POC-4
+T.api.billing-15,RK-CLM-05-S1,Automated,apps/api/test/billing.test.ts,"a reserve opens with the claim, a manager may change it, and it closes with the decision",Pass,2026-12-26,R2
+T.api.billing-16,RK-CLM-05-S2,Automated,apps/api/test/billing.test.ts,"a weak top band, wrong order or an unknown role is refused before anyone sees it",Pass,2026-12-26,R2
+T.api.billing-17,RK-CLM-05-S2,Automated,apps/api/test/billing.test.ts,"the manager proposes, the CEO approves, and only new claims follow the new limit",Pass,2026-12-26,R2
+T.api.billing-18,RK-CLM-05-S2,Automated,apps/api/test/billing.test.ts,"the database refuses a self-approved limit, an edited proposal and a one-person refund",Pass,2026-12-26,R2
+T.api.claim-rules-01,RK-CLM-01-S2,Automated,apps/api/test/claim-rules.test.ts,pays eligible lines in full and explains every cut,Pass,2026-12-26,POC-4
+T.api.claim-rules-02,RK-CLM-01-S2,Automated,apps/api/test/claim-rules.test.ts,"applies the waiting period, co-pay (half-up) and policy-in-force check",Pass,2026-12-26,POC-4
+T.api.claim-rules-03,RK-CLM-01-S2,Automated,apps/api/test/claim-rules.test.ts,caps at the remaining annual limit and at the pre-authorised amount,Pass,2026-12-26,POC-4
+T.api.claim-rules-04,RK-CLM-02-S1,Automated,apps/api/test/claim-rules.test.ts,"flags duplicates without rejecting, and builds the authority matrix",Pass,2026-12-26,POC-4
+T.api.claim-rules-05,RK-CLM-01-S2,Automated,apps/api/test/claim-rules.test.ts,document AI mock reports a total mismatch with low confidence for human review,Pass,2026-12-26,POC-4
+T.api.claims-01,RK-CLM-01-S1,Automated,apps/api/test/claims.test.ts,"setup: Rahima buys a policy, then the business clock moves past the waiting period",Pass,2026-12-26,POC-4
+T.api.claims-02,RK-CLM-01-S1,Automated,apps/api/test/claims.test.ts,"hospital eligibility returns a FHIR-shaped response with the remaining limit, and is audited",Pass,2026-12-26,POC-4
+T.api.claims-03,RK-CLM-01-S2,Automated,apps/api/test/claims.test.ts,pre-auth above the officer authority limit needs a manager,Pass,2026-12-26,POC-4
+T.api.claims-04,RK-CLM-01-S2,Automated,apps/api/test/claims.test.ts,"final bill: rules cut ineligible items, Document AI flags a total mismatch, the matrix demands a manager",Pass,2026-12-26,POC-4
+T.api.claims-05,RK-CLM-01-S2,Automated,apps/api/test/claims.test.ts,only the required authority approves; payout is impossible before approval,Pass,2026-12-26,POC-4
+T.api.claims-06,RK-CLM-01-S3,Automated,apps/api/test/claims.test.ts,"finance maker-checker: maker instructs, a different checker releases; hospital sees PAID",Pass,2026-12-26,POC-4
+T.api.claims-07,RK-CLM-01-S3,Automated,apps/api/test/claims.test.ts,reconciliation matches a clean file and flags amount mismatches and strays,Pass,2026-12-26,POC-4
+T.api.claims-08,RK-CLM-02-S1,Automated,apps/api/test/claims.test.ts,customer reimbursement is capped at the remaining annual limit and a repeat is flagged as a possible duplicate,Pass,2026-12-26,POC-4
+T.api.claims-09,RK-CLM-02-S2,Automated,apps/api/test/claims.test.ts,a manager rejects with a reason; the claim closes and metrics reflect the settlement ratio and breaches,Pass,2026-12-26,POC-4
+T.api.claims-10,RK-CLM-02-S2,Automated,apps/api/test/claims.test.ts,other insurers and non-staff cannot see or act on Alpha's claims,Pass,2026-12-26,POC-4
+T.api.claims-11,RK-CLM-02-S2,Automated,apps/api/test/claims.test.ts,"roles are separated: hospitals cannot decide, customers cannot use the hospital desk",Pass,2026-12-26,POC-4
+T.api.climate-event-01,RK-CLI-02-S1,Automated,apps/api/test/climate-event.test.ts,"one forecast is not enough; two in a row open an event, and nothing is paid yet",Pass,2026-12-26,R4
+T.api.climate-event-02,RK-CLI-02-S2,Automated,apps/api/test/climate-event.test.ts,"two different people sign once, and the second needs authority for the whole amount",Pass,2026-12-26,R4
+T.api.climate-event-03,RK-CLI-02-S2,Automated,apps/api/test/climate-event.test.ts,"pays the first part to every family, exactly once",Pass,2026-12-26,R4
+T.api.climate-event-04,RK-CLI-02-S2,Automated,apps/api/test/climate-event.test.ts,"the rest follows by itself when the river really crosses, and a late correction takes nothing back",Pass,2026-12-26,R4
+T.api.climate-event-05,RK-CLI-02-S2,Automated,apps/api/test/climate-event.test.ts,the database refuses money for an event nobody signed,Pass,2026-12-26,R4
+T.api.climate-event-06,RK-CLI-02-S4,Automated,apps/api/test/climate-event.test.ts,"anyone can see what was measured and paid, with no names",Pass,2026-12-26,R4
+T.api.climate-event-07,RK-CLI-02-S3,Automated,apps/api/test/climate-event.test.ts,"pays the first part at once under the plan signed in advance, and waits for two people for the rest",Pass,2026-12-26,R4
+T.api.climate-event-08,RK-CLI-02-S3,Automated,apps/api/test/climate-event.test.ts,"stays under the cap, and one press stops it until two people sign again",Pass,2026-12-26,R4
+T.api.climate-event-09,RK-CLI-03-S1,Automated,apps/api/test/climate-event.test.ts,asks a health customer in the flooded area once; yes opens a claim that their bill then fills,Pass,2026-12-26,R4
+T.api.climate-event-10,RK-CLI-03-S1,Automated,apps/api/test/climate-event.test.ts,"a covered family that got nothing can ask for help; one person decides, another releases, and the books agree",Pass,2026-12-26,R4
+T.api.climate-event-11,RK-CLI-03-S1,Automated,apps/api/test/climate-event.test.ts,a family that was paid cannot also ask for help,Pass,2026-12-26,R4
+T.api.climate-event-12,RK-REI-02-S1,Automated,apps/api/test/climate-event.test.ts,the reinsurer takes what lies above the limit on what the fixed share left with us,Pass,2026-12-26,R4
+T.api.climate-event-13,RK-REI-02-S1,Automated,apps/api/test/climate-event.test.ts,"charges its price once a month, and a second run adds nothing",Pass,2026-12-26,R4
+T.api.climate-event-14,RK-CLI-01-S3,Automated,apps/api/test/climate-event.test.ts,"stops sales before an event could leave us with more than we accept, and shows a bad year",Pass,2026-12-26,R4
+T.api.climate-01,RK-CLI-01-S1,Automated,apps/api/test/climate.test.ts,"shows the line, its history and the days of cover, and never lets a buyer price other families",Pass,2026-12-26,R4
+T.api.climate-02,RK-CLI-01-S1,Automated,apps/api/test/climate.test.ts,"covers one family for the season, once",Pass,2026-12-26,R4
+T.api.climate-03,RK-CLI-01-S3,Automated,apps/api/test/climate.test.ts,"gives the reinsurers their part, and the books still agree",Pass,2026-12-26,R4
+T.api.climate-04,RK-CLI-01-S1,Automated,apps/api/test/climate.test.ts,money comes straight back when the river rose between the offer and the payment,Pass,2026-12-26,R4
+T.api.climate-05,RK-CLI-01-S1,Automated,apps/api/test/climate.test.ts,"takes no hospital bill or claim against it, and says how it really pays",Pass,2026-12-26,R4
+T.api.climate-06,RK-CLI-01-S3,Automated,apps/api/test/climate.test.ts,silence closes sales and raises an alarm where families are covered,Pass,2026-12-26,R4
+T.api.climate-07,RK-CLI-02-S1,Automated,apps/api/test/climate.test.ts,a stored reading is never edited; a correction is added next to it,Pass,2026-12-26,R4
+T.api.climate-08,RK-CLI-01-S2,Automated,apps/api/test/climate.test.ts,refuses a list with mistakes and says which rows,Pass,2026-12-26,R4
+T.api.climate-09,RK-CLI-01-S2,Automated,apps/api/test/climate.test.ts,"covers 5,000 families on one list and tells each of them once",Pass,2026-12-26,R4
+T.api.climate-10,RK-CLI-01-S3,Automated,apps/api/test/climate.test.ts,"never promises more than the ceiling, even when ten lists arrive at the same moment",Pass,2026-12-26,R4
+T.api.climate-11,RK-CLI-01-S3,Automated,apps/api/test/climate.test.ts,"waits before cover starts, and lets nobody cancel into a loss for others: a free-look refund frees the place",Pass,2026-12-26,R4
+T.api.conversations-01,RK-AIS-03-S1,Automated,apps/api/test/conversations.test.ts,"facts that are not in the message, unknown steps and a yes that is not a yes are dropped",Pass,2026-12-26,R2
+T.api.conversations-02,RK-AIS-03-S1,Automated,apps/api/test/conversations.test.ts,"asks what is missing, remembers the answer, says what it assumed and explains a plan",Pass,2026-12-26,R2
+T.api.conversations-03,RK-AIS-03-S1,Automated,apps/api/test/conversations.test.ts,"a hostile model cannot name a price, a product or a tool of its own",Pass,2026-12-26,R2
+T.api.conversations-04,RK-AIS-01-S1,Automated,apps/api/test/conversations.test.ts,"stopped in the middle of a conversation: no more AI words, and a person takes over",Pass,2026-12-26,R1
+T.api.conversations-05,RK-AIS-03-S2,Automated,apps/api/test/conversations.test.ts,"a person can answer, keep the conversation and give it back; two misunderstandings call a person",Pass,2026-12-26,R2
+T.api.conversations-06,RK-AIS-03-S1,Automated,apps/api/test/conversations.test.ts,"a price-less person: nobody fits, so a person is asked",Pass,2026-12-26,R2
+T.api.conversations-07,RK-CLM-07-S1,Automated,apps/api/test/conversations.test.ts,opens a claim only after showing it and getting a yes; the rules and people do the rest,Pass,2026-12-26,R2
+T.api.conversations-08,RK-CLM-07-S1,Automated,apps/api/test/conversations.test.ts,a model that shouts yes for the customer still opens nothing,Pass,2026-12-26,R2
+T.api.conversations-09,RK-CLM-07-S1,Automated,apps/api/test/conversations.test.ts,over its money limit it is stopped; at level 2 a person opens the claim,Pass,2026-12-26,R2
+T.api.conversations-10,RK-CLM-07-S1,Automated,apps/api/test/conversations.test.ts,"one customer never sees the claims of another, and staff cannot use it as a customer",Pass,2026-12-26,R2
+T.api.conversations-11,RK-CLM-07-S2,Automated,apps/api/test/conversations.test.ts,"one message, one claim; the customer only says yes; the bill lands in the same claim",Pass,2026-12-26,R2
+T.api.conversations-12,RK-CLM-07-S2,Automated,apps/api/test/conversations.test.ts,“Not me” closes it at once and calls a person,Pass,2026-12-26,R2
+T.api.conversations-13,RK-CLM-07-S2,Automated,apps/api/test/conversations.test.ts,"with the concierge suspended, nothing is lost: a person opens it from the queue",Pass,2026-12-26,R2
+T.api.conversations-14,RK-CLM-07-S2,Automated,apps/api/test/conversations.test.ts,"a card that was not active, an unknown card and a garage are refused",Pass,2026-12-26,R2
+T.api.conversations-15,RK-CLM-07-S3,Automated,apps/api/test/conversations.test.ts,"proposes a cut to the agreed price, but a person cuts and a person sends the letter",Pass,2026-12-26,R2
+T.api.conversations-16,RK-CLM-07-S3,Automated,apps/api/test/conversations.test.ts,"the database refuses a letter without a sender, and level 3 is out of reach",Pass,2026-12-26,R2
+T.api.conversations-17,RK-CLM-07-S3,Automated,apps/api/test/conversations.test.ts,"a suspended examiner does nothing, and the claim can still be approved by people",Pass,2026-12-26,R2
+T.api.conversations-18,RK-CLM-07-S4,Automated,apps/api/test/conversations.test.ts,"answers about the partner’s own cases with one insurer, and agreed prices",Pass,2026-12-26,R2
+T.api.conversations-19,RK-CLM-07-S4,Automated,apps/api/test/conversations.test.ts,proposes a surveyor visit that a claims officer confirms,Pass,2026-12-26,R2
+T.api.conversations-20,RK-CLM-07-S4,Automated,apps/api/test/conversations.test.ts,HR has no access to a hospital’s desk,Pass,2026-12-26,R2
+T.api.core-01,RK-POL-01-S1,Automated,apps/api/test/core.test.ts,"a new policy gets version 1 and balanced entries, split into premium and VAT",Pass,2026-12-26,R1
+T.api.core-02,RK-POL-01-S1,Automated,apps/api/test/core.test.ts,"the nominee changes on day 20; the policy on day 10 still shows the old one, as known then and as known now",Pass,2026-12-26,R1
+T.api.core-03,RK-POL-01-S1,Automated,apps/api/test/core.test.ts,"a death on day 10 is paid to the nominee of that day, with a decision and evidence behind every entry",Pass,2026-12-26,R1
+T.api.core-04,RK-FIN-01-S1,Automated,apps/api/test/core.test.ts,cancelling another policy in the free-look window reverses its entry exactly; both books balance and match operations,Pass,2026-12-26,R1
+T.api.core-05,RK-FIN-01-S1,Automated,apps/api/test/core.test.ts,"an unbalanced entry, an entry that mixes funds and a one-line entry never commit",Pass,2026-12-26,R1
+T.api.core-06,RK-FIN-01-S1,Automated,apps/api/test/core.test.ts,claim money without a decision is refused,Pass,2026-12-26,R1
+T.api.core-07,RK-FIN-01-S1,Automated,apps/api/test/core.test.ts,"a posted entry cannot be edited, deleted or extended, not by the app and not by the owner",Pass,2026-12-26,R1
+T.api.core-08,RK-AIS-01-S1,Automated,apps/api/test/core.test.ts,"AI can never be recorded as approving, rejecting or paying a claim, and nobody can exceed their limit",Pass,2026-12-26,R1
+T.api.core-09,RK-FIN-01-S1,Automated,apps/api/test/core.test.ts,"insurer A sees nothing of insurer B: ledger, versions, decisions, evidence",Pass,2026-12-26,R1
+T.api.core-10,RK-FIN-01-S1,Automated,apps/api/test/core.test.ts,twenty entries at the same moment get twenty different numbers without a gap,Pass,2026-12-26,R1
+T.api.core-11,RK-FIN-01-S2,Automated,apps/api/test/core.test.ts,"a seal is public, carries no personal data, and verifies online and offline",Pass,2026-12-26,R1
+T.api.core-12,RK-FIN-01-S2,Automated,apps/api/test/core.test.ts,someone with full database power changes one old amount: the public check fails and names the seal,Pass,2026-12-26,R1
+T.api.distribution-01,RK-DST-01-S2,Automated,apps/api/test/distribution.test.ts,commission rounds down to the paisa and the risk score is explainable,Pass,2026-12-26,POC-6
+T.api.distribution-02,RK-DST-01-S1,Automated,apps/api/test/distribution.test.ts,"an individual agent cannot sell or earn on non-life: blocked by a configured rule, with evidence",Pass,2026-12-26,POC-6
+T.api.distribution-03,RK-DST-01-S1,Automated,apps/api/test/distribution.test.ts,a seller may only sell for insurers that authorised them,Pass,2026-12-26,POC-6
+T.api.distribution-04,RK-DST-01-S2,Automated,apps/api/test/distribution.test.ts,"a broker sells non-life: policy is tagged, commission accrues at 15% on capture and shows on the statement",Pass,2026-12-26,POC-6
+T.api.distribution-05,RK-DST-01-S2,Automated,apps/api/test/distribution.test.ts,life agent earns 30%; a free-look cancellation claws it back to zero,Pass,2026-12-26,POC-6
+T.api.distribution-06,RK-DST-01-S2,Automated,apps/api/test/distribution.test.ts,bank RM has no claims authority and no insurer back-office access; customers cannot use seller endpoints,Pass,2026-12-26,POC-6
+T.api.distribution-07,RK-DST-01-S1,Automated,apps/api/test/distribution.test.ts,"an insurer can suspend an intermediary, which stops further sales",Pass,2026-12-26,POC-6
+T.api.distribution-08,RK-POL-04-S1,Automated,apps/api/test/distribution.test.ts,"25 days before expiry the policy is due, scored, and reminded exactly once",Pass,2026-12-26,POC-6
+T.api.distribution-09,RK-POL-04-S1,Automated,apps/api/test/distribution.test.ts,offer creates a re-rated renewal; paying it starts the new term at expiry and accrues 10% renewal commission,Pass,2026-12-26,POC-6
+T.api.distribution-10,RK-POL-04-S1,Automated,apps/api/test/distribution.test.ts,after the end date the old policy is swept to EXPIRED while the renewal stays in force,Pass,2026-12-26,POC-6
+T.api.distribution-11,RK-REG-01-S1,Automated,apps/api/test/distribution.test.ts,"the CEO dashboard answers ""what needs my attention"" and the loss ratio is flagged illustrative",Pass,2026-12-26,POC-6
+T.api.distribution-12,RK-REG-01-S2,Automated,apps/api/test/distribution.test.ts,"the regulatory export is audited, contains no personal identifiers, and downloads as CSV",Pass,2026-12-26,POC-6
+T.api.distribution-13,RK-REG-01-S2,Automated,apps/api/test/distribution.test.ts,"the regulator sees aggregated statistics across insurers, and nobody else can",Pass,2026-12-26,POC-6
+T.api.finance-01,RK-FIN-02-S1,Automated,apps/api/test/finance.test.ts,starts with empty books: there is nothing to close,Pass,2026-12-26,R3
+T.api.finance-02,RK-FIN-02-S1,Automated,apps/api/test/finance.test.ts,"sells health by the month and by the year, and a motor policy",Pass,2026-12-26,R3
+T.api.finance-03,RK-FIN-02-S1,Automated,apps/api/test/finance.test.ts,"a month cannot be closed before it is over, and nothing was earned yet in the open month",Pass,2026-12-26,R3
+T.api.finance-04,RK-REI-01-S1,Automated,apps/api/test/finance.test.ts,"the reinsurers’ share is booked once, however often it runs, and adds up",Pass,2026-12-26,R3
+T.api.finance-05,RK-FIN-02-S1,Automated,apps/api/test/finance.test.ts,"one person prepares, another closes; two at once give one close; the database then refuses the month",Pass,2026-12-26,R3
+T.api.finance-06,RK-FIN-02-S1,Automated,apps/api/test/finance.test.ts,"unearned premium is exactly the days left, policy by policy",Pass,2026-12-26,R3
+T.api.finance-07,RK-FIN-02-S1,Automated,apps/api/test/finance.test.ts,a late item goes into the next open month and says where it belongs,Pass,2026-12-26,R3
+T.api.finance-08,RK-REI-01-S1,Automated,apps/api/test/finance.test.ts,"a claim: the reinsurers carry their part of the reserve, of the approval and of the payment",Pass,2026-12-26,R3
+T.api.finance-09,RK-REI-01-S1,Automated,apps/api/test/finance.test.ts,a rejected claim leaves nothing with the reinsurers,Pass,2026-12-26,R3
+T.api.finance-10,RK-FIN-02-S1,Automated,apps/api/test/finance.test.ts,figures that changed after the preparation must be prepared again,Pass,2026-12-26,R3
+T.api.finance-11,RK-FIN-02-S1,Automated,apps/api/test/finance.test.ts,closes month after month to the end of a full calendar year; the lapsed policy earns nothing more,Pass,2026-12-26,R3
+T.api.finance-12,RK-FIN-02-S1,Automated,apps/api/test/finance.test.ts,"every figure on the accounts screen equals the entries it opens, per line and in total",Pass,2026-12-26,R3
+T.api.finance-13,RK-REG-02-S1,Automated,apps/api/test/finance.test.ts,"a return is built from closed months, signed by compliance and filed by an executive; the figures add up from the ledger",Pass,2026-12-26,R3
+T.api.finance-14,RK-REI-01-S1,Automated,apps/api/test/finance.test.ts,"a reinsurer’s statement is settled by a second person, once, and clears the balance",Pass,2026-12-26,R3
+T.api.finance-15,RK-REI-01-S1,Automated,apps/api/test/finance.test.ts,"a treaty change needs two signatures, starts later, and moves no policy already sold",Pass,2026-12-26,R3
+T.api.finance-16,RK-FIN-02-S1,Automated,apps/api/test/finance.test.ts,commission on a policy sold through a broker is spread with the premium; the switch stops new non-life commission,Pass,2026-12-26,R3
+T.api.finance-17,RK-FIN-02-S1,Automated,apps/api/test/finance.test.ts,"a policy cancelled after its month was closed is undone in the next month, reinsurers included",Pass,2026-12-26,R3
+T.api.finance-18,RK-FIN-02-S1,Automated,apps/api/test/finance.test.ts,a close that fails half-way leaves nothing behind,Pass,2026-12-26,R3
+T.api.finance-19,RK-FIN-02-S2,Automated,apps/api/test/finance.test.ts,"matches by reference and exact amount, names every kind of break, and guesses nothing",Pass,2026-12-26,R3
+T.api.finance-20,RK-FIN-02-S2,Automated,apps/api/test/finance.test.ts,"an overlapping file adds only new lines, the same file is refused, and so is a broken one",Pass,2026-12-26,R3
+T.api.finance-21,RK-FIN-02-S2,Automated,apps/api/test/finance.test.ts,a person matches an unclear line only when it adds up; a fee is explained by a journal with two signatures,Pass,2026-12-26,R3
+T.api.finance-22,RK-FIN-02-S2,Automated,apps/api/test/finance.test.ts,money given straight back cancels itself out at the bank,Pass,2026-12-26,R3
+T.api.finance-23,RK-FIN-02-S2,Automated,apps/api/test/finance.test.ts,"a statement of 5,000 lines is read in one go; one more line is refused",Pass,2026-12-26,R3
+T.api.finance-24,RK-FIN-02-S3,Automated,apps/api/test/finance.test.ts,"the night run does the routine, lists the exceptions, repeats safely and seals the books",Pass,2026-12-26,R3
+T.api.finance-25,RK-FIN-02-S3,Automated,apps/api/test/finance.test.ts,another insurer sees none of it,Pass,2026-12-26,R3
+T.api.legacy-sync-01,RK-INT-01-S1,Automated,apps/api/test/legacy-sync.test.ts,"a policy issued on the legacy-core insurer is queued, survives an outage with backoff, and is mapped on retry",Pass,2026-12-26,POC-7
+T.api.legacy-sync-02,RK-INT-01-S1,Automated,apps/api/test/legacy-sync.test.ts,a claim intimated on the shadow policy is pushed with the mapped legacy policy number,Pass,2026-12-26,POC-7
+T.api.legacy-sync-03,RK-INT-01-S1,Automated,apps/api/test/legacy-sync.test.ts,reconciliation detects drift between the shadow and the legacy record,Pass,2026-12-26,POC-7
+T.api.legacy-sync-04,RK-INT-01-S1,Automated,apps/api/test/legacy-sync.test.ts,"the native-core insurer is unaffected, and legacy sync is tenant-scoped",Pass,2026-12-26,POC-7
+T.api.motor-life-01,RK-CLM-03-S1,Automated,apps/api/test/motor-life.test.ts,motor proposals require registration and chassis,Pass,2026-12-26,POC-5
+T.api.motor-life-02,RK-CLM-03-S1,Automated,apps/api/test/motor-life.test.ts,Karim files FNOL with photos; a surveyor is assigned round-robin,Pass,2026-12-26,POC-5
+T.api.motor-life-03,RK-CLM-03-S2,Automated,apps/api/test/motor-life.test.ts,surveyor report + inflated garage estimate flags a tariff outlier; two-step authority,Pass,2026-12-26,POC-5
+T.api.motor-life-04,RK-CLM-03-S1,Automated,apps/api/test/motor-life.test.ts,"approval, finance maker-checker, payout goes to the garage",Pass,2026-12-26,POC-5
+T.api.motor-life-05,RK-FRD-01-S1,Automated,apps/api/test/motor-life.test.ts,photo reuse on a second claim is flagged HIGH and approval needs an override note,Pass,2026-12-26,POC-5
+T.api.motor-life-06,RK-CLM-04-S1,Automated,apps/api/test/motor-life.test.ts,setup: Rahima buys term life with two nominees; clock moves 60 days (within 2 years: contestable),Pass,2026-12-26,POC-5
+T.api.motor-life-07,RK-CLM-04-S1,Automated,apps/api/test/motor-life.test.ts,a non-nominee is refused; the nominee files and is waiting for documents,Pass,2026-12-26,POC-5
+T.api.motor-life-08,RK-CLM-04-S1,Automated,apps/api/test/motor-life.test.ts,"investigation is cleared, then manager and executive approve; payout splits 60/40",Pass,2026-12-26,POC-5
+T.api.motor-life-09,RK-CLM-04-S1,Automated,apps/api/test/motor-life.test.ts,a repudiated investigation rejects the claim,Pass,2026-12-26,POC-5
+T.api.motor-life-10,RK-FRD-02-S1,Automated,apps/api/test/motor-life.test.ts,customer raises a complaint on the rejected claim; it is flagged as an appeal,Pass,2026-12-26,POC-5
+T.api.motor-life-11,RK-FRD-02-S1,Automated,apps/api/test/motor-life.test.ts,SLA breach escalates automatically; level 3 needs executive or compliance; resolution closes it,Pass,2026-12-26,POC-5
+T.api.motor-life-12,RK-FRD-01-S1,Automated,apps/api/test/motor-life.test.ts,tenant isolation: Alpha staff cannot see Beta complaints or fraud signals,Pass,2026-12-26,POC-5
+T.api.office-agents-01,RK-FIN-03-S1,Automated,apps/api/test/office-agents.test.ts,"setup: two sales, and a bank file in which nobody wrote the reference",Pass,2026-12-26,R3
+T.api.office-agents-02,RK-FIN-03-S1,Automated,apps/api/test/office-agents.test.ts,proposes only the line whose words name a payment; the fee and the hidden order are left to people,Pass,2026-12-26,R3
+T.api.office-agents-03,RK-FIN-03-S1,Automated,apps/api/test/office-agents.test.ts,"a person from finance approves, nobody else can, and the decision is on their name",Pass,2026-12-26,R3
+T.api.office-agents-04,RK-FIN-03-S1,Automated,apps/api/test/office-agents.test.ts,"a lying model cannot get a match: invented words, someone else’s entry and a wrong sum are all refused",Pass,2026-12-26,R3
+T.api.office-agents-05,RK-FIN-03-S1,Automated,apps/api/test/office-agents.test.ts,"over its limit or suspended it does nothing, and another insurer’s agent sees none of our lines",Pass,2026-12-26,R3
+T.api.office-agents-06,RK-AIS-04-S1,Automated,apps/api/test/office-agents.test.ts,"suggests from the words of the claim, inside the cover, and changes nothing",Pass,2026-12-26,R3
+T.api.office-agents-07,RK-AIS-04-S1,Automated,apps/api/test/office-agents.test.ts,a sign the claim does not mention is thrown away,Pass,2026-12-26,R3
+T.api.office-agents-08,RK-AIS-04-S1,Automated,apps/api/test/office-agents.test.ts,"turns an idea into a draft with tests, wording and a replay, which only people can take further",Pass,2026-12-26,R3
+T.api.office-agents-09,RK-AIS-04-S1,Automated,apps/api/test/office-agents.test.ts,"stops at a red line before any AI is asked, and says so when nothing fits",Pass,2026-12-26,R3
+T.api.office-agents-10,RK-AIS-04-S1,Automated,apps/api/test/office-agents.test.ts,"a lying model cannot invent a price, a template or a boast",Pass,2026-12-26,R3
+T.api.office-agents-11,RK-AIS-04-S1,Automated,apps/api/test/office-agents.test.ts,"drops invented figures, unknown facts and promises, and puts our own figures in",Pass,2026-12-26,R3
+T.api.office-agents-12,RK-FIN-03-S1,Automated,apps/api/test/office-agents.test.ts,explains a prepared month; preparing it again removes the note; it is not a signature,Pass,2026-12-26,R3
+T.api.office-agents-13,RK-REI-01-S1,Automated,apps/api/test/office-agents.test.ts,drafts the reinsurer’s letter with the figures of the statement,Pass,2026-12-26,R3
+T.api.office-agents-14,RK-REG-02-S1,Automated,apps/api/test/office-agents.test.ts,drafts notes for a return but cannot change or file it,Pass,2026-12-26,R3
+T.api.office-agents-15,RK-FIN-03-S1,Automated,apps/api/test/office-agents.test.ts,"explains what the fixed rules found; it cannot add, remove or play down a finding",Pass,2026-12-26,R3
+T.api.office-agents-16,RK-REG-02-S2,Automated,apps/api/test/office-agents.test.ts,lists duties only with a sentence that is really in the circular,Pass,2026-12-26,R3
+T.api.office-agents-17,RK-REG-02-S2,Automated,apps/api/test/office-agents.test.ts,"finds a planted mistake without being told the first answer, and a person closes it",Pass,2026-12-26,R3
+T.api.office-agents-18,RK-REG-02-S2,Automated,apps/api/test/office-agents.test.ts,runs every night; when it is suspended the night goes on and says so,Pass,2026-12-26,R3
+T.api.office-agents-19,RK-REG-02-S2,Automated,apps/api/test/office-agents.test.ts,"cannot be given more power than watching, and Beta’s agents never read Alpha",Pass,2026-12-26,R3
+T.api.partner-01,RK-INT-02-S1,Automated,apps/api/test/partner.test.ts,only the platform admin can create API clients; the key is shown once and stored hashed,Pass,2026-12-26,POC-7
+T.api.partner-02,RK-INT-02-S1,Automated,apps/api/test/partner.test.ts,"rejects missing, malformed and wrong keys",Pass,2026-12-26,POC-7
+T.api.partner-03,RK-INT-02-S1,Automated,apps/api/test/partner.test.ts,"full loop: quote, bind with a new customer, pay, signed webhook, status",Pass,2026-12-26,POC-7
+T.api.partner-04,RK-INT-02-S1,Automated,apps/api/test/partner.test.ts,"a partner sees only its own policies, and a failing receiver causes retries then success",Pass,2026-12-26,POC-7
+T.api.partner-05,RK-INT-02-S1,Automated,apps/api/test/partner.test.ts,motor claim through the partner API is visible only to that partner and reported by webhook,Pass,2026-12-26,POC-7
+T.api.payouts-01,RK-PAY-01-S1,Automated,apps/api/test/payouts.test.ts,"goes to the number the customer signs in with, and the claim is paid only when it has arrived",Pass,2026-12-26,R4
+T.api.payouts-02,RK-PAY-01-S1,Automated,apps/api/test/payouts.test.ts,"a wallet needs the code sent to that number, and the old number is told",Pass,2026-12-26,R4
+T.api.payouts-03,RK-PAY-01-S2,Automated,apps/api/test/payouts.test.ts,a wallet changed just before the payout waits for a person; the reason is kept; after three days it needs nobody,Pass,2026-12-26,R4
+T.api.payouts-04,RK-PAY-01-S2,Automated,apps/api/test/payouts.test.ts,another name on the wallet waits for a person,Pass,2026-12-26,R4
+T.api.payouts-05,RK-PAY-01-S2,Automated,apps/api/test/payouts.test.ts,"no answer: we ask, never send again, and the money that did arrive is booked once",Pass,2026-12-26,R4
+T.api.payouts-06,RK-PAY-01-S2,Automated,apps/api/test/payouts.test.ts,no answer and it never arrived: only then is a new attempt possible,Pass,2026-12-26,R4
+T.api.payouts-07,RK-PAY-01-S1,Automated,apps/api/test/payouts.test.ts,"a blocked wallet: the customer is asked for another one, and picking it lets the money go",Pass,2026-12-26,R4
+T.api.payouts-08,RK-PAY-01-S2,Automated,apps/api/test/payouts.test.ts,a crash after the order was written: the next round asks and does not send,Pass,2026-12-26,R4
+T.api.payouts-09,RK-PAY-01-S2,Automated,apps/api/test/payouts.test.ts,large amounts go by bank; a full day waits for the next one; ten at once never pass the limit,Pass,2026-12-26,R4
+T.api.payouts-10,RK-PAY-01-S2,Automated,apps/api/test/payouts.test.ts,"a paid payout is final, its amount can never be edited, and other insurers and roles do not see it",Pass,2026-12-26,R4
+T.api.phone-01,RK-AIS-05-S1,Automated,apps/api/test/phone.test.ts,"says it is an AI, asks consent, and ends without it",Pass,2026-12-26,R4
+T.api.phone-02,RK-AIS-05-S1,Automated,apps/api/test/phone.test.ts,"gives a price to anyone, but nothing personal before the code is typed",Pass,2026-12-26,R4
+T.api.phone-03,RK-AIS-05-S1,Automated,apps/api/test/phone.test.ts,reads a claim back and opens it only from the keypad,Pass,2026-12-26,R4
+T.api.phone-04,RK-AIS-05-S1,Automated,apps/api/test/phone.test.ts,"never gives one caller another person’s cover, and a number we do not know gets only a link",Pass,2026-12-26,R4
+T.api.phone-05,RK-AIS-05-S1,Automated,apps/api/test/phone.test.ts,"passes to a person after two unclear answers, three wrong codes, or the key 0",Pass,2026-12-26,R4
+T.api.phone-06,RK-AIS-05-S1,Automated,apps/api/test/phone.test.ts,"a noisy line is not acted on, and a stopped helper hands over",Pass,2026-12-26,R4
+T.api.phone-07,RK-PAY-02-S1,Automated,apps/api/test/phone.test.ts,"are off until two people switch them on, then pay once a year for one thing",Pass,2026-12-26,R4
+T.api.products-01,RK-PRD-02-S1,Automated,apps/api/test/products.test.ts,a customer sees live health products from both insurers and gets comparable quotes,Pass,2026-12-26,POC-2
+T.api.products-02,RK-PRD-02-S1,Automated,apps/api/test/products.test.ts,"reports ineligible and refer outcomes, and rejects bad line values",Pass,2026-12-26,POC-2
+T.api.products-03,RK-PRD-03-S1,Automated,apps/api/test/products.test.ts,Farhana clones Family Health Shield into Women Plus with maternity cover,Pass,2026-12-26,POC-2
+T.api.products-04,RK-PRD-03-S1,Automated,apps/api/test/products.test.ts,"a draft cannot be published or approved, and an invalid override returns 422 with issues",Pass,2026-12-26,POC-2
+T.api.products-05,RK-PRD-03-S2,Automated,apps/api/test/products.test.ts,maker-checker: the maker cannot approve their own work and cannot submit without passing tests,Pass,2026-12-26,POC-2
+T.api.products-06,RK-PRD-03-S2,Automated,apps/api/test/products.test.ts,Hasan approves; Imran publishes only with a regulatory reference; then it is quotable with no deployment,Pass,2026-12-26,POC-2
+T.api.products-07,RK-PRD-03-S1,Automated,apps/api/test/products.test.ts,a live version is immutable; a new revision is a separate draft,Pass,2026-12-26,POC-2
+T.api.products-08,RK-PRD-03-S2,Automated,apps/api/test/products.test.ts,the approver must differ from the maker/submitter even when they hold the approver role,Pass,2026-12-26,POC-2
+T.api.products-09,RK-PRD-03-S2,Automated,apps/api/test/products.test.ts,Beta cannot see or touch Alpha's products,Pass,2026-12-26,POC-2
+T.api.products-10,RK-PRD-03-S2,Automated,apps/api/test/products.test.ts,hospital and customer roles cannot use back-office product endpoints,Pass,2026-12-26,POC-2
+T.api.products-11,RK-PRD-03-S2,Automated,apps/api/test/products.test.ts,suspending a live product removes it from the catalogue and resuming restores it,Pass,2026-12-26,POC-2
+T.api.proof-01,RK-CLM-06-S1,Automated,apps/api/test/proof.test.ts,"a photo that answers our request is sealed, also a large one",Pass,2026-12-26,R2
+T.api.proof-02,RK-CLM-06-S1,Automated,apps/api/test/proof.test.ts,"a changed picture, place or time is refused",Pass,2026-12-26,R2
+T.api.proof-03,RK-CLM-06-S1,Automated,apps/api/test/proof.test.ts,"a used request, an expired one, a wrong key, an old picture and a non-picture are refused",Pass,2026-12-26,R2
+T.api.proof-04,RK-CLM-06-S1,Automated,apps/api/test/proof.test.ts,"photos join one claim as evidence, staff see them checked, and nobody else does",Pass,2026-12-26,R2
+T.api.proof-05,RK-CLM-06-S1,Automated,apps/api/test/proof.test.ts,"the same picture signed again for a second claim raises a signal, and a finished claim takes no more photos",Pass,2026-12-26,R2
+T.api.proof-06,RK-CLM-06-S1,Automated,apps/api/test/proof.test.ts,"a car claim can be opened with signed photos only, and never without any photo",Pass,2026-12-26,R2
+T.api.proof-07,RK-PRD-04-S2,Automated,apps/api/test/proof.test.ts,"gives the answer the claim would get, and always says the waiting period",Pass,2026-12-26,R2
+T.api.proof-08,RK-PRD-04-S2,Automated,apps/api/test/proof.test.ts,agrees with the same question after buying,Pass,2026-12-26,R2
+T.api.proof-09,RK-PRD-04-S2,Automated,apps/api/test/proof.test.ts,"is refused on an expired, unusable or unknown quote, and stops with the agent",Pass,2026-12-26,R2
+T.api.proof-10,RK-PRD-04-S1,Automated,apps/api/test/proof.test.ts,"is the same document on the quote and on the policy, and follows an upgrade",Pass,2026-12-26,R2
+T.api.purchase-01,RK-SAL-01-S1,Automated,apps/api/test/purchase.test.ts,"Rahima buys Family Health Shield: e-KYC, consent, payment, issuance with receipt, regulator id and SMS",Pass,2026-12-26,POC-3
+T.api.purchase-02,RK-SAL-01-S2,Automated,apps/api/test/purchase.test.ts,"payment callbacks are idempotent, signature-checked and amount-checked",Pass,2026-12-26,POC-3
+T.api.purchase-03,RK-SAL-01-S1,Automated,apps/api/test/purchase.test.ts,"public verify shows status only, and another customer cannot read the policy",Pass,2026-12-26,POC-3
+T.api.purchase-04,RK-SAL-01-S3,Automated,apps/api/test/purchase.test.ts,nominee endorsement is audited; free-look cancel refunds in full and is refused after the window,Pass,2026-12-26,POC-3
+T.api.purchase-05,RK-SAL-01-S1,Automated,apps/api/test/purchase.test.ts,"rejects a failed e-KYC, a missing consent and bad life nominees (minor needs an appointee)",Pass,2026-12-26,POC-3
+T.api.purchase-06,RK-SAL-01-S3,Automated,apps/api/test/purchase.test.ts,consent ledger lists and revokes,Pass,2026-12-26,POC-3
+T.api.purchase-07,RK-SAL-02-S1,Automated,apps/api/test/purchase.test.ts,"a referred proposal waits in the queue, cannot be paid, and is released by the underwriter",Pass,2026-12-26,POC-3
+T.api.purchase-08,RK-SAL-03-S1,Automated,apps/api/test/purchase.test.ts,"HR uploads 25 employees, pays, and gets e-cards only once in force",Pass,2026-12-26,POC-3
+T.api.purchase-09,RK-SAL-04-S1,Automated,apps/api/test/purchase.test.ts,"asks for missing details, then answers only from live catalogue quotes, in Bangla too",Pass,2026-12-26,POC-3
+T.api.replay-01,RK-PRD-05-S1,Automated,apps/api/test/replay.test.ts,real sales and a claim become the history,Pass,2026-12-26,R3
+T.api.replay-02,RK-PRD-05-S1,Automated,apps/api/test/replay.test.ts,"an untouched revision changes nothing, and live claims are reproduced to the paisa",Pass,2026-12-26,R3
+T.api.replay-03,RK-PRD-05-S1,Automated,apps/api/test/replay.test.ts,a price rise is shown in taka and per age group,Pass,2026-12-26,R3
+T.api.replay-04,RK-PRD-05-S1,Automated,apps/api/test/replay.test.ts,"publishing refuses a missing, foreign or outdated replay, and a simulation is no replacement",Pass,2026-12-26,R3
+T.api.replay-05,RK-PRD-05-S1,Automated,apps/api/test/replay.test.ts,a copy made into a new product is compared with the product it came from,Pass,2026-12-26,R3
+T.api.replay-06,RK-PRD-05-S1,Automated,apps/api/test/replay.test.ts,a product with no history says so plainly,Pass,2026-12-26,R3
+T.api.replay-07,RK-PRD-05-S2,Automated,apps/api/test/replay.test.ts,a question about religion is refused when the draft is saved,Pass,2026-12-26,R3
+T.api.replay-08,RK-PRD-05-S2,Automated,apps/api/test/replay.test.ts,outsiders see neither replays nor simulations,Pass,2026-12-26,R3
+T.api.replay-09,RK-PLT-04-S1,Automated,apps/api/test/replay.test.ts,"runs beside the app: the app answers while it works, a second run waits its turn",Pass,2026-12-26,R3
+T.api.replay-10,RK-PLT-04-S1,Automated,apps/api/test/replay.test.ts,"the same seed gives the same result, and the label cannot be removed",Pass,2026-12-26,R3
+T.api.rls-01,RK-IAM-02-S1,Automated,apps/api/test/rls.test.ts,connects as a role that cannot bypass RLS,Pass,2026-12-26,POC-1
+T.api.rls-02,RK-IAM-02-S1,Automated,apps/api/test/rls.test.ts,a tenant sees only its own policyholder links,Pass,2026-12-26,POC-1
+T.api.rls-03,RK-IAM-02-S1,Automated,apps/api/test/rls.test.ts,"with no tenant context nothing is visible, and context does not leak across pooled connections",Pass,2026-12-26,POC-1
+T.api.rls-04,RK-IAM-02-S1,Automated,apps/api/test/rls.test.ts,rejects writing a row that belongs to another tenant,Pass,2026-12-26,POC-1
+T.api.rls-05,RK-IAM-02-S1,Automated,apps/api/test/rls.test.ts,cannot update or delete another tenant row (silently affects zero rows),Pass,2026-12-26,POC-1
+T.api.rls-06,RK-IAM-02-S1,Automated,apps/api/test/rls.test.ts,"shows shared organizations plus own tenant organizations, never another insurer",Pass,2026-12-26,POC-1
+T.api.rls-07,RK-IAM-02-S1,Automated,apps/api/test/rls.test.ts,platform (tenantless) audit events are invisible to tenants,Pass,2026-12-26,POC-1
+T.api.rls-08,RK-IAM-03-S1,Automated,apps/api/test/rls.test.ts,audit log is append-only for the runtime role,Pass,2026-12-26,POC-1
+T.api.screens-01,RK-POL-02-S1,Automated,apps/api/test/screens.test.ts,"the buying page shows each way to pay, and the first instalment it names is the one charged",Pass,2026-12-26,R2
+T.api.screens-02,RK-POL-03-S1,Automated,apps/api/test/screens.test.ts,a policy says which details its owner can change; nothing about price or health is among them,Pass,2026-12-26,R2
+T.api.screens-03,RK-SAL-03-S1,Automated,apps/api/test/screens.test.ts,HR lists its own groups without any health or claim data; other roles cannot,Pass,2026-12-26,POC-3
+T.api.screens-04,RK-CLM-01-S1,Automated,apps/api/test/screens.test.ts,"an admission without a date counts from now, and names the policyholder",Pass,2026-12-26,POC-4
+T.web.design-01,RK-PLT-01-S1,Automated,apps/web/lib/design.test.ts,%s can be seen on a card,Pass,2026-12-26,R3
+T.web.design-02,RK-PLT-01-S1,Automated,apps/web/lib/design.test.ts,field borders can be seen,Pass,2026-12-26,R3
+T.web.errors-bn-01,RK-PLT-02-S1,Automated,apps/web/lib/errors-bn.test.ts,translates what a customer can meet and never shows them English,Pass,2026-12-26,R4
+T.web.errors-bn-02,RK-PLT-02-S1,Automated,apps/web/lib/errors-bn.test.ts,leaves staff messages as they are,Pass,2026-12-26,R4
+T.kernel.billing-01,RK-POL-02-S1,Automated,packages/kernel/src/billing.test.ts,"add up to the year, part by part (${N} random premiums)",Pass,2026-12-26,R2
+T.kernel.billing-02,RK-POL-02-S1,Automated,packages/kernel/src/billing.test.ts,"fall on the same Dhaka day, or on the last day of a shorter month",Pass,2026-12-26,R2
+T.kernel.billing-03,RK-POL-03-S1,Automated,packages/kernel/src/billing.test.ts,any chain of changes never pays out more than it took in (${N} random chains),Pass,2026-12-26,R2
+T.kernel.billing-04,RK-POL-03-S1,Automated,packages/kernel/src/billing.test.ts,up and down again on any later day never creates money,Pass,2026-12-26,R2
+T.kernel.billing-05,RK-POL-03-S1,Automated,packages/kernel/src/billing.test.ts,"prices the full year on day one, nothing on the last day, and refuses mixed directions",Pass,2026-12-26,R2
+T.kernel.billing-06,RK-POL-03-S1,Automated,packages/kernel/src/billing.test.ts,loses nothing between what is owed and what is credited,Pass,2026-12-26,R2
+T.kernel.event-cover-01,RK-REI-02-S1,Automated,packages/kernel/src/event-cover.test.ts,"pays only what lies above the limit, up to its own limit",Pass,2026-12-26,R4
+T.kernel.event-cover-02,RK-REI-02-S1,Automated,packages/kernel/src/event-cover.test.ts,"the parts always add up, and selling up to capacity never leaves us above what we accept",Pass,2026-12-26,R4
+T.kernel.finance-01,RK-FIN-02-S1,Automated,packages/kernel/src/finance.test.ts,"a month ends at midnight in Dhaka, not in London",Pass,2026-12-26,R3
+T.kernel.finance-02,RK-FIN-02-S1,Automated,packages/kernel/src/finance.test.ts,"a year of 365,000 paisa earns 1,000 a day",Pass,2026-12-26,R3
+T.kernel.finance-03,RK-FIN-02-S1,Automated,packages/kernel/src/finance.test.ts,"5,000 random policies: earned never leaves 0…written, never goes back without a credit, and everything is earned at the end",Pass,2026-12-26,R3
+T.kernel.finance-04,RK-FIN-02-S1,Automated,packages/kernel/src/finance.test.ts,commission follows the premium it was paid on,Pass,2026-12-26,R3
+T.kernel.finance-05,RK-REI-01-S1,Automated,packages/kernel/src/finance.test.ts,refuses shares that do not add up,Pass,2026-12-26,R3
+T.kernel.finance-06,RK-REI-01-S1,Automated,packages/kernel/src/finance.test.ts,"2,000 random policies: shares add up to the paisa, and undoing everything leaves nothing",Pass,2026-12-26,R3
+T.kernel.kernel-01,RK-FIN-01-S1,Automated,packages/kernel/src/kernel.test.ts,never loses or creates a paisa (${N} random cases),Pass,2026-12-26,R1
+T.kernel.kernel-02,RK-FIN-01-S1,Automated,packages/kernel/src/kernel.test.ts,is deterministic on ties and refuses bad input,Pass,2026-12-26,R1
+T.kernel.kernel-03,RK-FIN-01-S1,Automated,packages/kernel/src/kernel.test.ts,"used plus unused is the whole premium, and used never falls as time passes (${N} random cases)",Pass,2026-12-26,R1
+T.kernel.kernel-04,RK-FIN-01-S1,Automated,packages/kernel/src/kernel.test.ts,refuses parts that do not add up and scales without losing a paisa,Pass,2026-12-26,R1
+T.kernel.kernel-05,RK-FIN-01-S1,Automated,packages/kernel/src/kernel.test.ts,balanced entries pass; moving a single paisa is refused; an entry plus its reversal is zero (${N} random cases),Pass,2026-12-26,R1
+T.kernel.kernel-06,RK-FIN-01-S1,Automated,packages/kernel/src/kernel.test.ts,refuses an entry that balances in total but moves money between funds,Pass,2026-12-26,R1
+T.kernel.kernel-07,RK-FIN-01-S1,Automated,packages/kernel/src/kernel.test.ts,"refuses empty, one-sided, negative and two-sided lines",Pass,2026-12-26,R1
+T.kernel.kernel-08,RK-POL-01-S1,Automated,packages/kernel/src/kernel.test.ts,exactly one version answers any pair of dates after the start (${N} random cases),Pass,2026-12-26,R1
+T.kernel.kernel-09,RK-POL-01-S1,Automated,packages/kernel/src/kernel.test.ts,a backdated change is invisible until it is recorded,Pass,2026-12-26,R1
+T.kernel.kernel-10,RK-POL-01-S1,Automated,packages/kernel/src/kernel.test.ts,cohort follows the Dhaka calendar,Pass,2026-12-26,R1
+T.kernel.trigger-01,RK-CLI-02-S1,Automated,packages/kernel/src/trigger.test.ts,"exactly on the line counts, one below does not",Pass,2026-12-26,R4
+T.kernel.trigger-02,RK-CLI-02-S1,Automated,packages/kernel/src/trigger.test.ts,"old, missing or doubtful data is unclear: it neither pays nor counts as ""no flood""",Pass,2026-12-26,R4
+T.kernel.trigger-03,RK-CLI-02-S1,Automated,packages/kernel/src/trigger.test.ts,"a forecast needs two in a row, issued hours apart",Pass,2026-12-26,R4
+T.kernel.trigger-04,RK-CLI-02-S1,Automated,packages/kernel/src/trigger.test.ts,a corrected value replaces the first one,Pass,2026-12-26,R4
+T.kernel.trigger-05,RK-CLI-02-S1,Automated,packages/kernel/src/trigger.test.ts,"both conditions must hold; a missing second one is unclear, not a no",Pass,2026-12-26,R4
+T.kernel.trigger-06,RK-CLI-02-S1,Automated,packages/kernel/src/trigger.test.ts,one sensor alone never proves an earthquake,Pass,2026-12-26,R4
+T.kernel.trigger-07,RK-CLI-02-S1,Automated,packages/kernel/src/trigger.test.ts,"20,000 random cases: it says CROSSED only when enough fresh, undoubted sources are over every line",Pass,2026-12-26,R4
+T.kernel.trigger-08,RK-CLI-01-S1,Automated,packages/kernel/src/trigger.test.ts,"sells the season ahead, the rest of this one, or the next",Pass,2026-12-26,R4
+T.kernel.trigger-09,RK-CLI-01-S1,Automated,packages/kernel/src/trigger.test.ts,without a season it is one year after the waiting days,Pass,2026-12-26,R4
+T.kernel.trigger-10,RK-CLI-02-S2,Automated,packages/kernel/src/trigger.test.ts,"5,000 random sums: the stages together never pay more than the sum insured, and exactly it when they cover 100%",Pass,2026-12-26,R4
+T.product-schemas.product-schemas-01,RK-PRD-01-S2,Automated,packages/product-schemas/src/product-schemas.test.ts,${code} validates,Pass,2026-12-26,POC-2
+T.product-schemas.product-schemas-02,RK-PRD-01-S2,Automated,packages/product-schemas/src/product-schemas.test.ts,${code} passes its golden test cases,Pass,2026-12-26,POC-2
+T.product-schemas.product-schemas-03,RK-PRD-01-S2,Automated,packages/product-schemas/src/product-schemas.test.ts,rejects an unknown table reference,Pass,2026-12-26,POC-2
+T.product-schemas.product-schemas-04,RK-PRD-01-S2,Automated,packages/product-schemas/src/product-schemas.test.ts,rejects a forward step reference,Pass,2026-12-26,POC-2
+T.product-schemas.product-schemas-05,RK-PRD-01-S2,Automated,packages/product-schemas/src/product-schemas.test.ts,rejects a missing required input,Pass,2026-12-26,POC-2
+T.product-schemas.product-schemas-06,RK-PRD-01-S2,Automated,packages/product-schemas/src/product-schemas.test.ts,rejects a bad expression operator,Pass,2026-12-26,POC-2
+T.product-schemas.product-schemas-07,RK-PRD-01-S2,Automated,packages/product-schemas/src/product-schemas.test.ts,reports invalid input,Pass,2026-12-26,POC-2
+T.product-schemas.product-schemas-08,RK-PRD-01-S1,Automated,packages/product-schemas/src/product-schemas.test.ts,is deterministic with a trace,Pass,2026-12-26,POC-2
+T.product-schemas.product-schemas-09,RK-PRD-01-S2,Automated,packages/product-schemas/src/product-schemas.test.ts,every seed test case splits into net + VAT + stamp + fee = total,Pass,2026-12-26,POC-2
+T.product-schemas.product-schemas-10,RK-PRD-01-S2,Automated,packages/product-schemas/src/product-schemas.test.ts,a product whose tagged parts miss the total cannot be rated; untagged products fall back to step names,Pass,2026-12-26,POC-2
+T.product-schemas.product-schemas-11,RK-PRD-01-S2,Automated,packages/product-schemas/src/product-schemas.test.ts,merges keyed arrays and $remove,Pass,2026-12-26,POC-2
+T.product-schemas.product-schemas-12,RK-PRD-01-S2,Automated,packages/product-schemas/src/product-schemas.test.ts,"diff reports added, removed and changed",Pass,2026-12-26,POC-2
+T.product-schemas.product-schemas-13,RK-PRD-04-S1,Automated,packages/product-schemas/src/product-schemas.test.ts,every text of every product on sale exists in Bangla too,Pass,2026-12-26,R2
+T.product-schemas.replay-01,RK-PRD-05-S1,Automated,packages/product-schemas/src/replay.test.ts,an unchanged product changes nothing at all,Pass,2026-12-26,R3
+T.product-schemas.replay-02,RK-PRD-05-S1,Automated,packages/product-schemas/src/replay.test.ts,a smaller limit costs less and says who gets nothing,Pass,2026-12-26,R3
+T.product-schemas.replay-03,RK-PRD-05-S1,Automated,packages/product-schemas/src/replay.test.ts,a new refusal rule names the people and the reason,Pass,2026-12-26,R3
+T.product-schemas.replay-04,RK-PRD-05-S1,Automated,packages/product-schemas/src/replay.test.ts,a price rise adds up over the age groups,Pass,2026-12-26,R3
+T.product-schemas.replay-05,RK-PRD-05-S1,Automated,packages/product-schemas/src/replay.test.ts,"a question we never asked before is shown as ""cannot price"", never guessed",Pass,2026-12-26,R3
+T.product-schemas.replay-06,RK-PRD-05-S1,Automated,packages/product-schemas/src/replay.test.ts,no history is said plainly,Pass,2026-12-26,R3
+T.product-schemas.replay-07,RK-PRD-05-S2,Automated,packages/product-schemas/src/replay.test.ts,refuses the question %s / %s,Pass,2026-12-26,R3
+T.product-schemas.replay-08,RK-PRD-05-S2,Automated,packages/product-schemas/src/replay.test.ts,"refuses it as an answer too, also through an inherited product",Pass,2026-12-26,R3
+T.product-schemas.replay-09,RK-PRD-05-S2,Automated,packages/product-schemas/src/replay.test.ts,leaves honest questions alone,Pass,2026-12-26,R3
+T.product-schemas.wording-01,RK-PRD-04-S1,Automated,packages/product-schemas/src/wording.test.ts,"%s: every cover, limit, waiting period, share and exclusion appears, in both languages",Pass,2026-12-26,R2
+T.product-schemas.wording-02,RK-PRD-04-S1,Automated,packages/product-schemas/src/wording.test.ts,changing any rule changes the wording,Pass,2026-12-26,R2
+T.rules.evaluator-01,RK-PRD-01-S1,Automated,packages/rules/src/evaluator.test.ts,"does arithmetic, comparison and logic",Pass,2026-12-26,POC-2
+T.rules.evaluator-02,RK-PRD-01-S1,Automated,packages/rules/src/evaluator.test.ts,supports multi-branch if,Pass,2026-12-26,POC-2
+T.rules.evaluator-03,RK-PRD-01-S1,Automated,packages/rules/src/evaluator.test.ts,"rounds explicitly: half-up, floor, ceil, symmetric for negatives",Pass,2026-12-26,POC-2
+T.rules.evaluator-04,RK-PRD-01-S1,Automated,packages/rules/src/evaluator.test.ts,"treats missing data as never satisfying a comparison, and rejects type confusion",Pass,2026-12-26,POC-2
+T.rules.evaluator-05,RK-PRD-01-S1,Automated,packages/rules/src/evaluator.test.ts,refuses division by zero and unknown operators,Pass,2026-12-26,POC-2
+T.rules.evaluator-06,RK-PRD-01-S1,Automated,packages/rules/src/evaluator.test.ts,cannot reach prototypes or inherited properties,Pass,2026-12-26,POC-2
+T.rules.evaluator-07,RK-PRD-01-S1,Automated,packages/rules/src/evaluator.test.ts,bounds expression size and depth,Pass,2026-12-26,POC-2
+T.rules.evaluator-08,RK-PRD-01-S1,Automated,packages/rules/src/evaluator.test.ts,records variable reads for the explanation trace,Pass,2026-12-26,POC-2
+T.rules.evaluator-09,RK-PRD-01-S1,Automated,packages/rules/src/evaluator.test.ts,"matches exact + inclusive range columns, including open-ended ranges",Pass,2026-12-26,POC-2
+T.rules.evaluator-10,RK-PRD-01-S1,Automated,packages/rules/src/evaluator.test.ts,"fails loudly when no rate exists, unless a default is set",Pass,2026-12-26,POC-2
+T.rules.evaluator-11,RK-PRD-01-S1,Automated,packages/rules/src/evaluator.test.ts,accepts valid expressions,Pass,2026-12-26,POC-2
+T.rules.evaluator-12,RK-PRD-01-S1,Automated,packages/rules/src/evaluator.test.ts,"reports unknown operators, variable roots, tables and forbidden paths",Pass,2026-12-26,POC-2
+T.shared.money-01,RK-PRD-01-S2,Automated,packages/shared/src/money.test.ts,converts taka to integer paisa without float drift,Pass,2026-12-26,POC-2
+T.shared.money-02,RK-PRD-01-S2,Automated,packages/shared/src/money.test.ts,rejects invalid amounts,Pass,2026-12-26,POC-2
+T.shared.money-03,RK-PRD-01-S2,Automated,packages/shared/src/money.test.ts,applies rates with explicit rounding,Pass,2026-12-26,POC-2
+T.shared.money-04,RK-PRD-01-S2,Automated,packages/shared/src/money.test.ts,formats with South Asian grouping and Bangla numerals,Pass,2026-12-26,POC-2
+T.shared.money-05,RK-IAM-01-S1,Automated,packages/shared/src/money.test.ts,normalises BD mobiles,Pass,2026-12-26,POC-1
+T.shared.money-06,RK-IAM-01-S1,Automated,packages/shared/src/money.test.ts,rejects invalid numbers,Pass,2026-12-26,POC-1
+T.twin.twin-01,RK-PLT-04-S1,Automated,packages/twin/src/twin.test.ts,"the same seed gives exactly the same result, another seed another one",Pass,2026-12-26,R3
+T.twin.twin-02,RK-PLT-04-S1,Automated,packages/twin/src/twin.test.ts,is always labelled as invented,Pass,2026-12-26,R3
+T.twin.twin-03,RK-PLT-04-S1,Automated,packages/twin/src/twin.test.ts,"an ordinary year is ordinary, for several seeds",Pass,2026-12-26,R3
+T.twin.twin-04,RK-PLT-04-S1,Automated,packages/twin/src/twin.test.ts,no scenario is the ordinary year; each scenario only adds its own cause,Pass,2026-12-26,R3
+T.twin.twin-05,RK-PLT-04-S1,Automated,packages/twin/src/twin.test.ts,the money adds up every way it is cut,Pass,2026-12-26,R3
+T.twin.twin-06,RK-PLT-04-S1,Automated,packages/twin/src/twin.test.ts,without reinsurance before and after are the same; with everything passed on only the commission is left,Pass,2026-12-26,R3
+T.twin.twin-07,RK-PLT-04-S1,Automated,packages/twin/src/twin.test.ts,refuses sizes that would block the machine,Pass,2026-12-26,R3
+T.twin.twin-08,RK-PLT-04-S1,Automated,packages/twin/src/twin.test.ts,chance is spread evenly,Pass,2026-12-26,R3
+T.twin.twin-09,RK-PLT-04-S1,Automated,packages/twin/src/twin.test.ts,a product with a question it never saw still gets valid answers,Pass,2026-12-26,R3
+E2E.phase1-01,,Browser journey,e2e/phase1.cjs,Browser journey phase1,Pass,2026-12-26,POC-1
+E2E.phase2-01,,Browser journey,e2e/phase2.cjs,Browser journey phase2,Pass,2026-12-26,POC-2
+E2E.phase3-01,,Browser journey,e2e/phase3.cjs,Browser journey phase3,Pass,2026-12-26,POC-3
+E2E.phase4-01,,Browser journey,e2e/phase4.cjs,Browser journey phase4,Pass,2026-12-26,POC-4
+E2E.phase5-01,,Browser journey,e2e/phase5.cjs,Browser journey phase5,Pass,2026-12-26,POC-5
+E2E.phase6-01,,Browser journey,e2e/phase6.cjs,Browser journey phase6,Pass,2026-12-26,POC-6
+E2E.phase7-01,,Browser journey,e2e/phase7.cjs,Browser journey phase7,Pass,2026-12-26,POC-7
+E2E.core1-01,,Browser journey,e2e/core1.cjs,Browser journey core1,Pass,2026-12-26,R1
+E2E.core2-01,,Browser journey,e2e/core2.cjs,Browser journey core2,Pass,2026-12-26,R2
+E2E.core3-01,,Browser journey,e2e/core3.cjs,Browser journey core3,Pass,2026-12-26,R3
+E2E.core4-01,,Browser journey,e2e/core4.cjs,Browser journey core4,Pass,2026-12-26,R4

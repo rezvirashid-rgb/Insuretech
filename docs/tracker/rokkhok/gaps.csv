@@ -1,0 +1,54 @@
+ID,Type,Module ID,Story ID,Gap,Impact,What closes it,Status,Blocks go-live,Owner role,Source
+GAP-001,Business,RK,,"No legal opinion yet on licensing, data, offshore AI, payments and each new product (41 open questions)",Nothing may be sold,Counsel answers docs/compliance/legal-questions.md and docs/core/licensing-questions.md,Open,Yes,Legal counsel,docs/compliance/legal-questions.md
+GAP-002,Business,RK,,"Regulatory facts come from news and trade sources, not checked against primary texts",The design may not match the law,"Confirm with IDRA, Bangladesh Bank, BFIU and counsel",Open,Yes,Compliance officer,docs/compliance/regulatory-matrix.md
+GAP-003,Business,RK,,"All prices, reserves and unreported-claims percentages are invented or simple rules",Losses or insolvency,Appoint an actuary to set prices and reserves,Open,Yes,Actuary,docs/adr/ADR-019
+GAP-004,Business,RK-REI,,"Treaties and reinsurers are invented; no reinstatement, hours clause or yearly total",Large events not really protected,A broker places and signs the real cover,Open,Yes,Business owner,"docs/adr/ADR-020, ADR-026"
+GAP-005,Business,RK-PRD,,Policy wording and Bangla are not reviewed by a lawyer or approved by IDRA,Disputes and refusal of approval,"Legal and native-reader review, then IDRA filing",Open,Yes,Legal counsel,docs/adr/ADR-018
+GAP-006,Business,RK-CLI,,"Places, stations, trigger lines, histories and prices are invented",Cover cannot be sold,Official data source and actuarial pricing; product approval,Open,Yes,Actuary,docs/adr/ADR-024
+GAP-007,Business,RK-REG,,Return layout and deadlines are our own; official IDRA form not found,Filings would be rejected,Get the official form and change the dated setting,Open,Yes,Compliance officer,docs/adr/ADR-022
+GAP-008,Business,RK-CLI,,Cannot check that listed families agreed; a family may hold two covers,Complaints and mis-selling,"Counsel view, then consent step and duplicate check",Open,Yes,Product manager,docs/adr/ADR-024
+GAP-009,Functional,RK-POL,RK-POL-04-S2,A renewed policy restarts its waiting period,Unfair to loyal customers,Carry served waiting periods into the renewal,Open,Yes,Backend engineer,docs/adr/ADR-015
+GAP-010,Functional,RK-CLM,RK-CLM-02-S1,Customers have no screen to submit a reimbursement claim (API only),Customers cannot use it,Add the form to My claims,Open,Yes,Front-end engineer,docs/phase-4.md
+GAP-011,Functional,RK-CLM,,Room-rent and procedure sub-limits are not applied per bill line; pre-existing exclusions not evaluated,Claims could be overpaid,Add rules to the claim engine with tests,Open,Yes,Backend engineer,docs/phase-4.md
+GAP-012,Functional,RK-CLM,,No real document upload or reading of scanned bills; bills are typed lines,Manual work and no evidence file,File upload with scanning and a reading service,Open,Yes,Full-stack engineer,"docs/phase-4.md, ADR-014"
+GAP-013,Functional,RK-CLM,,"No salvage, total-loss or third-party liability claim flow",Motor cover incomplete,Release 5,Open,No,Backend engineer,docs/phase-5.md
+GAP-014,Functional,RK-SAL,,"No real NID reading, face match or video identity check; no PDF e-policy or QR image",Cannot meet e-KYC rules,Licensed e-KYC provider and documents,Open,Yes,Integration engineer,docs/phase-3.md
+GAP-015,Functional,RK-SAL,,A refund is recorded but not sent to a payment provider by the sales flow,Customer not paid automatically,Connect refunds to payouts,Open,Yes,Integration engineer,docs/phase-3.md
+GAP-016,Functional,RK-DST,,Assisted sale confirmation is a tick box; no code to the customer,Sale could be made without consent,Send a one-time code to the customer,Open,Yes,Backend engineer,docs/phase-6.md
+GAP-017,Functional,RK-DST,,"No seller onboarding screen, licence-expiry alerts, commission tiers or payout runs",Sellers must be added by hand,Seller management module,Open,No,Backend engineer,docs/phase-6.md
+GAP-018,Functional,RK-CLI,,"Agents, brokers, banks, partners and the AI adviser cannot sell climate cover",Narrow distribution,Add climate cover to seller and adviser flows,Open,No,Backend engineer,docs/core/core-plan.md
+GAP-019,Functional,RK-CLI,,Between a crossed line and the second signature the amount is not booked as a reserve,A month closed then would miss it,Book a reserve when the line is crossed,Open,Yes,Backend engineer,docs/adr/ADR-025
+GAP-020,Functional,RK-FIN,,"Life has no reserve; no tax, payroll, investments or full IFRS 17",Life results not meaningful,Release 6 with an actuary and accountant,Open,Yes,Actuary,docs/adr/ADR-019
+GAP-021,Functional,RK-PLT,,Staff screens are English only; some Bangla refusals are generic,Harder for local staff,Translate staff screens,Open,No,UX writer,docs/core/core-plan.md
+GAP-022,Functional,RK-PRD,,"Product editor is a structured text editor, not a form; Women Plus has no maternity loading",Product team needs technical help,Form editor and rate table grid,Open,No,Front-end engineer,docs/phase-2.md
+GAP-023,Functional,RK-POL,,"No instalments, grace or reinstatement; annual premium only",Unaffordable,Instalments and grace shipped in R2,Closed,No,Backend engineer,docs/phase-6.md
+GAP-024,Functional,RK-POL,,No mid-term changes beyond the nominee,Customers could not change cover,Mid-term changes shipped in R2,Closed,No,Backend engineer,docs/phase-3.md
+GAP-025,Functional,RK-CLM,,Approval limits were fixed in code,Could not be changed safely,Two-signature limits shipped in R2,Closed,No,Backend engineer,docs/phase-4.md
+GAP-026,Functional,RK-CLM,,No case reserves,Liabilities unknown,Case reserves shipped in R2,Closed,No,Backend engineer,docs/phase-5.md
+GAP-027,Security,RK-CLM,,Claim photos were identified by file name only,Photo fraud,Signed photo capture shipped in R2,Closed,No,Backend engineer,docs/phase-5.md
+GAP-028,Integration,RK,,"No real SMS, e-KYC, NID or regulator (IIMS) connection",Customers cannot sign in or be reported,Contracts and adapters for each,Open,Yes,Integration engineer,docs/phase-1.md
+GAP-029,Integration,RK-SAL,,"bKash, Nagad and card payments are stand-ins",No money can be collected,Merchant accounts and live adapters,Open,Yes,Integration engineer,docs/phase-3.md
+GAP-030,Integration,RK-PAY,,Wallet payout company is a stand-in; limits are placeholders; bank account not stored,No money can be paid,Wallet and bank contracts and adapters,Open,Yes,Integration engineer,docs/adr/ADR-023
+GAP-031,Integration,RK-AIS,,No telephone or speech recognition supplier; dialect and noise only imitated,Phone line cannot launch,Choose and test a Bangla speech supplier,Open,Yes,Integration engineer,docs/adr/ADR-027
+GAP-032,Integration,RK-AIS,,"AI has only run on a free stand-in; no paid model run, so scores say nothing about a real model",Unknown quality and cost,Paid test run after your approval and counsel's view on data,Open,Yes,AI engineer,docs/adr/ADR-017
+GAP-033,Integration,RK-CLM,,No real hospital or insurer core is connected,Cashless claims cannot run,Onboard one hospital and one core with contract tests,Open,Yes,Integration engineer,docs/phase-7.md
+GAP-034,Technical,RK-INT,,No OpenAPI specification file,Partners cannot build against a contract,Generate it from the code and publish for partners,Open,No,Backend engineer,docs/tracker
+GAP-035,Technical,RK,,No staging or production environment; never deployed outside the development sandbox,Cannot go live,"Choose hosting (after data-location advice), build pipelines",Open,Yes,DevOps engineer,docs/tracker
+GAP-036,Technical,RK,,"Backup, restore and rollback never tested",Data loss,"Backup plan, restore drill, rollback steps",Open,Yes,DevOps engineer,docs/core/core-plan.md
+GAP-037,Technical,RK,,"No monitoring, alerting or on-call",Failures go unnoticed,"Add metrics, logs, alerts and a runbook",Open,Yes,DevOps engineer,docs/tracker
+GAP-038,Technical,RK,,Timers and notices run inside the web process; no queue or dead-letter store,Jobs lost on restart,Move to a real queue,Open,Yes,Backend engineer,docs/phase-7.md
+GAP-039,Technical,RK-CLM,,Photos are stored in the database,Database grows and slows,Object storage with virus scan,Open,Yes,Backend engineer,docs/adr/ADR-018
+GAP-040,Technical,RK,,No load test; speed measured only on a small demo database,Unknown capacity,Load test with realistic volumes,Open,Yes,QA lead,docs/phase-7.md
+GAP-041,Technical,RK,,No release version tags,Releases identified only by commit,Tag each release from now on,Open,No,DevOps engineer,docs/tracker
+GAP-042,Technical,RK,,No user acceptance testing has been done by real users,Fit to real work unknown,Run the UAT sheet with insurer staff,Open,Yes,QA lead,docs/tracker
+GAP-043,Technical,RK-PLT,,Newest screens not checked together for phone width and roles; no accessibility audit,Some screens may be hard to use,One full pass at phone and desktop width,Open,No,QA lead,docs/tracker
+GAP-044,Security,RK,,No independent security test; checklist is self-assessed,Unknown weaknesses,External penetration test,Open,Yes,Security engineer,docs/security-asvs-l1.md
+GAP-045,Security,RK,,NID and health data stored unencrypted,Serious harm if leaked,Field encryption with managed keys,Open,Yes,Security engineer,docs/security-asvs-l1.md
+GAP-046,Security,RK-IAM,,Customer functions use wide database access,One mistake could expose another customer,Narrow database rights for customer paths,Open,Yes,Security engineer,docs/core/core-plan.md
+GAP-047,Security,RK,,"Dependency warnings recorded as open (5 high, 2 moderate at last check)",Known weaknesses,Upgrade and re-run the audit,Open,Yes,Security engineer,docs/security-asvs-l1.md
+GAP-048,Security,RK-IAM,,Sign-in tokens kept in browser session storage,Theft by a script,Use secure cookies with request-forgery protection,Open,Yes,Security engineer,docs/phase-1.md
+GAP-049,Security,RK-IAM,,Request limiting is held in one process,Does not hold across servers,Shared limiter,Open,No,Security engineer,docs/phase-1.md
+GAP-050,Functional,RK-POL,RK-POL-04-S1,Customers have no screen to see and accept a renewal offer (API only),Customers cannot renew by themselves,Add renewal offers to My policies,Open,Yes,Front-end engineer,screens compared with endpoints
+GAP-051,Functional,RK-SAL,RK-SAL-01-S3,Customers have no screen to change a nominee or to see and withdraw consents (API only),Cannot exercise data rights or keep nominees current,Add nominee and consent screens,Open,Yes,Front-end engineer,screens compared with endpoints
+GAP-052,Functional,RK-CLM,RK-CLM-04-S1,A nominee cannot add missing documents after filing (API only),Claim can stall,Add an upload step to the claim,Open,Yes,Front-end engineer,screens compared with endpoints
+GAP-053,Integration,RK-INT,RK-INT-02-S1,"API keys for partners can be created only through the API, with no admin screen",Onboarding needs a developer,Add an admin screen for API clients,Open,No,Front-end engineer,screens compared with endpoints

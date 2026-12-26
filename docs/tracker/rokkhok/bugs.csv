@@ -1,0 +1,11 @@
+ID,Story ID,Bug,Severity,Status,Cause,Resolution,Commit,Found in
+BUG-001,RK-IAM-01-S2,Wrong-code lockout never triggered,High,Fixed,Failed attempts were rolled back with the failing transaction,Record the attempt outside that transaction,20578a1,POC-1
+BUG-002,RK-IAM-01-S1,Sign-in service not wired at start-up,Low,Fixed,Missing dependency wiring,Wired the token service,20578a1,POC-1
+BUG-003,RK-IAM-03-S1,Audit chain showed as broken,High,Fixed,A missing value was hashed differently after saving,Drop undefined values before hashing,359ec3e,POC-5
+BUG-004,RK-AIS-01-S1,Phone assistant licence refused by the database when seeding,Medium,Fixed,Licence rule did not allow the new assistant; a broad change had switched off the challenger,Sign only the phone assistant in the seed,,R4
+BUG-005,RK-CLI-02-S4,Public page said an earthquake was confirmed before signing,High,Fixed,Listed events that still needed checking,Show only signed or pre-signed-plan events,,R4
+BUG-006,RK-CLM-01-S2,"A claim worth 0 taka could be approved, then payment release crashed",High,Fixed,No check on a zero amount,Approval is refused with a message,,R4
+BUG-007,RK-CLM-01-S1,Hospital admission date came from the browser's clock,Medium,Fixed,The screen sent its own date,The server uses the business date in Dhaka,,R4
+BUG-008,RK-CLM-03-S1,A test approved a claim on a policy not yet in force,Medium,Fixed,Wrong date used for today,Use the policy start and the Dhaka date,,R4
+BUG-009,RK-FRD-02-S1,Complaint button could be pressed before claims had loaded,Low,Fixed,Button enabled too early,Disabled until claims load,fc1977d,R4
+BUG-010,RK-CLM-05-S1,Two tests failed when all test files shared one database,Medium,Fixed,Tests assumed they were alone,Made the tests independent,823d2ad,R2

@@ -1,0 +1,266 @@
+ID,Feature ID,Persona,User story,Acceptance criteria,Priority,Release,Status,Requirement source,Notes
+RK-IAM-01-S1,RK-IAM-01,Customer,"As a customer, I want to sign in with my mobile number and a one-time code, so that I do not need a password.","- A code is sent and signs me in
+- A new number gets a new customer record with one Universal Customer ID
+- Numbers in any common Bangladeshi format are accepted; invalid ones are refused",Must,POC-1,Done,docs/phase-1.md,
+RK-IAM-01-S2,RK-IAM-01,Customer,"As a customer, I want to have my account protected against code guessing, so that nobody else can get in.","- Five wrong codes lock the attempt, even if the sixth is right
+- Code requests are limited per number
+- Missing or altered tokens are refused
+- Reusing an old refresh token ends every session",Must,POC-1,Done,docs/phase-1.md,
+RK-IAM-02-S1,RK-IAM-02,Insurer admin,"As an insurer admin, I want to be sure no other insurer can read or change my data, so that I can trust a shared platform.","- The database itself refuses cross-insurer reads and writes, not only the application
+- With no insurer context nothing is visible
+- The same person can be a customer of two insurers without either seeing the other",Must,POC-1,Done,docs/adr,
+RK-IAM-02-S2,RK-IAM-02,Insurer admin,"As an insurer admin, I want to give each member of staff only the actions of their role, so that people cannot act outside their job.","- Hospital and customer users cannot use insurer functions
+- A claims officer can read but not create policyholders
+- Nobody can switch to another person's membership
+- Protected functions require sign-in",Must,POC-1,Done,docs/phase-1.md,
+RK-IAM-02-S3,RK-IAM-02,Claims officer,"As a claims officer, I want to create a policyholder once and reuse them, so that the same person is not recorded twice.","- A known mobile number reuses the Universal Customer ID
+- Duplicate customer numbers and invalid input are refused",Should,POC-1,Done,docs/phase-1.md,
+RK-IAM-03-S1,RK-IAM-03,Compliance officer,"As a compliance officer, I want to have a record of every change that shows if anyone edited it, so that I can answer a regulator or a dispute.","- Each insurer has a hash-chained trail that verifies
+- An edited or deleted event is detected
+- The application cannot update or delete entries
+- Sensitive fields are removed before they are written",Must,POC-1,Done,docs/phase-1.md,
+RK-PRD-01-S1,RK-PRD-01,Product manager,"As a product manager, I want to write price and eligibility rules as configuration, so that a new product needs no programmer.","- Arithmetic, comparisons, branches and rate tables work and are explained step by step
+- Missing data never counts as meeting a rule
+- Rules cannot run code, reach system objects or grow without limit
+- A missing rate fails loudly",Must,POC-2,Done,docs/phase-2.md,
+RK-PRD-01-S2,RK-PRD-01,Product manager,"As a product manager, I want to have a product definition checked before it can be used, so that mistakes are caught early.","- Every seeded product validates and passes its example cases
+- Unknown tables, missing inputs and forward references are refused
+- Premium always splits into net, VAT, stamp and fee that add up
+- Variants inherit from a base product and differences can be listed",Must,POC-2,Done,docs/phase-2.md,
+RK-PRD-02-S1,RK-PRD-02,Customer,"As a customer, I want to compare health plans from different insurers, so that I can choose what suits my family.","- Live products from both insurers are shown with price and main limits
+- Ineligible and referred cases are explained
+- Impossible values are refused",Must,POC-2,Done,apps/web/app/shop,
+RK-PRD-03-S1,RK-PRD-03,Product manager,"As a product manager, I want to make a variant of a product and submit it for approval, so that I can launch changes quickly and safely.","- A copy with maternity cover can be created, tested and submitted
+- A draft cannot be published
+- A live version can never be edited; a change is a new revision",Must,POC-2,Done,apps/web/app/portal/products,
+RK-PRD-03-S2,RK-PRD-03,Head of underwriting,"As a head of underwriting, I want to approve only other people's work and publish only with a regulatory reference, so that no one person can put a product on sale.","- The maker and submitter cannot approve
+- Publishing needs a regulatory approval reference
+- Suspending removes it from sale and resuming returns it
+- Other insurers and non-staff cannot use these functions",Must,POC-2,Done,apps/web/app/portal/products,
+RK-PRD-04-S1,RK-PRD-04,Customer,"As a customer, I want to read policy wording that matches exactly what the system will do, so that there is no hidden gap between words and rules.","- Every cover, limit, waiting period, share and exclusion appears, in English and Bangla
+- Changing a rule changes the wording
+- The quote and the policy show the same document",Must,R2,Done,apps/web/app/wording,
+RK-PRD-04-S2,RK-PRD-04,Customer,"As a customer, I want to ask whether a loss would be paid before I buy, so that I do not find out at claim time.","- The answer matches what the claim would get and states the waiting period
+- It agrees with the same question after buying
+- Expired or unusable quotes are refused",Should,R2,Done,docs/core/future-ideas.md (idea 3),
+RK-PRD-05-S1,RK-PRD-05,Product manager,"As a product manager, I want to see who would pay more or lose cover before I change a product, so that I do not harm existing customers by accident.","- Past quotes, customers and claims are replayed and differences shown in taka and by age
+- Publishing is refused without a current replay
+- New questions are shown as 'cannot price', never guessed
+- A product with no history says so",Must,R3,Done,apps/web/app/portal/replay,
+RK-PRD-05-S2,RK-PRD-05,Compliance officer,"As a compliance officer, I want to have pricing on religion, genetics or private messages refused, so that the platform cannot discriminate.","- Such a question is refused when the draft is saved, also through an inherited product
+- Honest questions are not affected
+- Outsiders see no replay",Must,R3,Done,docs/core/core-plan.md,
+RK-SAL-01-S1,RK-SAL-01,Customer,"As a customer, I want to buy a health plan online and get my e-policy and e-card, so that I am covered without paperwork.","- Identity check, consent, payment and issue work end to end
+- Only a masked NID is stored
+- A failed identity check, missing consent or bad nominee is refused
+- A public check shows status only; another customer cannot read the policy",Must,POC-3,Done,apps/web/app/buy,
+RK-SAL-01-S2,RK-SAL-01,Finance checker,"As a finance checker, I want to have each payment counted once and only when genuine, so that money and policies always match.","- Callbacks must be signed and the amount must match
+- A repeated callback changes nothing
+- Two first payments issue one policy",Must,POC-3,Done,docs/phase-3.md,
+RK-SAL-01-S3,RK-SAL-01,Customer,"As a customer, I want to change my nominee, or cancel in the free-look period for a full refund, so that I stay in control.","- Nominee changes are audited
+- Free-look cancellation refunds in full
+- I can list and withdraw my consents",Must,POC-3,In progress,apps/web/app/policies,Partly API only; see the gap list
+RK-SAL-02-S1,RK-SAL-02,Underwriter,"As an underwriter, I want to accept or decline referred proposals before any money is taken, so that risk is controlled.",- A referred proposal cannot be paid until accepted,Must,POC-3,Done,apps/web/app/portal/underwriting,
+RK-SAL-03-S1,RK-SAL-03,Corporate HR,"As a corporate hr, I want to upload my employee list and pay one invoice, so that my staff are covered together.","- A list is validated and quoted from the live product
+- E-cards are released only after payment
+- HR sees its own groups with no health or claim data",Must,POC-3,Done,apps/web/app/portal/group,
+RK-SAL-04-S1,RK-SAL-04,Customer,"As a customer, I want to describe my family in words and get matching plans, so that I do not need to know insurance terms.","- It asks for missing details and answers only from live quotes, in English or Bangla",Should,POC-3,Done,docs/phase-3.md,
+RK-POL-01-S1,RK-POL-01,Claims manager,"As a claims manager, I want to see what a policy said on any past date, so that a claim is judged on the cover of that day.","- A change on day 20 leaves the day-10 view unchanged
+- A death is paid to the nominee of that date, with a decision record
+- A backdated change is invisible until recorded",Must,R1,Done,docs/adr,
+RK-POL-02-S1,RK-POL-02,Customer,"As a customer, I want to pay monthly instead of once a year, so that cover is affordable.","- Twelve instalments add up to the yearly price to the paisa
+- Instalments are paid in order
+- Only products that allow it offer it
+- The buying page shows the first instalment",Must,R2,Done,apps/web/app/policies,
+RK-POL-02-S2,RK-POL-02,Customer,"As a customer, I want to be warned and given grace before cover lapses, so that I do not lose cover by forgetting.","- Reminder, overdue notice, grace, then lapse
+- An unpaid offer expires after seven days",Must,R2,Done,docs/adr/ADR-015,
+RK-POL-03-S1,RK-POL-03,Customer,"As a customer, I want to change my cover part-way through and pay or get back only the difference, so that I pay for what I have.","- An upgrade starts when its price for the days left is paid
+- A loss before it, or in the new limit's waiting period, uses the old limit
+- No chain of changes can pay out more than was taken in
+- Screens offer only the details the owner may change",Must,R2,Done,apps/web/app/policies,
+RK-POL-03-S2,RK-POL-03,Finance checker,"As a finance checker, I want to release refunds only with two finance signatures, so that money does not leave on one person's word.","- A paid-in-full reduction refunds the rest after two signatures
+- A free-look cancellation returns every payment and the books end at zero",Must,R2,Done,apps/web/app/portal/billing,
+RK-POL-03-S3,RK-POL-03,Corporate HR,"As a corporate hr, I want to add joiners and remove leavers during the year, so that the group stays correct.","- A joiner is covered after payment
+- A leaver who claimed stays in the premium as agreed",Should,R2,Done,apps/web/app/portal/group,
+RK-POL-04-S1,RK-POL-04,Customer,"As a customer, I want to be reminded before expiry and renew in one step, so that I stay covered.","- A reminder goes once, 25 days before expiry, with an explained lapse score
+- Paying the offer starts the new term at expiry
+- Expired policies are marked while the renewal continues",Should,POC-6,In progress,apps/web/app/portal/renewals,Partly API only; see the gap list
+RK-POL-04-S2,RK-POL-04,Customer,"As a customer, I want to keep the waiting periods I have already served when I renew, so that loyalty is not punished.",- A renewed policy does not restart waiting periods already served,Must,R5,Not started,docs/adr/ADR-015,Known unfair rule today; fix before real use
+RK-CLM-01-S1,RK-CLM-01,Hospital desk,"As a hospital desk, I want to check a patient's card and remaining limit, so that treatment can start without delay.","- Returns cover status and remaining limit in the FHIR eligibility shape
+- An inactive card, unknown card or garage user is refused
+- An admission without a date counts from now",Must,POC-4,Done,apps/web/app/portal/hospital,
+RK-CLM-01-S2,RK-CLM-01,Claims officer,"As a claims officer, I want to approve a pre-authorisation and final bill with each cut explained, so that the hospital and patient know what is paid.","- Above the officer limit a manager is needed
+- Rules apply waiting period, co-pay and annual limit and explain every cut
+- A total mismatch is flagged for a person
+- Payment is impossible before approval",Must,POC-4,Done,apps/web/app/portal/claims,
+RK-CLM-01-S3,RK-CLM-01,Finance maker,"As a finance maker, I want to instruct a payment that a different person releases, so that no one person can pay a claim.","- Maker instructs, a different checker releases
+- Reconciliation matches a clean file and flags mismatches and stray lines",Must,POC-4,Done,apps/web/app/portal/claims,
+RK-CLM-02-S1,RK-CLM-02,Customer,"As a customer, I want to claim back a bill I paid myself, so that I get my money where cashless was not possible.","- Payment is capped at the remaining annual limit; duplicates are flagged, not rejected
+- Two claims at the same moment cannot pass the limit",Must,POC-4,In progress,docs/phase-4.md,Works through the API only; there is no customer screen yet
+RK-CLM-02-S2,RK-CLM-02,Claims manager,"As a claims manager, I want to reject with a reason and watch settlement figures, so that customers are told why and I can manage speed.","- A rejection needs a reason and closes the claim
+- Other insurers and non-staff cannot see or act
+- Hospitals cannot decide; customers cannot use staff functions",Must,POC-4,Done,apps/web/app/portal/claims,
+RK-CLM-03-S1,RK-CLM-03,Customer,"As a customer, I want to report a car accident with photos from my phone, so that the repair can start.","- Registration and chassis are required when buying
+- A surveyor is assigned in turn
+- The claim goes to approval and payment to the garage",Must,POC-5,Done,apps/web/app/claims,
+RK-CLM-03-S2,RK-CLM-03,Surveyor,"As a surveyor, I want to record my report and see estimates compared with agreed prices, so that inflated bills are noticed.","- An estimate far above the tariff is flagged
+- Partners see only their own assigned cases",Must,POC-5,Done,apps/web/app/portal/partner,
+RK-CLM-04-S1,RK-CLM-04,Nominee,"As a nominee, I want to file a death claim with the policy number and documents, so that the family is paid.","- A person who is not a nominee is refused
+- The claim waits for missing documents
+- Early death is investigated, then manager and executive approve
+- A repudiated investigation rejects the claim",Must,POC-5,Done,apps/web/app/claims,
+RK-CLM-05-S1,RK-CLM-05,Claims manager,"As a claims manager, I want to see money set aside for each open claim, so that the company knows what it owes.","- A reserve opens with the claim, can be changed by a manager and closes with it",Must,R2,Done,apps/web/app/portal/claims,"Simple rules, not actuarial estimates"
+RK-CLM-05-S2,RK-CLM-05,Chief executive,"As a chief executive, I want to change approval limits only with two signatures, so that nobody can raise their own power.","- A weak or wrongly ordered setting is refused
+- Manager proposes, CEO approves, only new claims follow
+- Self-approval and edits to a proposal are refused by the database
+- One employee cannot use another's limit",Must,R2,Done,apps/web/app/portal/authority,
+RK-CLM-06-S1,RK-CLM-06,Claims officer,"As a claims officer, I want to know a claim photo was taken in our app, then and there, so that old or edited pictures are not accepted.","- A changed picture, place or time is refused
+- Used, expired or old requests are refused
+- The same picture used twice raises a signal
+- A car claim can require signed photos",Should,R2,Done,docs/adr/ADR-018,It does not prove the scene is real
+RK-CLM-07-S1,RK-CLM-07,Customer,"As a customer, I want to start a claim in a conversation and confirm it, so that claiming is easy.","- The assistant shows the claim and opens it only after my yes
+- A model that claims I said yes opens nothing
+- I only see my own claims
+- Over its money limit it stops and a person opens the claim",Must,R2,Done,docs/core/agents.md,
+RK-CLM-07-S2,RK-CLM-07,Customer,"As a customer, I want to have a claim opened for me when a hospital admits me, so that I do not have to start it.","- One admission creates one claim after my yes; the bill lands in it
+- 'Not me' closes it and calls a person
+- If the assistant is off, a person opens it and nothing is lost",Should,R2,Done,docs/core/future-ideas.md (idea 7),
+RK-CLM-07-S3,RK-CLM-07,Claims officer,"As a claims officer, I want to get a proposed decision that I still have to make myself, so that I work faster without losing control.","- The examiner can propose a cut but a person cuts and sends
+- No letter goes without a sender
+- A suspended examiner does nothing and the claim can still be approved",Must,R2,Done,docs/core/agents.md,
+RK-CLM-07-S4,RK-CLM-07,Hospital desk,"As a hospital desk, I want to ask about my own cases and book a surveyor visit through an assistant, so that partners get answers without phoning.","- Answers cover only the partner's own cases and agreed prices
+- A proposed visit needs a claims officer to confirm
+- HR has no access to a hospital's desk",Could,R2,Done,docs/core/agents.md,
+RK-FRD-01-S1,RK-FRD-01,Claims manager,"As a claims manager, I want to be warned about reused photos and documents with the reason, so that fraud is caught without accusing anyone automatically.","- Photo reuse is flagged high and approval then needs an override
+- Signals explain themselves and never reject on their own
+- Signals are visible only to that insurer",Must,POC-5,Done,apps/web/app/portal/complaints,
+RK-FRD-02-S1,RK-FRD-02,Customer,"As a customer, I want to complain about a claim or policy and have it escalate if ignored, so that I am heard.","- A complaint on a rejected claim is flagged as an appeal
+- A missed deadline escalates automatically
+- The highest level needs an executive or compliance",Must,POC-5,Done,apps/web/app/portal/complaints,
+RK-DST-01-S1,RK-DST-01,Compliance officer,"As a compliance officer, I want to block commission to anyone not licensed for that line, so that we do not break licensing rules.","- An individual agent cannot sell or earn on non-life
+- A seller sells only for insurers that authorised them
+- An insurer can suspend a seller",Must,POC-6,Done,apps/web/app/portal/distribution,
+RK-DST-01-S2,RK-DST-01,Broker,"As a broker, I want to sell a policy for a customer and see my commission, so that I can run my business on the platform.","- Commission accrues at the configured rate, rounded down to the paisa
+- A free-look cancellation takes it back
+- A bank relationship manager has no claims authority",Must,POC-6,Done,apps/web/app/portal/distribution,
+RK-INT-01-S1,RK-INT-01,Insurer admin,"As an insurer admin, I want to keep my existing core and still use the platform, so that I can start without replacing it.","- A policy is queued, survives an outage and is retried
+- Claims carry the old system's ID
+- Differences between the two records are detected
+- Other insurers are unaffected",Should,POC-7,Done,apps/web/app/portal/legacy,The legacy system is a mock
+RK-INT-02-S1,RK-INT-02,Partner developer,"As a partner developer, I want to quote, bind and pay through an API and receive signed notices, so that I can sell insurance inside my own app.","- Only the platform admin creates API clients; the key is shown once
+- Missing or wrong keys are refused
+- A failing receiver is retried
+- A partner sees only its own policies and claims",Should,POC-7,Done,apps/web/app/portal/partner,
+RK-FIN-01-S1,RK-FIN-01,Finance checker,"As a finance checker, I want to have books that always balance and cannot be edited, so that the figures can be trusted.","- Unbalanced, mixed-fund or one-line entries are refused
+- Posted entries cannot be edited or deleted
+- Claim money needs a decision record
+- Numbers never repeat under load; no insurer sees another's",Must,R1,Done,apps/web/app/portal/ledger,
+RK-FIN-01-S2,RK-FIN-01,Customer,"As a customer, I want to check that the insurer's books have not been altered, so that I can trust the company.","- A public daily seal verifies online and offline with no personal data
+- A single changed amount is detected",Should,R1,Done,apps/web/app/books,
+RK-FIN-02-S1,RK-FIN-02,Finance maker,"As a finance maker, I want to close each month with a second person approving, so that results are final and checked.","- A month cannot close early or half-way
+- One prepares, another closes
+- Figures changed after preparation must be prepared again
+- A late item goes to the next open month
+- Unearned premium is exactly the days left",Must,R3,Done,apps/web/app/portal/close,
+RK-FIN-02-S2,RK-FIN-02,Finance maker,"As a finance maker, I want to match the bank statement to our records, so that missing or wrong money is found.","- Matches by reference and exact amount and names every break
+- Re-loading a file adds nothing twice
+- Unclear lines are matched only by a person when they add up
+- 5,000 lines load in one go",Must,R3,Done,apps/web/app/portal/bank,
+RK-FIN-02-S3,RK-FIN-02,Finance checker,"As a finance checker, I want to have the routine run every night and see only the exceptions, so that staff spend time where it matters.","- The night run repeats safely and a half-failed step does not stop the rest
+- Exceptions are listed for a person",Should,R3,Done,apps/web/app/portal/night,Started by hand or an outside timer
+RK-FIN-03-S1,RK-FIN-03,Finance maker,"As a finance maker, I want to get suggested matches and plain explanations from AI that cannot post anything, so that close is faster and still controlled.","- A match is proposed only from words that name a payment; a person approves
+- A lying model cannot invent a match or a figure
+- Over its limit or suspended it does nothing
+- Explanations cannot add, remove or play down findings",Should,R3,Done,docs/core/agents.md,
+RK-REI-01-S1,RK-REI-01,Finance maker,"As a finance maker, I want to have the reinsurers' share of premium, reserves and claims booked automatically, so that net results are correct.","- Booked once however often it runs and adds up to the paisa
+- A rejected claim leaves nothing with reinsurers
+- A statement is settled once by a second person
+- A treaty change needs two signatures and moves no existing policy",Must,R3,Done,apps/web/app/portal/reinsurance,
+RK-REI-02-S1,RK-REI-02,Chief executive,"As a chief executive, I want to buy protection for what an event costs above a limit, so that one flood cannot sink the company.","- The reinsurer takes only what is above the limit, up to its own limit
+- Parts always add up and a price is charged once a month",Must,R4,Done,apps/web/app/portal/climate,"No reinstatement, hours clause or yearly total"
+RK-REG-01-S1,RK-REG-01,Chief executive,"As a chief executive, I want to see what needs my attention and the loss ratio, so that I can steer the company.","- Policies, premium, claims speed and complaints are shown",Should,POC-6,Done,apps/web/app/portal/dashboard,
+RK-REG-01-S2,RK-REG-01,Regulator viewer,"As a regulator viewer, I want to see each insurer's totals without any personal data, so that I can supervise.","- Exports are audited and contain no personal identifiers
+- The regulator sees totals only and nobody else sees them",Must,POC-6,Done,apps/web/app/portal/regulator,
+RK-REG-02-S1,RK-REG-02,Compliance officer,"As a compliance officer, I want to file a return built only from closed months that I sign, so that filings are consistent with the books.","- Built from closed months, signed by compliance, filed by a second person
+- AI may draft notes but cannot change or file it",Must,R3,Done,apps/web/app/portal/returns,Our own layout; the official form was not found
+RK-REG-02-S2,RK-REG-02,Compliance officer,"As a compliance officer, I want to get duties read out of a circular with the sentence that proves each, so that nothing is missed.","- A duty is listed only with a sentence really in the circular
+- A second AI finds planted mistakes and a person decides",Could,R3,Done,docs/core/agents.md,
+RK-CLI-01-S1,RK-CLI-01,Customer,"As a customer, I want to buy flood cover for my family for the season and see the line that triggers payment, so that I know when I will be paid.","- The line, its history and days of cover are shown
+- One cover per family per season
+- No bill or claim is taken against it and the page says how it pays
+- Money returns at once if the river rose between offer and payment",Must,R4,Done,apps/web/app/wording,
+RK-CLI-01-S2,RK-CLI-01,Organisation,"As an organisation, I want to cover thousands of families from one list, so that we protect our community.","- A list with mistakes is refused row by row
+- 5,000 families are covered and told once",Must,R4,Done,apps/web/app/portal/climate,
+RK-CLI-01-S3,RK-CLI-01,Chief executive,"As a chief executive, I want to stop sales before an event could cost more than we accept, so that we never promise what we cannot pay.","- The ceiling holds when ten lists arrive together
+- Reinsurers get their part and books agree
+- Cover starts after a waiting time and nobody can cancel into a loss for others
+- Sales close and an alarm is raised if measurements stop",Must,R4,Done,apps/web/app/portal/climate,
+RK-CLI-02-S1,RK-CLI-02,Claims manager,"As a claims manager, I want to have an event opened only when the data is solid, so that we do not pay on a false reading.","- Old, missing or doubtful data neither pays nor counts against
+- A forecast needs two in a row
+- One earthquake sensor alone is never enough
+- A stored reading is never edited",Must,R4,Done,apps/web/app/portal/climate,Measurements come from a stand-in
+RK-CLI-02-S2,RK-CLI-02,Chief executive,"As a chief executive, I want to release flood money only after two people sign, so that a large payment is controlled.","- Two different people sign; the second needs authority for the amount
+- Every covered family is paid its first part exactly once, the rest on the real crossing
+- The database refuses money for an unsigned event",Must,R4,Done,apps/web/app/portal/climate,
+RK-CLI-02-S3,RK-CLI-02,Customer,"As a customer, I want to receive earthquake money within minutes under a plan signed in advance, so that I can act immediately.","- The first part is paid at once under the plan
+- It stays under the cap and one press stops it until two people sign again",Should,R4,Done,docs/core/future-ideas.md (idea 16),
+RK-CLI-02-S4,RK-CLI-02,Customer,"As a customer, I want to see publicly what was measured and paid, so that I can trust the payments.","- A public page shows measurements and totals with no names
+- An earthquake shows as confirmed only after checking",Should,R4,Done,apps/web/app/events,
+RK-CLI-03-S1,RK-CLI-03,Customer,"As a customer, I want to be asked whether I need help after a flood, and ask for help if nothing was paid, so that gaps in the trigger do not leave me alone.","- A health customer in the area is asked once; yes opens a claim
+- A covered family that got nothing can ask; one person decides
+- A paid family cannot also ask",Should,R4,Done,apps/web/app/portal/climate,
+RK-PAY-01-S1,RK-PAY-01,Customer,"As a customer, I want to receive claim money in my mobile wallet, so that I get it quickly.","- It goes to the number I sign in with and the claim is paid once
+- A new wallet needs a code and the old number is told
+- A blocked wallet asks me for another",Must,R4,Done,apps/web/app/wallet,
+RK-PAY-01-S2,RK-PAY-01,Finance checker,"As a finance checker, I want to never pay twice, even when the wallet company does not answer, so that money is not lost.","- No answer means ask, never resend
+- A new attempt only after confirmed non-arrival; a crash asks first
+- A recently changed or differently named wallet waits for a person
+- Large amounts go by bank; daily limits wait for the next day
+- A paid payout is final",Must,R4,Done,apps/web/app/portal/payouts,Wallet company is a stand-in; limits are placeholders
+RK-PAY-02-S1,RK-PAY-02,Customer,"As a customer, I want to get a small yearly reward for preventing a loss, so that safety is encouraged.","- Off until two people switch it on
+- Paid once a year for one person, within a budget",Could,R4,Done,docs/core/future-ideas.md (idea 11),Switched off until counsel agrees
+RK-AIS-01-S1,RK-AIS-01,Chief executive,"As a chief executive, I want to control what each AI worker may do and switch it off at once, so that AI never acts outside its licence.","- Suspended, expired, planned or out-of-budget agents are stopped, even mid-call
+- Rejecting, cancelling, paying and posting cannot be granted at any level
+- A higher level must be earned on a test set and signed
+- A key alone never switches to the paid provider",Must,R1,Done,apps/web/app/portal/agents,
+RK-AIS-02-S1,RK-AIS-02,Claims officer,"As a claims officer, I want to have bill lines drafted for me to correct, so that I type less and errors are learned from.","- A person corrects the draft and the correction is kept
+- Hidden instructions or inflated figures do not change the amount and are flagged
+- Over its limit it is blocked and recorded
+- Numbers that identify people are masked",Should,R1,Done,docs/core/agents.md,
+RK-AIS-02-S2,RK-AIS-02,Customer,"As a customer, I want to ask what my cover pays and get the rule's answer with the clause, so that I understand my policy.","- The amount comes from the rules engine, in English or Bangla
+- Waiting periods, exclusions and nominees are covered
+- It passes me to a person when unsure and cannot promise",Should,R1,Done,apps/web/app/policies,
+RK-AIS-03-S1,RK-AIS-03,Customer,"As a customer, I want to talk to an adviser that asks what it needs and never invents, so that advice is safe.","- It asks, remembers, and says what it assumed
+- A hostile model cannot name a price, product or tool
+- If nobody fits, a person is asked",Should,R2,Done,docs/core/agents.md,
+RK-AIS-03-S2,RK-AIS-03,Claims officer,"As a claims officer, I want to take over a conversation and give it back, so that customers can always reach a person.","- A person answers, keeps or returns it; two misunderstandings pass to a person",Must,R2,Done,apps/web/app/portal/inbox,
+RK-AIS-04-S1,RK-AIS-04,Product manager,"As a product manager, I want to turn an idea into a tested product draft, so that new products reach approval faster.","- A draft with tests, wording and replay, which still needs approval
+- Red lines stop it before any AI is asked
+- It cannot invent a price or a boast
+- Claim sorting suggestions change nothing",Could,R3,Done,docs/core/agents.md,
+RK-AIS-05-S1,RK-AIS-05,Customer,"As a customer, I want to call and ask about price, cover, claims and money in Bangla, so that I do not need a smartphone or to read English.","- It says it is an AI, asks consent and ends without it
+- Price for anyone; nothing personal before the code
+- A claim opens only from the keypad
+- Unclear speech or wrong codes pass to a person
+- One caller never hears another's details",Should,R4,Done,apps/web/app/phone-demo,Text stand-in; no speech supplier connected
+RK-PLT-01-S1,RK-PLT-01,Customer,"As a customer, I want to use clear, readable screens with a consistent brand, so that I can use it comfortably.",- Text and field borders meet contrast targets,Should,R3,Done,docs/design-system.md,
+RK-PLT-02-S1,RK-PLT-02,Customer,"As a customer, I want to see screens and refusals in Bangla, so that I understand what happens.","- Customer refusals are translated and never shown in English
+- Staff messages are left as they are",Must,R4,Done,apps/web/lib,An untranslated refusal only says it could not be done; staff pages are English
+RK-PLT-03-S1,RK-PLT-03,Demo presenter,"As a demo presenter, I want to switch people, move the clock and reset the data, so that I can show any story from a clean start.","- Personas sign in without codes; time can be moved and reset
+- All demo functions disappear when demo mode is off
+- Health check and security headers are present",Must,POC-1,Done,apps/web/app/portal/demo,
+RK-PLT-04-S1,RK-PLT-04,Chief executive,"As a chief executive, I want to see what a bad flood or illness year would cost, so that I can plan capital and reinsurance.","- Same seed gives the same result, always labelled invented
+- Scenarios add only their own causes and money adds up
+- It runs beside the app without slowing it and refuses sizes that would block",Could,R3,Done,apps/web/app/portal/stress,The country is invented
+RK-NXT-01-S1,RK-NXT-01,Customer,"As a customer, I want to have third-party, total-loss and salvage motor claims handled, so that motor cover is complete.",- Criteria to be agreed when release 5 is planned,Should,R5,Not started,docs/core/core-plan.md,
+RK-NXT-01-S2,RK-NXT-01,Finance maker,"As a finance maker, I want to record money recovered from third parties and salvage, so that claim cost is correct.",- Criteria to be agreed when release 5 is planned,Should,R5,Not started,docs/core/core-plan.md,
+RK-NXT-02-S1,RK-NXT-02,Customer,"As a customer, I want to switch cover on and off by trip, shift or season, so that I pay only when exposed.",- Exact cover times are priced and stored,Could,R5,Not started,docs/core/future-ideas.md (idea 8),
+RK-NXT-02-S2,RK-NXT-02,Partner developer,"As a partner developer, I want to let an AI assistant buy within a signed spending limit, so that machines can be customers safely.",- A machine-readable catalogue and a signed limit; consent confirmed by a person,Could,R5,Not started,docs/core/future-ideas.md (idea 9),
+RK-NXT-02-S3,RK-NXT-02,Claims manager,"As a claims manager, I want to ask other insurers whether a bill was already claimed without sharing data, so that double claims are caught.",- Only a match or no match is learned,Could,R5,Not started,docs/core/future-ideas.md (idea 14),
+RK-NXT-02-S4,RK-NXT-02,Product manager,"As a product manager, I want to have renewal and retention help that I approve, so that fewer customers lapse.",- Agent 5 works at level 2 or lower with a test set,Should,R5,Not started,docs/core/agents.md,
+RK-NXT-02-S5,RK-NXT-02,Underwriter,"As an underwriter, I want to have an underwriting assistant prepare referred cases, so that decisions are faster.",- Agent 7 works at level 2 or lower; a person decides,Should,R5,Not started,docs/core/agents.md,
+RK-NXT-02-S6,RK-NXT-02,Claims manager,"As a claims manager, I want to have a fraud investigator agent gather evidence, so that investigations are faster.",- Agent 9 works at level 1; it never decides,Could,R5,Not started,docs/core/agents.md,
+RK-NXT-03-S1,RK-NXT-03,Chief executive,"As a chief executive, I want to run life insurance with its own reserves, so that life results are meaningful.",- Life reserves and fund accounting agreed with an actuary,Should,R6,Not started,docs/core/core-plan.md,
+RK-NXT-03-S2,RK-NXT-03,Organisation,"As an organisation, I want to run a community pool that votes on hardship cases, so that communities help each other.",- One synthetic pool with a limit,Could,R6,Not started,docs/core/future-ideas.md (idea 12),
+RK-NXT-03-S3,RK-NXT-03,Investor abroad,"As an investor abroad, I want to fund part of my home district's flood risk, so that the diaspora can help.",- Simulation only until securities approval,Could,R6,Not started,docs/core/future-ideas.md (idea 13),
+RK-NXT-03-S4,RK-NXT-03,Business customer,"As a business customer, I want to insure costly mistakes made by my AI agents, so that I can use AI safely.",- Priced from decision and agent records; needs reinsurer appetite,Could,R6,Not started,docs/core/future-ideas.md (idea 17),

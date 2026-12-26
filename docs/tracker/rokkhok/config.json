@@ -1,0 +1,75 @@
+{
+  "name": "Rokkhok",
+  "code": "RK",
+  "tests": [
+    "apps/*/test/**/*.test.ts",
+    "apps/*/lib/**/*.test.ts",
+    "packages/*/src/**/*.test.ts"
+  ],
+  "journeys": [
+    "e2e/phase*.cjs",
+    "e2e/core*.cjs"
+  ],
+  "api": "apps/api/src/**/*.ts",
+  "paths": [
+    "."
+  ],
+  "documents": [
+    [
+      "Requirements",
+      "docs/poc-plan.md"
+    ],
+    [
+      "Requirements",
+      "docs/core/core-plan.md"
+    ],
+    [
+      "Requirements",
+      "docs/core/agents.md"
+    ],
+    [
+      "Requirements",
+      "docs/core/future-ideas.md"
+    ],
+    [
+      "Requirements",
+      "docs/pilot-proposal.md"
+    ],
+    [
+      "Decision record",
+      "docs/adr/*.md"
+    ],
+    [
+      "Technical",
+      "docs/architecture.md"
+    ],
+    [
+      "Technical",
+      "docs/design-system.md"
+    ],
+    [
+      "Technical",
+      "docs/glossary.md"
+    ],
+    [
+      "Release notes",
+      "docs/phase-*.md"
+    ],
+    [
+      "Compliance",
+      "docs/compliance/*.md"
+    ],
+    [
+      "Compliance",
+      "docs/core/licensing-questions.md"
+    ],
+    [
+      "Security",
+      "docs/security-asvs-l1.md"
+    ],
+    [
+      "Runbook",
+      "docs/demo-script.md"
+    ]
+  ]
+}

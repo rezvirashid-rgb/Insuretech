@@ -1,0 +1,11 @@
+{
+  "name": "Example product",
+  "code": "XX",
+  "tests": [],
+  "journeys": [],
+  "api": "",
+  "paths": [
+    "."
+  ],
+  "documents": []
+}

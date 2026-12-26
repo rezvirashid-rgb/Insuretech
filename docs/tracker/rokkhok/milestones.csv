@@ -1,0 +1,20 @@
+ID,Milestone,Release,Target date,Actual date,Status,Exit criteria
+MS-01,Foundation built and tested,POC-1,,2026-12-13,Done,Automated tests and browser journey pass
+MS-02,Product engine built and tested,POC-2,,2026-12-13,Done,Automated tests and browser journey pass
+MS-03,Purchase and issue built and tested,POC-3,,2026-12-13,Done,Automated tests and browser journey pass
+MS-04,Health claims built and tested,POC-4,,2026-12-13,Done,Automated tests and browser journey pass
+MS-05,"Motor, life, fraud, complaints built and tested",POC-5,,2026-12-13,Done,Automated tests and browser journey pass
+MS-06,Distribution and regulatory built and tested,POC-6,,2026-12-13,Done,Automated tests and browser journey pass
+MS-07,"Partner, legacy and hardening built and tested",POC-7,,2026-12-14,Done,Automated tests and browser journey pass
+MS-08,"Ledger, decisions and AI staff built and tested",R1,,2026-12-22,Done,Automated tests and browser journey pass
+MS-09,Policy life and claims depth built and tested,R2,,2026-12-23,Done,Automated tests and browser journey pass
+MS-10,"Books, reinsurance and control built and tested",R3,,2026-12-23,Done,Automated tests and browser journey pass
+MS-11,"Climate cover, wallets and phone built and tested",R4,,2026-12-23,Done,Automated tests and browser journey pass
+MS-12,Legal and regulatory position confirmed,Go-live,,,Planned,Counsel's written answers; product filing route agreed
+MS-13,Staging environment live,Go-live,,,Planned,Deployed from the pipeline; restore and rollback tried
+MS-14,"Real connections: SMS, payments, e-KYC, wallet",Go-live,,,Planned,Each tested end to end in staging
+MS-15,Security test passed,Go-live,,,Planned,No open high or critical finding
+MS-16,UAT signed off by insurer staff,Go-live,,,Planned,Every Must story passed and signed
+MS-17,"Pilot go-live: one product, one channel",Go-live,,,Planned,No open blocking gap; monitoring and support in place
+MS-18,"Release 5: motor depth, recoveries, open insurance",R5,,,Planned,Waits for go-ahead
+MS-19,"Release 6: life company, community and capital products",R6,,,Planned,After release 5

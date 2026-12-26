@@ -10,6 +10,7 @@ This repository holds the finished **Proof of Concept** ([`docs/poc-plan.md`](do
 - Compliance working docs: [`docs/compliance/`](docs/compliance)
 - Architecture decisions: [`docs/adr/`](docs/adr)
 - Glossary: [`docs/glossary.md`](docs/glossary.md)
+- Delivery tracker (stories, tasks, tests, gaps, deployments, dashboard): [`docs/tracker/`](docs/tracker/README.md)
 
 All data is synthetic. AI runs on a free built-in mock unless `AI_PROVIDER=claude` is set. Integrations are sandboxed mocks.
 
