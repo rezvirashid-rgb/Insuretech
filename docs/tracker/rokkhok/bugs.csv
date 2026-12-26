@@ -9,3 +9,4 @@ BUG-007,RK-CLM-01-S1,Hospital admission date came from the browser's clock,Mediu
 BUG-008,RK-CLM-03-S1,A test approved a claim on a policy not yet in force,Medium,Fixed,Wrong date used for today,Use the policy start and the Dhaka date,,R4
 BUG-009,RK-FRD-02-S1,Complaint button could be pressed before claims had loaded,Low,Fixed,Button enabled too early,Disabled until claims load,fc1977d,R4
 BUG-010,RK-CLM-05-S1,Two tests failed when all test files shared one database,Medium,Fixed,Tests assumed they were alone,Made the tests independent,823d2ad,R2
+BUG-011,RK-CLM-03-S1,Two motor claim tests failed between 00:00 and 18:00 UTC; the GitHub check went red,Medium,Fixed,"The test gave a loss date with no time, read as midnight, which is before the policy bought that day. An earlier fix had covered only one of the two places. Cached test results hid it locally",The test uses the policy start time; test results are now taken from an uncached run,,R4

@@ -43,7 +43,7 @@ describe('motor claim: FNOL → survey → garage estimate → tariff outlier �
     const h = await login(KARIM);
     motorPolicy = await buy(h, 'MOTOR', { vehicleValue: 150000000, vehicleAgeYears: 3, engineCc: 1500 }, 'MOTOR_PRIVATE_CAR_COMP', { insured: { registration: 'DHAKA-METRO-GA-11-2233', chassis: 'CH123456789' } });
     await clock.advance(null, 5 * 86400);
-    const c = (await http.post('/v1/me/motor-claims').set(h).send({ policyId: motorPolicy.id, lossDate: today(), description: 'Rear-ended at a junction', location: { lat: 23.78, lng: 90.41 }, garageOrgId: GARAGE_ORG, photos: [{ name: 'rear.jpg', sha256: sha('a1'), phash: 'ffff0000ffff0000' }] }).expect(201)).body;
+    const c = (await http.post('/v1/me/motor-claims').set(h).send({ policyId: motorPolicy.id, lossDate: motorPolicy.startsAt, description: 'Rear-ended at a junction', location: { lat: 23.78, lng: 90.41 }, garageOrgId: GARAGE_ORG, photos: [{ name: 'rear.jpg', sha256: sha('a1'), phash: 'ffff0000ffff0000' }] }).expect(201)).body;
     motorClaim = c.id; expect(c.kind).toBe('MOTOR'); expect(c.status).toBe('UNDER_REVIEW');
     await http.post(`/v1/me/motor-claims`).set(await login(RAHIMA)).send({ policyId: motorPolicy.id, lossDate: today(), description: 'Not mine at all', photos: [{ name: 'x.jpg', sha256: sha('b2') }] }).expect(404);
     const asg = (await http.post(`/v1/tenant/claims/${motorClaim}/assign-survey`).set(await login(MANAGER)).expect(200)).body;

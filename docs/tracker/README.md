@@ -59,7 +59,11 @@ python3 scripts/tracker.py check
 python3 scripts/tracker.py build rokkhok docs/tracker/rokkhok-tracker.xlsx
 ```
 
-`collect` does not run tests. A new test starts as "Not run"; set its result and date after a run.
+`collect` does not run tests. A new test starts as "Not run"; set its result and date after a run. Run without saved results, or the tool may replay an old pass:
+
+```bash
+pnpm turbo run test --force
+```
 
 Edit either the CSV files or the workbook between two builds, not both: `import` overwrites the CSV files with what the workbook says.
 

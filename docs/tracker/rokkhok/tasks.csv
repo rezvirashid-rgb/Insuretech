@@ -142,3 +142,4 @@ TSK-140,RK-POL-04-S1,GAP-050,Add renewal offers to My policies,Front-end enginee
 TSK-141,RK-SAL-01-S3,GAP-051,Add nominee and consent screens,Front-end engineer,,M,Not started,,Go-live,
 TSK-142,RK-CLM-04-S1,GAP-052,Add an upload step to the claim,Front-end engineer,,S,Not started,,Go-live,
 TSK-143,RK-INT-02-S1,GAP-053,Add an admin screen for API clients,Front-end engineer,,S,Not started,,Later,
+TSK-144,RK-CLM-03-S1,GAP-054,"Require a time, or compare whole Dhaka days, with tests",Backend engineer,,S,Not started,,Later,
